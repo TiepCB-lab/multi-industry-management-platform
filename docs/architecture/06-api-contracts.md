@@ -1,0 +1,274 @@
+# 06. Hợp Đồng Giao Diện Lập Trình (API Contracts)
+
+---
+
+## 1. Chuẩn Mực Thiết Kế REST API (API Design Standards)
+
+Hệ thống tuân thủ nghiêm ngặt các nguyên tắc RESTful API hiện đại:
+1. **Định dạng dữ liệu:** Bắt buộc `Content-Type: application/json; charset=UTF-8` cho cả Request và Response.
+2. **Quy ước URL:** Sử dụng danh từ số nhiều, chữ thường, phân cách bằng dấu gạch ngang (kebab-case) và tiền tố phiên bản `/api/v1/**`.
+3. **Mã trạng thái HTTP chuẩn:**
+   * `200 OK`: Truy vấn hoặc cập nhật thành công.
+   * `201 Created`: Tạo mới thực thể thành công (kèm header `Location` nếu phù hợp).
+   * `204 No Content`: Xóa thành công hoặc không có dữ liệu trả về.
+   * `400 Bad Request`: Dữ liệu đầu vào vi phạm quy tắc validation.
+   * `401 Unauthorized`: Chưa đăng nhập hoặc token JWT không hợp lệ/hết hạn.
+   * `403 Forbidden`: Người dùng không có quyền truy cập tài nguyên hoặc khác Tenant.
+   * `404 Not Found`: Không tìm thấy tài nguyên theo ID.
+   * `409 Conflict`: Xung đột trạng thái nghiệp vụ (vd: Bàn đã có phiên đang chạy).
+   * `500 Internal Server Error`: Lỗi máy chủ không mong muốn.
+4. **Quy ước Header:**
+   * `Authorization: Bearer <JWT_TOKEN>` (Bắt buộc cho mọi API nghiệp vụ).
+   * `X-Branch-Id: <UUID>` (Tùy chọn/Bắt buộc đối với nhân viên thao tác trên chi nhánh cụ thể).
+   * `Idempotency-Key: <String>` (Bắt buộc cho các API thanh toán và tạo đơn).
+
+---
+
+## 2. Chuẩn Phản Hồi Lỗi Theo RFC 7807 (ProblemDetail Specification)
+
+Mọi phản hồi lỗi từ hệ thống đều được chuẩn hóa theo chuẩn **RFC 7807 (Spring ProblemDetail)**:
+
+```json
+{
+  "type": "https://api.multiindustry.com/errors/invalid-state-transition",
+  "title": "Chuyển Đổi Trạng Thái Không Hợp Lệ",
+  "status": 409,
+  "detail": "Không thể kết thúc phiên đã hoàn tất hoặc bị hủy.",
+  "instance": "/api/v1/sessions/8b387cf3-1f14-41d6-84d2-28ffb0981321/end",
+  "code": "SESSION_ALREADY_COMPLETED",
+  "timestamp": "2026-10-16T13:45:00.123Z",
+  "invalidParams": [
+    {
+      "field": "status",
+      "reason": "Trạng thái hiện tại là COMPLETED, yêu cầu phải là ACTIVE"
+    }
+  ]
+}
+```
+
+---
+
+## 3. Danh Mục Chi Tiết Các Điểm Cuối (Endpoint Inventory)
+
+### 3.1. Phân hệ Định danh & Xác thực (Auth Module)
+
+#### `POST /api/v1/auth/login`
+* **Mô tả:** Đăng nhập lấy Bearer JWT token.
+* **Quyền:** Public.
+* **Request DTO:**
+```json
+{
+  "username": "cashier_billiards",
+  "password": "Password123!"
+}
+```
+* **Response DTO (200 OK):**
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsIn...",
+  "tokenType": "Bearer",
+  "expiresInSeconds": 86400,
+  "user": {
+    "id": "11111111-1111-1111-1111-111111111111",
+    "tenantId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    "username": "cashier_billiards",
+    "fullName": "Nguyen Van A",
+    "roles": ["ROLE_CASHIER"],
+    "branchIds": ["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]
+  }
+}
+```
+
+---
+
+### 3.2. Phân hệ Quản lý Tài nguyên (Resource Module)
+
+#### `GET /api/v1/resources`
+* **Mô tả:** Lấy danh sách tài nguyên (bàn/phòng) của chi nhánh kèm trạng thái hiện tại.
+* **Quyền:** `ROLE_STAFF`, `ROLE_CASHIER`, `ROLE_BRANCH_MANAGER`, `ROLE_BUSINESS_OWNER`.
+* **Query Params:** `branchId` (UUID, required), `status` (AVAILABLE, OCCUPIED), `resourceType`.
+* **Response DTO (200 OK):**
+```json
+[
+  {
+    "id": "33333333-3333-3333-3333-333333333331",
+    "code": "BIDA-01",
+    "name": "Bàn Bida Lỗ 01",
+    "resourceType": "TABLE_BILLIARDS",
+    "capacity": 4,
+    "status": "OCCUPIED",
+    "currentSessionId": "44444444-4444-4444-4444-444444444441",
+    "pricingPolicy": {
+      "id": "22222222-2222-2222-2222-222222222221",
+      "name": "Giá Bida Tiêu Chuẩn",
+      "ratePerUnit": 60000.00,
+      "unitDurationMinutes": 60
+    }
+  }
+]
+```
+
+---
+
+### 3.3. Phân hệ Quản lý Phiên (Session Module - Entertainment)
+
+#### `POST /api/v1/sessions/start`
+* **Mô tả:** Bắt đầu phiên chơi cho bàn bi-a hoặc phòng karaoke. Tự động sinh Order liên kết.
+* **Quyền:** `ROLE_STAFF`, `ROLE_CASHIER`, `ROLE_BRANCH_MANAGER`.
+* **Request DTO:**
+```json
+{
+  "resourceId": "33333333-3333-3333-3333-333333333331"
+}
+```
+* **Response DTO (201 Created):**
+```json
+{
+  "sessionId": "44444444-4444-4444-4444-444444444441",
+  "resourceId": "33333333-3333-3333-3333-333333333331",
+  "resourceCode": "BIDA-01",
+  "orderId": "55555555-5555-5555-5555-555555555551",
+  "orderNumber": "ORD-20261016-0001",
+  "startTime": "2026-10-16T13:30:00Z",
+  "status": "ACTIVE"
+}
+```
+
+#### `POST /api/v1/sessions/{id}/end`
+* **Mô tả:** Kết thúc phiên, chốt thời gian sử dụng, tính cước giờ và cập nhật vào Đơn hàng.
+* **Quyền:** `ROLE_STAFF`, `ROLE_CASHIER`, `ROLE_BRANCH_MANAGER`.
+* **Response DTO (200 OK):**
+```json
+{
+  "sessionId": "44444444-4444-4444-4444-444444444441",
+  "resourceId": "33333333-3333-3333-3333-333333333331",
+  "orderId": "55555555-5555-5555-5555-555555555551",
+  "startTime": "2026-10-16T13:30:00Z",
+  "endTime": "2026-10-16T14:45:00Z",
+  "durationMinutes": 75,
+  "billedBlocks": 2,
+  "timeCharge": 75000.00,
+  "status": "COMPLETED",
+  "order": {
+    "id": "55555555-5555-5555-5555-555555555551",
+    "orderNumber": "ORD-20261016-0001",
+    "subtotal": 50000.00,
+    "timeCharge": 75000.00,
+    "totalAmount": 125000.00,
+    "status": "PENDING_PAYMENT"
+  }
+}
+```
+
+---
+
+### 3.4. Phân hệ Quản lý Đơn hàng (Order Module)
+
+#### `POST /api/v1/orders`
+* **Mô tả:** Tạo đơn hàng mới (Áp dụng cho F&B hoặc đơn mang về).
+* **Quyền:** `ROLE_STAFF`, `ROLE_CASHIER`, `ROLE_BRANCH_MANAGER`.
+* **Request DTO:**
+```json
+{
+  "branchId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  "resourceId": "33333333-3333-3333-3333-333333333332",
+  "notes": "Bàn ngồi gần cửa sổ"
+}
+```
+
+#### `POST /api/v1/orders/{id}/items`
+* **Mô tả:** Thêm món ăn, đồ uống hoặc dịch vụ vào đơn hàng.
+* **Quyền:** `ROLE_STAFF`, `ROLE_CASHIER`.
+* **Request DTO:**
+```json
+{
+  "catalogItemId": "66666666-6666-6666-6666-666666666661",
+  "quantity": 2
+}
+```
+* **Response DTO (200 OK):**
+```json
+{
+  "orderId": "55555555-5555-5555-5555-555555555551",
+  "items": [
+    {
+      "id": "77777777-7777-7777-7777-777777777771",
+      "catalogItemId": "66666666-6666-6666-6666-666666666661",
+      "itemName": "Nước Ngọt Redbull",
+      "unitPrice": 20000.00,
+      "quantity": 2,
+      "totalPrice": 40000.00
+    }
+  ],
+  "subtotal": 40000.00,
+  "timeCharge": 0.00,
+  "totalAmount": 40000.00,
+  "status": "OPEN"
+}
+```
+
+---
+
+### 3.5. Phân hệ Thanh toán Mô phỏng (Simulated Payment Module)
+
+#### `POST /api/v1/orders/{id}/payments`
+* **Mô tả:** Ghi nhận thanh toán mô phỏng cho đơn hàng. Hỗ trợ Idempotency.
+* **Quyền:** `ROLE_CASHIER`, `ROLE_BRANCH_MANAGER`.
+* **Headers:** `Idempotency-Key: pay-req-20261016-001`
+* **Request DTO:**
+```json
+{
+  "paymentMethod": "CASH",
+  "amountPaid": 125000.00,
+  "notes": "Khách trả đủ tiền mặt"
+}
+```
+* **Response DTO (200 OK):**
+```json
+{
+  "paymentId": "88888888-8888-8888-8888-888888888881",
+  "orderId": "55555555-5555-5555-5555-555555555551",
+  "paymentMethod": "CASH",
+  "amountPaid": 125000.00,
+  "paymentStatus": "SUCCESS",
+  "transactionReference": "TXN-SIM-20261016-8941",
+  "recordedAt": "2026-10-16T14:46:12Z",
+  "orderStatus": "COMPLETED",
+  "resourceReleased": true
+}
+```
+
+---
+
+### 3.6. Phân hệ Báo cáo Phân tích (Analytics & Reporting Module)
+
+#### `GET /api/v1/analytics/revenue/daily`
+* **Mô tả:** Lấy báo cáo doanh thu theo ngày từ schema `analytics` (do ETL tổng hợp).
+* **Quyền:** `ROLE_BUSINESS_OWNER`, `ROLE_BRANCH_MANAGER`.
+* **Query Params:** `branchId` (optional), `startDate=2026-10-01`, `endDate=2026-10-16`.
+* **Response DTO (200 OK):**
+```json
+{
+  "tenantId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "branchId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  "reportPeriod": {
+    "startDate": "2026-10-01",
+    "endDate": "2026-10-16"
+  },
+  "summary": {
+    "totalRevenue": 48500000.00,
+    "productRevenue": 28000000.00,
+    "timeServiceRevenue": 20500000.00,
+    "totalOrdersCompleted": 320,
+    "averageOrderValue": 151562.50
+  },
+  "dailyBreakdown": [
+    {
+      "date": "2026-10-15",
+      "revenue": 3450000.00,
+      "orderCount": 24,
+      "occupancyRatePercentage": 78.5
+    }
+  ]
+}
+```
