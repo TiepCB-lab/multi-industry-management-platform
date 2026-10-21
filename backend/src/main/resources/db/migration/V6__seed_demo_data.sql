@@ -1,0 +1,12 @@
+-- V6__seed_demo_data.sql
+-- Nạp dữ liệu khởi tạo mẫu cho 2 Tenant thí điểm:
+-- 1. Quán Ẩm thực F&B: "Phở & Cafe Phố Cổ" (Tenant ID cố định)
+-- 2. Dịch vụ Giải trí: "CLB Bi-a Hoàng Gia" (Tenant ID cố định)
+
+-- TODO: Thêm INSERT mẫu cho Industry Templates
+-- TODO: Thêm INSERT mẫu cho 2 Tenants
+-- TODO: Thêm INSERT mẫu cho các Branches
+-- TODO: Thêm INSERT mẫu cho Users và mật khẩu BCrypt (mặc định Password123!)
+-- TODO: Thêm INSERT mẫu cho Pricing Policies (Giá bi-a 60,000đ/giờ)
+-- TODO: Thêm INSERT mẫu cho Bàn ăn F&B và Bàn bi-a
+-- TODO: Thêm INSERT mẫu cho Catalog Items (Nước ngọt, Cafe, Dịch vụ)
