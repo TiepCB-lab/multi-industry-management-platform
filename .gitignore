@@ -1,8 +1,15 @@
 HELP.md
-target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+**/node_modules/
+**/dist/
+.env
+.env.*
+!.env.example
+!.env.*.example
+__pycache__/
+.pytest_cache/
+*.py[cod]
 
 ### STS ###
 .apt_generated
