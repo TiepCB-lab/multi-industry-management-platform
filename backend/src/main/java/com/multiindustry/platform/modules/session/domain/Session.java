@@ -17,17 +17,158 @@ public class Session {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    // TODO: Khai báo tenantId (UUID, NOT NULL)
-    // TODO: Khai báo branchId (UUID, NOT NULL)
-    // TODO: Khai báo resourceId (UUID, NOT NULL)
-    // TODO: Khai báo orderId (UUID, liên kết 1-1 với Order)
-    // TODO: Khai báo pricingPolicyId (UUID, NOT NULL)
-    // TODO: Khai báo pricingSnapshot (JSONB / TEXT lưu snapshot quy tắc giá)
-    // TODO: Khai báo startTime (TIMESTAMPTZ, NOT NULL)
-    // TODO: Khai báo endTime (TIMESTAMPTZ, NULLABLE)
-    // TODO: Khai báo durationMinutes (INT, DEFAULT 0)
-    // TODO: Khai báo timeCharge (NUMERIC 15,2, DEFAULT 0.00)
-    // TODO: Khai báo status (EnumType.STRING, DEFAULT ACTIVE)
-    // TODO: Khai báo các trường kiểm toán createdAt, updatedAt
-    // TODO: Khai báo các hàm getter, setter, constructor
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
+    @Column(name = "branch_id", nullable = false)
+    private UUID branchId;
+
+    @Column(name = "resource_id", nullable = false)
+    private UUID resourceId;
+
+    @Column(name = "order_id")
+    private UUID orderId;
+
+    @Column(name = "pricing_policy_id", nullable = false)
+    private UUID pricingPolicyId;
+
+    @Column(name = "pricing_snapshot", columnDefinition = "jsonb", nullable = false)
+    private String pricingSnapshot;
+
+    @Column(name = "start_time", nullable = false)
+    private OffsetDateTime startTime;
+
+    @Column(name = "end_time")
+    private OffsetDateTime endTime;
+
+    @Column(name = "duration_minutes")
+    private int durationMinutes = 0;
+
+    @Column(name = "time_charge", nullable = false, precision = 15, scale = 2)
+    private BigDecimal timeCharge = BigDecimal.ZERO;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private SessionStatus status = SessionStatus.ACTIVE;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt = OffsetDateTime.now();
+
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt = OffsetDateTime.now();
+
+    public Session() {
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(UUID tenantId) {
+        this.tenantId = tenantId;
+    }
+
+    public UUID getBranchId() {
+        return branchId;
+    }
+
+    public void setBranchId(UUID branchId) {
+        this.branchId = branchId;
+    }
+
+    public UUID getResourceId() {
+        return resourceId;
+    }
+
+    public void setResourceId(UUID resourceId) {
+        this.resourceId = resourceId;
+    }
+
+    public UUID getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(UUID orderId) {
+        this.orderId = orderId;
+    }
+
+    public UUID getPricingPolicyId() {
+        return pricingPolicyId;
+    }
+
+    public void setPricingPolicyId(UUID pricingPolicyId) {
+        this.pricingPolicyId = pricingPolicyId;
+    }
+
+    public String getPricingSnapshot() {
+        return pricingSnapshot;
+    }
+
+    public void setPricingSnapshot(String pricingSnapshot) {
+        this.pricingSnapshot = pricingSnapshot;
+    }
+
+    public OffsetDateTime getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(OffsetDateTime startTime) {
+        this.startTime = startTime;
+    }
+
+    public OffsetDateTime getEndTime() {
+        return endTime;
+    }
+
+    public void setEndTime(OffsetDateTime endTime) {
+        this.endTime = endTime;
+    }
+
+    public int getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public void setDurationMinutes(int durationMinutes) {
+        this.durationMinutes = durationMinutes;
+    }
+
+    public BigDecimal getTimeCharge() {
+        return timeCharge;
+    }
+
+    public void setTimeCharge(BigDecimal timeCharge) {
+        this.timeCharge = timeCharge;
+    }
+
+    public SessionStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(SessionStatus status) {
+        this.status = status;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(OffsetDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public OffsetDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(OffsetDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
 }
