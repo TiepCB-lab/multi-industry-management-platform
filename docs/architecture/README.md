@@ -9,7 +9,7 @@
 
 ## 🌟 Tài Liệu Phân Tích & Thiết Kế Hệ Thống Toàn Diện (Master SAD)
 
-* 📘 [**TÀI LIỆU PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG CHUẨN (SYSTEM ANALYSIS AND DESIGN DOCUMENT - SAD)**](file:///d:/HKDN/05_PROJECT/multi-industry-management-platform/docs/SYSTEM_ANALYSIS_AND_DESIGN.md)  
+* 📘 [**TÀI LIỆU PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG CHUẨN (SYSTEM ANALYSIS AND DESIGN DOCUMENT - SAD .PDF)**](file:///d:/HKDN/05_PROJECT/multi-industry-management-platform/docs/system-analysis-and-design/system-analysis-and-design.pdf) ([Mã nguồn LaTeX](file:///d:/HKDN/05_PROJECT/multi-industry-management-platform/docs/system-analysis-and-design/system-analysis-and-design.tex))  
   *Văn bản kỹ thuật tổng thể gồm 9 chương: Phân tích bài toán, Mô hình Ca sử dụng (Use Case Specs), Biểu đồ hoạt động, Kiến trúc Modular Monolith, Biểu đồ tuần tự (Sequence Diagrams), Biểu đồ lớp (Class Diagrams), Lược đồ CSDL chi tiết (DDL), Hợp đồng REST API (RFC 7807), Thiết kế Bảo mật Multi-tenant và Ma trận truy vết.*
 
 ---
@@ -48,3 +48,6 @@
 
 11. [**11. Sổ Bộ Quyết Định & Cổng Sẵn Sàng Triển Khai (Decisions & Readiness Gate)**](file:///d:/HKDN/05_PROJECT/multi-industry-management-platform/docs/architecture/11-implementation-readiness-and-decisions.md)
     * Sổ bộ 8 quyết định kiến trúc trọng yếu (ADR-001 đến ADR-008), Cổng sẵn sàng triển khai (Readiness Gate) và lộ trình 7 Sprint.
+
+12. [**12. Sơ đồ mặt bằng bàn/phòng (Resource Floor Plans)**](12-resource-floor-plans.md)
+    * Editor/viewer theo chi nhánh và khu vực, mô hình bố trí, quy tắc kiểm tra và đề xuất lưu trữ/API/phân quyền cho BE; FE hiện lưu demo tại trình duyệt.

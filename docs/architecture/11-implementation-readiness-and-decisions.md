@@ -138,15 +138,19 @@ gantt
 
 ---
 
-## 4. Ma Trận Phân Công Trách Nhiệm Nhóm (Team Responsibility Matrix)
+## 4. Ma Trận Phân Công Trách Nhiệm Nhóm (Team Responsibility Matrix - Cân đối 50/50)
 
-| Lĩnh vực / Hạng mục | Thành viên 1: Backend Core & Administration Lead | Thành viên 2: Data Engineering & Operations Lead |
+*Toàn bộ kiến trúc và giao diện người dùng (UI/Layout/Components) của 9 màn hình Frontend do **Thành viên 1** trực tiếp thiết kế và xây dựng. Nhằm đảm bảo cân đối khối lượng công việc tổng thể và phát huy thế mạnh của từng người, khối lượng công việc của dự án được phân chia cụ thể như sau:*
+
+| Lĩnh vực / Hạng mục | Thành viên 1: Lead Fullstack & Core Architecture | Thành viên 2: Operations, Data Platform & Analytics Lead |
 | :--- | :--- | :--- |
-| **Vai trò chính** | Kiến trúc sư Backend, Bảo mật, Cấu hình nghiệp vụ & Admin UI | Kỹ sư Dữ liệu, Đường ống ETL, Báo cáo phân tích & POS UI |
-| **Công nghệ chủ lực** | Java 25, Spring Boot 4.1.x, Spring Security, Flyway, React, TypeScript | Python 3.11, SQLAlchemy, Pandas, PostgreSQL (OLAP), React, TypeScript |
-| **Backend Modules phụ trách** | `tenant`, `identity`, `catalog`, `configuration` | `analytics` (Read-only), phối hợp `session`, `order`, `payment` |
-| **Cơ sở dữ liệu phụ trách** | Schema `public` (Bảng Tenant, User, Role, Catalog, Config, FSM) | Schema `analytics` (Star Schema: `dim_*`, `fact_*`), Schema `public` (Bảng Session, Order, Payment) |
-| **Data Platform** | Phối hợp định nghĩa cấu trúc dữ liệu nguồn (Source Schema Contract) | Toàn quyền thiết kế & cài đặt Python ETL Pipeline (`data-platform/pipeline/`) |
-| **Frontend UI Modules** | Khung hạ tầng FE (`apiClient`, Router, Tailwind), `LoginPage`, `DashboardPage`, `ResourcesPage` | `SessionsPage` (Đếm giờ/Bàn bi-a), `OrdersPage` (Giỏ hàng POS F&B), `ReportsPage` (Biểu đồ phân tích) |
-| **Nhiệm vụ Kiểm thử** | Unit test thuật toán giá, Security filter test, Concurrency test mở bàn, Đối soát số liệu | Data Quality validation rules, Idempotent pipeline test, End-to-End POS workflow test |
-| **Triển khai & Vận hành** | Dockerfile Backend, Dockerfile Frontend, Compose orchestration | Dockerfile ETL Pipeline, Compose ETL profile, Migration script `analytics` |
+| **Vai trò chính** | Xây dựng toàn bộ giao diện Frontend, Kiến trúc lõi Backend, Bảo mật & Quản trị hệ thống | Kỹ sư Vận hành giao dịch, Kỹ sư Dữ liệu ETL, Data Mart & Tích hợp POS/Báo cáo UI |
+| **Công nghệ chủ lực** | Java 25, Spring Boot 4.1.x, Spring Security, Flyway, React 19, TypeScript, TanStack Query | Java 25, Spring Boot, Python 3.11, SQLAlchemy, Pandas, PostgreSQL (OLAP), React 19, TanStack Query |
+| **Phát triển Frontend UI** | **Toàn quyền thiết kế & phát triển toàn bộ UI Frontend:**<br>- Hệ thống Layout (`WorkspaceLayout`, Sidebar, Branch Selector)<br>- Toàn bộ 9 màn hình UI: `LoginPage`, `DashboardPage`, `ResourcesPage` (kèm `FloorPlanView`), `CatalogPage`, `OrdersPage`, `SessionsPage`, `ReportsPage`, `TeamPage`, `SettingsPage`<br>- Quản lý trạng thái client `WorkspaceProvider` & theme Tailwind CSS | Phối hợp trải nghiệm người dùng và tiếp nhận các màn hình vận hành |
+| **Backend Modules phụ trách** | `tenant`, `identity`, `catalog`, `resource`, `configuration` | `session`, `order`, `payment`, `analytics` (Read-only API) |
+| **Cơ sở dữ liệu phụ trách** | Schema `public` (Bảng `tenants`, `branches`, `users`, `catalogs`, `resources`, `configurations`) | Schema `analytics` (Star Schema: `dim_*`, `fact_*`), Schema `public` (Bảng `sessions`, `orders`, `order_items`, `payment_records`) |
+| **Data Platform** | Phối hợp định nghĩa cấu trúc dữ liệu nguồn (Source Schema Contract) | Toàn quyền thiết kế & cài đặt Python Batch ETL Pipeline (`data-platform/pipeline/`) |
+| **Đấu nối API Frontend (FE-BE Integration)** | Đấu nối API vào các màn hình Quản trị/Hệ thống:<br>- `LoginPage`: Đăng nhập, lưu JWT & `active_branch_id`<br>- `DashboardPage`: Chỉ số ca, doanh thu tổng quan<br>- `ResourcesPage` & `FloorPlanView`: CRUD bàn/phòng & sơ đồ bàn<br>- `CatalogPage`: CRUD danh mục sản phẩm, bảng giá<br>- `TeamPage` & `SettingsPage`: Quản lý nhân sự và cấu hình ngành FSM | Đấu nối API vào các màn hình Vận hành/POS/Báo cáo:<br>- `SessionsPage`: Mở/kết thúc phiên bi-a/karaoke, đếm giờ server UTC, đổi bàn, tính cước<br>- `OrdersPage`: POS gọi món F&B, giỏ hàng, chốt hóa đơn gộp (Bill)<br>- `ReportsPage`: Trực quan hóa dữ liệu phân tích từ Data Mart |
+| **Nhiệm vụ Kiểm thử** | Unit test thuật toán giá, Security Isolation test (Đa tenant), FSM Transition test, Đối soát số liệu | Concurrency test mở trùng bàn (20 luồng), Payment Idempotency test, Data Quality checks cho ETL |
+| **Triển khai & Vận hành** | Dockerfile Backend, Dockerfile Frontend, Nginx reverse proxy | Dockerfile ETL Pipeline, Compose ETL profile, Flyway/DDL cho schema `analytics` |
+

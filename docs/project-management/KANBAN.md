@@ -1,0 +1,41 @@
+# Cách dùng board công việc
+
+Board: https://trello.com/b/VUG52uno
+
+Ngày bắt đầu dự án: 16/10/2026. Hạn bàn giao tạm thời: 20/12/2026.
+
+## Quy trình
+
+Kho việc → Tuần này → Đang làm → Chờ kiểm tra → Hoàn thành.
+
+- Kho việc chứa các đầu ra chưa bắt đầu, xếp theo thứ tự phụ thuộc. Phần mở rộng chưa có hạn.
+- Tuần này là danh sách ưu tiên 26–30/10, chưa có nghĩa đã bắt đầu. Khi TV2 được bổ sung, cần xác nhận lịch và năng lực trước khi cam kết.
+- Mỗi người chỉ có tối đa 2 thẻ Đang làm. Nếu bị chặn, ghi ngắn lý do và liên kết thẻ phụ thuộc.
+- Chờ kiểm tra cần có PR/commit và bằng chứng test. Khi cả hai người có mặt, review chéo; trong thời gian thiếu người, ghi rõ ai đã kiểm tra.
+- Chỉ chuyển Hoàn thành khi đạt tiêu chí. Giữ nguyên trạng thái hoàn thành người dùng đã đặt trước khi chỉnh board.
+
+## Quy cách thẻ
+
+Tiêu đề diễn tả một kết quả kiểm tra được; không có mã WBS hoặc tên người. Nội dung gồm một câu kết quả, file/module liên quan, tối đa 3 tiêu chí nghiệm thu và liên kết phụ thuộc. Công việc gần thời điểm triển khai được tách nhỏ và có checklist native. Công việc xa hạn là gói backlog; tách tiếp trước khi kéo vào Tuần này, tránh tạo quá nhiều thẻ ngay từ đầu.
+
+Nhóm nhãn dự kiến: Backend, Frontend, Data, Kiểm thử. Người phụ trách dùng Members. TV1 là Bảo Tiệp Cù (@botipcu); TV2 chờ bổ sung. Phân công gốc được giữ trong WBS và manifest, không đưa tên vào tiêu đề.
+
+## Lịch sau rà soát 25/10
+
+- 26/10–02/11: Docker, seed, xác thực, cách ly dữ liệu và kết nối đăng nhập.
+- 02–13/11: danh mục, tài nguyên, định giá, đơn hàng và thanh toán.
+- 16–25/11: phiên sử dụng, cấu hình, dashboard và transform/extract.
+- 26/11–03/12: ETL, báo cáo, đối soát và kiểm thử bản tích hợp.
+- 04–07/12: đóng gói bản đầu và tài liệu demo.
+- 08–18/12: sửa lỗi, UAT cuối, hoàn thiện báo cáo.
+- 20/12: bàn giao tạm thời.
+
+Đây là lịch đề xuất dựa trên mã nguồn còn TODO, không phải tiến độ thực tế đã xác nhận. Các hạn cũ trong WBS được giữ làm lịch sử. Các công việc còn lớn trong backlog cần chia tiếp khi có ước lượng của người phụ trách. Không tự đưa sơ đồ backend, chuyển bàn hoặc quản lý nhân sự đầy đủ vào phạm vi cam kết.
+
+## Lưu trữ và truy vết
+
+- `WBS-2026-10-16.md`: bản kế hoạch WBS trước khi chuyển board.
+- `trello-before-kanban-2026-10-25.json`: snapshot thẻ và danh sách trước khi đổi.
+- `kanban-plan-2026-10-25.json`: ánh xạ nội bộ từ WBS sang công việc, phạm vi, vai trò và hạn mới.
+
+Các mốc sprint cũ được archive để có thể khôi phục. Một thẻ kế hoạch chung thay cho bảy thẻ mốc trên board vận hành.
