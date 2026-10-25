@@ -1,10 +1,50 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowUpRight, ChevronLeft, ChevronRight, CircleDot, Clock3, History, Mic2, Play, Plus, ReceiptText, Square } from 'lucide-react';
+import { Badge, Button, EmptyState, Modal, PageHeader, SearchInput, StatCard } from '@/shared/components/ui';
+import { duration, money, sessionCharge, shortTime, useWorkspace } from '@/shared/store/workspace';
+
 export function SessionsPage() {
-  return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold text-slate-800">Phiên Chơi Bi-a / Karaoke</h1>
-      <p className="mt-2 text-sm text-slate-600">
-        TODO: Quản lý danh sách phiên đang hoạt động, đồng hồ tính giờ và chốt cước giờ.
-      </p>
+  const { resources, sessions, orders, actions } = useWorkspace();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState('ACTIVE');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [endingId, setEndingId] = useState<string>();
+  const [starting, setStarting] = useState(false);
+  const [resourceId, setResourceId] = useState('');
+  const [customer, setCustomer] = useState('');
+  const [, setTick] = useState(0);
+  useEffect(() => { const timer = window.setInterval(() => setTick(value => value + 1), 30_000); return () => window.clearInterval(timer); }, []);
+  const activeSessions = sessions.filter(session => session.status === 'ACTIVE');
+  const availableResources = resources.filter(resource => resource.type !== 'TABLE' && (resource.status === 'AVAILABLE' || resource.status === 'RESERVED'));
+  const filtered = sessions.filter(session => (tab === 'ALL' || session.status === tab) && `${resources.find(resource => resource.id === session.resourceId)?.name} ${orders.find(order => order.id === session.orderId)?.customer || ''}`.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'))).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / 12));
+  const currentPage = Math.min(page, pageCount);
+  const visibleSessions = filtered.slice((currentPage - 1) * 12, currentPage * 12);
+  const ending = sessions.find(session => session.id === endingId);
+  const endingResource = resources.find(resource => resource.id === ending?.resourceId);
+
+  return <div className="stack">
+    <PageHeader eyebrow="DỊCH VỤ THEO GIỜ" title="Phiên sử dụng" description="Theo dõi thời gian, cước giờ và phục vụ khách đúng lúc." actions={<Button onClick={() => { setResourceId(availableResources[0]?.id || ''); setCustomer(''); setStarting(true); }}><Plus size={17} /> Mở phiên mới</Button>} />
+    <div className="metric-grid">
+      <StatCard label="Phiên đang hoạt động" value={activeSessions.length.toString().padStart(2, '0')} detail="Đồng hồ cập nhật tự động" icon={Play} tone="green" />
+      <StatCard label="Cước giờ đang chạy" value={money(activeSessions.reduce((total, session) => total + sessionCharge(session), 0))} detail="Tạm tính theo chính sách của phiên" icon={Clock3} tone="blue" />
+      <StatCard label="Đã kết thúc" value={sessions.filter(session => session.status === 'COMPLETED').length.toString().padStart(2, '0')} detail="Cước giờ đã được chốt vào đơn" icon={History} />
+      <StatCard label="Sẵn sàng mở phiên" value={availableResources.length.toString().padStart(2, '0')} detail="Bàn bi-a và phòng karaoke" icon={CircleDot} tone="amber" />
     </div>
-  );
+    <section className="panel">
+      <div className="toolbar flex-wrap"><div className="tabs">{[['ACTIVE', 'Đang hoạt động'], ['COMPLETED', 'Đã kết thúc'], ['ALL', 'Tất cả phiên']].map(([value, label]) => <button key={value} onClick={() => { setTab(value); setPage(1); }} className={`tab ${tab === value ? 'active' : ''}`}>{value === 'ACTIVE' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}{label}{value === 'ACTIVE' && <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] text-emerald-700">{activeSessions.length}</span>}</button>)}</div><SearchInput value={query} onChange={value => { setQuery(value); setPage(1); }} placeholder="Tìm bàn, phòng hoặc khách hàng..." /></div>
+      {filtered.length === 0 ? <EmptyState title={tab === 'ACTIVE' ? 'Chưa có phiên đang hoạt động' : 'Chưa tìm thấy phiên phù hợp'} description={tab === 'ACTIVE' ? 'Mở một bàn bi-a hoặc phòng karaoke để bắt đầu phục vụ.' : 'Các phiên đã kết thúc sẽ xuất hiện tại đây.'} action={<Button variant="secondary" onClick={() => navigate('/resources')}>Xem bàn & phòng <ArrowUpRight size={15} /></Button>} /> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Bàn / Phòng</th><th>Bắt đầu</th><th>Thời lượng</th><th>Giá mỗi giờ</th><th>Cước giờ</th><th>Trạng thái</th><th /></tr></thead><tbody>{visibleSessions.map(session => {
+        const resource = resources.find(item => item.id === session.resourceId);
+        const order = orders.find(item => item.id === session.orderId);
+        const Icon = resource?.type === 'KARAOKE' ? Mic2 : CircleDot;
+        return <tr key={session.id}><td><div className="flex items-center gap-3"><span className={`flex h-10 w-10 items-center justify-center rounded-xl ${resource?.type === 'KARAOKE' ? 'bg-violet-50 text-violet-500' : 'bg-teal-50 text-teal-600'}`}><Icon size={19} /></span><div><div className="cell-main">{resource?.name || 'Không gian'}</div><div className="cell-sub">{order?.customer || 'Khách lẻ'} · {order?.code}</div></div></div></td><td><span className="font-medium">{shortTime(session.startedAt)}</span><div className="cell-sub">{new Date(session.startedAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}</div></td><td><span className={`font-mono text-sm font-semibold ${session.status === 'ACTIVE' ? 'text-teal-700' : 'text-slate-600'}`}>{duration(session.startedAt, session.endedAt)}</span><div className="cell-sub">{session.status === 'ACTIVE' ? 'Đang tính giờ' : `Kết thúc ${shortTime(session.endedAt || session.startedAt)}`}</div></td><td>{money(session.hourlyRate)}<div className="cell-sub">Block {session.blockMinutes} phút</div></td><td className="font-semibold">{money(session.status === 'CANCELLED' ? 0 : session.status === 'COMPLETED' ? order?.timeCharge ?? sessionCharge(session) : sessionCharge(session))}</td><td><Badge tone={session.status === 'ACTIVE' ? 'green' : session.status === 'COMPLETED' ? 'neutral' : 'red'}>{session.status === 'ACTIVE' ? 'Đang sử dụng' : session.status === 'COMPLETED' ? 'Đã kết thúc' : 'Đã hủy'}</Badge></td><td><div className="flex justify-end gap-2">{session.status === 'ACTIVE' && <Button variant="secondary" size="sm" onClick={() => setEndingId(session.id)}><Square size={12} /> Chốt phiên</Button>}<button title="Xem đơn hàng" aria-label={`Xem đơn hàng ${order?.code || ''}`} className="icon-button" onClick={() => navigate(`/orders?order=${session.orderId}`)}><ArrowUpRight size={17} /></button></div></td></tr>;
+      })}</tbody></table></div>}
+      {filtered.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4"><span className="text-xs text-slate-500">Hiển thị {(currentPage - 1) * 12 + 1}–{Math.min(currentPage * 12, filtered.length)} / {filtered.length} phiên</span><div className="flex items-center gap-3"><Button variant="secondary" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} aria-label="Trang phiên trước"><ChevronLeft size={15} /></Button><span className="text-xs text-slate-500">Trang {currentPage} / {pageCount}</span><Button variant="secondary" size="sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} aria-label="Trang phiên tiếp theo"><ChevronRight size={15} /></Button></div></div>}
+    </section>
+    <div className="flex items-start gap-3 rounded-xl border border-teal-100 bg-teal-50/60 px-5 py-4 text-sm text-teal-800"><Clock3 className="mt-0.5 shrink-0" size={17} /><p className="leading-relaxed">Giá giờ được giữ nguyên theo thời điểm mở phiên. Chốt phiên sẽ dừng đồng hồ và chuyển đơn sang chờ thanh toán; bàn / phòng được trả trống sau khi hoàn tất thanh toán.</p></div>
+    {starting && <Modal title="Mở phiên sử dụng" description="Chọn không gian và bắt đầu tính giờ phục vụ." onClose={() => setStarting(false)}>{availableResources.length === 0 ? <EmptyState title="Chưa có không gian trống" description="Tất cả bàn bi-a và phòng karaoke đang được sử dụng hoặc bảo trì." action={<Button onClick={() => navigate('/resources')}>Xem bàn & phòng</Button>} /> : <form className="stack" onSubmit={event => { event.preventDefault(); const id = actions.startResource(resourceId, customer.trim() || undefined); if (id) { setStarting(false); navigate(`/orders?order=${id}`); } }}><label className="field"><span className="label">Bàn / phòng</span><select className="select" required value={resourceId} onChange={event => setResourceId(event.target.value)}>{availableResources.map(resource => <option key={resource.id} value={resource.id}>{resource.name} · {money(resource.hourlyRate)}/giờ{resource.status === 'RESERVED' ? ' · Đã đặt trước' : ''}</option>)}</select></label><label className="field"><span className="label">Tên khách hàng <span className="font-normal text-slate-400">(không bắt buộc)</span></span><input className="input" placeholder="Ví dụ: Nhóm anh Nam" value={customer} onChange={event => setCustomer(event.target.value)} /></label><div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Thời gian bắt đầu được ghi nhận ngay khi bạn mở phiên. Một đơn hàng sẽ được tạo cùng phiên để gọi thêm món.</div><Button type="submit" className="w-full"><Play size={16} /> Bắt đầu phiên</Button></form>}</Modal>}
+    {ending && <Modal title={`Chốt phiên · ${endingResource?.name || ''}`} description="Dừng tính giờ và chuẩn bị thanh toán cho khách." onClose={() => setEndingId(undefined)}><div className="stack"><div className="rounded-xl bg-slate-50 p-5"><div className="flex justify-between text-sm"><span className="muted">Thời gian sử dụng</span><strong>{duration(ending.startedAt)}</strong></div><div className="mt-4 flex justify-between"><span className="muted text-sm">Cước giờ tạm tính</span><strong className="text-xl text-teal-700">{money(sessionCharge(ending))}</strong></div><p className="mt-4 text-xs leading-relaxed text-slate-400">Tối thiểu {ending.minimumMinutes} phút, làm tròn theo block {ending.blockMinutes} phút. Số tiền cuối cùng được chốt khi xác nhận.</p></div><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setEndingId(undefined)}>Tiếp tục sử dụng</Button><Button onClick={() => { if (actions.checkout(ending.orderId)) { setEndingId(undefined); navigate(`/orders?order=${ending.orderId}`); } }}><ReceiptText size={16} /> Chốt & xem đơn</Button></div></div></Modal>}
+  </div>;
 }

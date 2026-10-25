@@ -1,15 +1,8 @@
+import { ArrowRight, Check, Layers3, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useWorkspace } from '@/shared/store/workspace';
+
 export function LoginPage() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-xl font-bold text-slate-800">Đăng nhập hệ thống</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Multi-Industry Management Platform
-        </p>
-        <p className="mt-4 rounded bg-slate-50 p-3 text-xs text-slate-600">
-          TODO: Triển khai form nhập tài khoản, mật khẩu và kết nối API <code>/api/v1/auth/login</code>.
-        </p>
-      </div>
-    </main>
-  );
+  const { state, branchId, setBranchId } = useWorkspace();
+  return <div className="login-page"><section className="login-story"><div className="brand brand-light"><span className="brand-mark"><span /><span /><span /><span /></span><span>mimp.</span></div><div className="login-copy"><div className="eyebrow">MỘT KHÔNG GIAN, NHIỀU KHẢ NĂNG</div><h1>Quản lý gọn hơn.<br />Kinh doanh<br /><em>thảnh thơi hơn.</em></h1><p>Từ ly cà phê đầu ngày đến phiên chơi cuối tối.<br />Mọi hoạt động kinh doanh, trong một không gian.</p><div className="login-illustration" aria-hidden="true"><div className="mini-window"><span className="mini-dot" /><span className="mini-dot" /><span className="mini-dot" /><div className="mini-chart">{[42, 65, 48, 82, 63, 94, 76, 100].map((h, i) => <span key={i} style={{ height: `${h}%` }} />)}</div><strong>Một ngày kinh doanh hiệu quả</strong><small>F&B · Billiards · Karaoke</small></div><div className="floating-label"><Check size={18} /> Mọi thứ trong tầm tay</div></div></div><span className="login-copyright">MIMP · Multi-Industry Management Platform</span></section><section className="login-form"><div className="login-form-inner"><span className="login-app-icon"><Layers3 size={30} /></span><span className="eyebrow">CHÀO MỪNG BẠN TRỞ LẠI</span><h2>Không gian của bạn<br />đã sẵn sàng.</h2><p className="muted">Khám phá bộ giao diện quản lý dành cho {state.settings.businessName}</p><label className="field mt-8"><span>Chọn chi nhánh để trải nghiệm</span><select className="select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>{state.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label><Link className="button button-primary w-full mt-5" to="/dashboard">Vào không gian làm việc <ArrowRight size={18} /></Link><div className="login-demo-note"><ShieldCheck size={20} /><p><strong>Chế độ trải nghiệm giao diện</strong>Dùng dữ liệu mẫu, không cần tài khoản. Kết nối đăng nhập và phân quyền backend là bước triển khai tiếp theo.</p></div><div className="login-features"><span><Check size={14} /> Đa chi nhánh</span><span><Check size={14} /> Đa ngành</span><span><Check size={14} /> Dễ sử dụng</span></div></div><span className="muted text-xs">Thiết kế cho công việc mỗi ngày.</span></section></div>;
 }
