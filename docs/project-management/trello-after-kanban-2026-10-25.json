@@ -1,0 +1,1385 @@
+{
+  "lists": [
+    {
+      "id": "ari:cloud:trello::list/workspace/6a9fd2caa8514503e84a114c/6add985bc07a4b5c011198af",
+      "name": "Kho việc",
+      "cards": [
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add997fe7a394e7a691fd1e",
+          "name": "Bắt đầu ở đây · Lịch & cách làm việc",
+          "description": "**Lịch dự án:** 16/10–20/12/2026 (hạn cuối tạm thời).\n\n**Cách dùng**\nKho việc → Tuần này → Đang làm → Chờ kiểm tra → Hoàn thành.\nMỗi người tối đa 2 thẻ đang làm. Chỉ hoàn thành khi có kết quả test và review. Phân công bằng Members; người thứ hai sẽ được bổ sung sau.\n\n**Mốc dự kiến**\n- 02/11: nền tảng và xác thực.\n- 13/11: bán hàng F&B.\n- 25/11: phiên, cấu hình và ETL cơ bản.\n- 03/12: kiểm thử bản tích hợp; 07/12: bản đóng gói đầu.\n- 18/12: UAT/báo cáo cuối; 20/12: bàn giao.\n\nHạn từng thẻ là lịch đề xuất sau rà soát 25/10. Các mục mở rộng chưa cam kết. Việc trong Kho việc được chia nhỏ tiếp trước khi đưa vào tuần.\n\n**Tài liệu:** `docs/project-management/KANBAN.md` (cách dùng); `WBS-2026-10-16.md` (kế hoạch cũ).\n\n**Màu nhãn:** xanh dương = Backend · xanh lá = Frontend · tím = Data · cam = Kiểm thử.",
+          "url": "https://trello.com/c/10zAj1xq/1-b%E1%BA%AFt-%C4%91%E1%BA%A7u-%E1%BB%9F-%C4%91%C3%A2y-l%E1%BB%8Bch-c%C3%A1ch-l%C3%A0m-vi%E1%BB%87c",
+          "shortUrl": "https://trello.com/c/10zAj1xq",
+          "closed": false,
+          "complete": false,
+          "position": 140737488404480,
+          "lastActivityAt": "2026-10-25T06:40:17.041Z",
+          "startedAt": null,
+          "due": {
+            "date": null,
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6adda2b8747f75f7eb6da0d8",
+          "name": "Tạo doanh nghiệp và chi nhánh",
+          "description": "API quản trị tenant/branch có validation và kiểm tra quyền.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/tenant/service/TenantService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/tenant/service/BranchService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/tenant/web/BranchController.java`\n\n**Xong khi**\n- Tạo tenant/branch hợp lệ\n- Chặn scope và mã trùng\n- Có test quyền và validation\n\n**Cần trước:** [Chặn truy cập khác doanh nghiệp](https://trello.com/c/PrksOtE2).\n\nBắt đầu dự kiến: 30/10.",
+          "url": "https://trello.com/c/PHRdDA8s/44-t%E1%BA%A1o-doanh-nghi%E1%BB%87p-v%C3%A0-chi-nh%C3%A1nh",
+          "shortUrl": "https://trello.com/c/PHRdDA8s",
+          "closed": false,
+          "complete": false,
+          "position": 140737488412672,
+          "lastActivityAt": "2026-10-25T06:40:06.930Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-02T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6adda2bbf84af2786f14f959",
+          "name": "Kết nối màn hình đăng nhập",
+          "description": "Frontend dùng JWT thật và chuyển chi nhánh đúng quyền.\n\n**Code**\n- `frontend/src/modules/auth/LoginPage.tsx`\n- `frontend/src/shared/api/apiClient.ts`\n- `frontend/src/app/App.tsx`\n\n**Xong khi**\n- Login và route guard hoạt động\n- 401 đưa về đăng nhập\n- Header chi nhánh lấy từ quyền được cấp\n\n**Cần trước:** [Đăng nhập API và trả JWT](https://trello.com/c/qGKhqjr8) · [Chặn truy cập khác doanh nghiệp](https://trello.com/c/PrksOtE2).\n\nBắt đầu dự kiến: 30/10.",
+          "url": "https://trello.com/c/2fOMm2T2/45-k%E1%BA%BFt-n%E1%BB%91i-m%C3%A0n-h%C3%ACnh-%C4%91%C4%83ng-nh%E1%BA%ADp",
+          "shortUrl": "https://trello.com/c/2fOMm2T2",
+          "closed": false,
+          "complete": false,
+          "position": 140737488416768,
+          "lastActivityAt": "2026-10-25T06:40:09.721Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-02T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783290",
+              "name": "",
+              "color": "green"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99acd531f9b447f48cff",
+          "name": "Tạo và sửa sản phẩm qua API",
+          "description": "Catalog lưu đúng dữ liệu và chỉ sửa được trong phạm vi quyền.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/catalog/web/CatalogController.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/catalog/service/CatalogService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/catalog/repository/CatalogItemRepository.java`\n\n**Xong khi**\n- CRUD danh mục hoạt động\n- Chặn mã trùng và giá sai\n- Không truy cập chéo tenant\n\n**Cần trước:** Chặn truy cập khác doanh nghiệp.\n\nBắt đầu dự kiến: 02/11.",
+          "url": "https://trello.com/c/DMHdENfc/6-t%E1%BA%A1o-v%C3%A0-s%E1%BB%ADa-s%E1%BA%A3n-ph%E1%BA%A9m-qua-api",
+          "shortUrl": "https://trello.com/c/DMHdENfc",
+          "closed": false,
+          "complete": false,
+          "position": 140737488420864,
+          "lastActivityAt": "2026-10-25T06:37:35.498Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-03T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6adda2be56eb103228a0302e",
+          "name": "Tạo và sửa bàn/phòng qua API",
+          "description": "Tài nguyên lưu theo tenant và chi nhánh.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/resource/web/ResourceController.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/resource/service/ResourceService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/resource/repository/OperationalResourceRepository.java`\n\n**Xong khi**\n- CRUD có loại/sức chứa/trạng thái\n- Chặn ID ngoài scope\n- Không phá phiên đang hoạt động\n\n**Cần trước:** [Tạo doanh nghiệp và chi nhánh](https://trello.com/c/PHRdDA8s).\n\nBắt đầu dự kiến: 04/11.",
+          "url": "https://trello.com/c/pY6d0Fjc/46-t%E1%BA%A1o-v%C3%A0-s%E1%BB%ADa-b%C3%A0n-ph%C3%B2ng-qua-api",
+          "shortUrl": "https://trello.com/c/pY6d0Fjc",
+          "closed": false,
+          "complete": false,
+          "position": 140737488421888,
+          "lastActivityAt": "2026-10-25T06:40:12.294Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-05T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99af62339b2362b42eca",
+          "name": "Tạo schema analytics và dữ liệu chiều",
+          "description": "Dimension có grain, khóa duy nhất và dữ liệu nạp lại an toàn.\n\n**Code**\n- `docs/architecture/09-data-engineering-and-reporting.md`\n- `data-platform/pipeline/load.py`\n\n**Xong khi**\n- Có migration dim_time/branch/resource\n- Nạp lại không trùng\n- Khóa nguồn và dữ liệu thiếu được kiểm tra\n\n**Cần trước:** [Tạo dữ liệu mẫu đa doanh nghiệp](https://trello.com/c/RcLZFNUg).\n\nBắt đầu dự kiến: 30/10.",
+          "url": "https://trello.com/c/BkgrtPFg/7-t%E1%BA%A1o-schema-analytics-v%C3%A0-d%E1%BB%AF-li%E1%BB%87u-chi%E1%BB%81u",
+          "shortUrl": "https://trello.com/c/BkgrtPFg",
+          "closed": false,
+          "complete": false,
+          "position": 140737488437248,
+          "lastActivityAt": "2026-10-25T06:37:41.268Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-02T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783294",
+              "name": "",
+              "color": "purple"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99b15bdaecf801640228",
+          "name": "Tính tiền giờ theo block và bảng giá",
+          "description": "Server tính đúng tiền bằng BigDecimal theo cấu hình.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/configuration/strategy/TimeBasedPricingStrategy.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/configuration/strategy/FixedPriceStrategy.java`\n- `backend/src/main/java/com/multiindustry/platform/common/domain/Money.java`\n\n**Xong khi**\n- Đúng block và thời lượng tối thiểu\n- Đúng quy tắc làm tròn\n- Test sát biên block và 0 phút\n\n**Cần trước:** Tạo và sửa bàn/phòng qua API.\n\nBắt đầu dự kiến: 06/11.",
+          "url": "https://trello.com/c/3YrNdTgM/8-t%C3%ADnh-ti%E1%BB%81n-gi%E1%BB%9D-theo-block-v%C3%A0-b%E1%BA%A3ng-gi%C3%A1",
+          "shortUrl": "https://trello.com/c/3YrNdTgM",
+          "closed": false,
+          "complete": false,
+          "position": 140737488453632,
+          "lastActivityAt": "2026-10-25T06:37:43.606Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-09T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99b32c9c54b7fe953768",
+          "name": "Kiểm tra API danh mục và tài nguyên",
+          "description": "UI/API/database thống nhất hợp đồng và dữ liệu lỗi.\n\n**Code**\n- `contracts/README.md`\n- `docs/architecture/10-testing-and-acceptance-strategy.md`\n\n**Xong khi**\n- Có fixture sản phẩm/bàn/phòng\n- Test CRUD qua API thật\n- Lỗi trả đúng ProblemDetail\n\n**Cần trước:** [Tạo và sửa sản phẩm qua API](https://trello.com/c/DMHdENfc) · Tạo và sửa bàn/phòng qua API.\n\nBắt đầu dự kiến: 05/11.",
+          "url": "https://trello.com/c/jL2qYTdj/9-ki%E1%BB%83m-tra-api-danh-m%E1%BB%A5c-v%C3%A0-t%C3%A0i-nguy%C3%AAn",
+          "shortUrl": "https://trello.com/c/jL2qYTdj",
+          "closed": false,
+          "complete": false,
+          "position": 140737488470016,
+          "lastActivityAt": "2026-10-25T06:37:45.992Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-06T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6adda2c2b6702d8b9e6db293",
+          "name": "Nối danh mục và bàn/phòng với API",
+          "description": "Hai màn hình thay dữ liệu demo bằng dữ liệu server.\n\n**Code**\n- `frontend/src/modules/catalog/CatalogPage.tsx`\n- `frontend/src/modules/resources/ResourcesPage.tsx`\n- `frontend/src/shared/api/apiClient.ts`\n\n**Xong khi**\n- Thêm/sửa được lưu trên server\n- Có loading/error/empty\n- Chuyển branch không lẫn dữ liệu\n\n**Cần trước:** [Tạo và sửa sản phẩm qua API](https://trello.com/c/DMHdENfc) · [Tạo và sửa bàn/phòng qua API](https://trello.com/c/pY6d0Fjc).\n\nBắt đầu dự kiến: 06/11.",
+          "url": "https://trello.com/c/l9xL4Luv/47-n%E1%BB%91i-danh-m%E1%BB%A5c-v%C3%A0-b%C3%A0n-ph%C3%B2ng-v%E1%BB%9Bi-api",
+          "shortUrl": "https://trello.com/c/l9xL4Luv",
+          "closed": false,
+          "complete": false,
+          "position": 140737488471040,
+          "lastActivityAt": "2026-10-25T06:40:14.750Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-09T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783290",
+              "name": "",
+              "color": "green"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99b670f979d4e77a0cca",
+          "name": "Tạo đơn và lưu giá tại thời điểm bán",
+          "description": "Đơn giữ giá lịch sử, tổng tiền do server tính.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/order/service/OrderService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/order/domain/OrderItem.java`\n\n**Xong khi**\n- Tạo đơn tại bàn hoặc mang về\n- Thêm/sửa/xóa món đúng trạng thái\n- Giá cũ giữ nguyên; không tin tổng tiền client\n\n**Cần trước:** [Tính tiền giờ theo block và bảng giá](https://trello.com/c/3YrNdTgM).\n\nBắt đầu dự kiến: 10/11.",
+          "url": "https://trello.com/c/xsFrQEKI/10-t%E1%BA%A1o-%C4%91%C6%A1n-v%C3%A0-l%C6%B0u-gi%C3%A1-t%E1%BA%A1i-th%E1%BB%9Di-%C4%91i%E1%BB%83m-b%C3%A1n",
+          "shortUrl": "https://trello.com/c/xsFrQEKI",
+          "closed": false,
+          "complete": false,
+          "position": 140737488486400,
+          "lastActivityAt": "2026-10-25T06:37:49.249Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-11T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99b8f312950ffe7742b9",
+          "name": "Kết nối màn hình POS với API",
+          "description": "Giỏ hàng và lịch sử đơn đọc/ghi dữ liệu thật.\n\n**Code**\n- `frontend/src/modules/orders/OrdersPage.tsx`\n- `frontend/src/shared/api/apiClient.ts`\n\n**Xong khi**\n- Chọn bàn và gọi món qua API\n- Hiển thị tổng tiền từ server\n- Refresh và lỗi mạng được xử lý\n\n**Cần trước:** [Kiểm tra API danh mục và tài nguyên](https://trello.com/c/jL2qYTdj).\n\nBắt đầu dự kiến: 10/11.",
+          "url": "https://trello.com/c/M4R3ssfO/11-k%E1%BA%BFt-n%E1%BB%91i-m%C3%A0n-h%C3%ACnh-pos-v%E1%BB%9Bi-api",
+          "shortUrl": "https://trello.com/c/M4R3ssfO",
+          "closed": false,
+          "complete": false,
+          "position": 140737488502784,
+          "lastActivityAt": "2026-10-25T06:37:52.629Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-11T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783290",
+              "name": "",
+              "color": "green"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99baecc3b0ca11d8f2df",
+          "name": "Thanh toán mô phỏng không bị trùng",
+          "description": "Checkout hoàn tất đơn và giải phóng bàn đúng một lần.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/payment/service/PaymentService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/order/service/OrderService.java`\n\n**Xong khi**\n- Chỉ thanh toán trạng thái hợp lệ\n- Retry cùng key không thu hai lần\n- Đơn hoàn tất không sửa được\n\n**Cần trước:** [Tạo đơn và lưu giá tại thời điểm bán](https://trello.com/c/xsFrQEKI).\n\nBắt đầu dự kiến: 12/11.",
+          "url": "https://trello.com/c/6Zxg1ftn/12-thanh-to%C3%A1n-m%C3%B4-ph%E1%BB%8Fng-kh%C3%B4ng-b%E1%BB%8B-tr%C3%B9ng",
+          "shortUrl": "https://trello.com/c/6Zxg1ftn",
+          "closed": false,
+          "complete": false,
+          "position": 140737488519168,
+          "lastActivityAt": "2026-10-25T06:37:54.743Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-13T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99bcbe899ce1262bd060",
+          "name": "Kiểm thử bán hàng F&B và chốt fact doanh thu",
+          "description": "Chu trình bán hàng thật có dữ liệu doanh thu đối soát được.\n\n**Code**\n- `frontend/src/modules/orders/OrdersPage.tsx`\n- `docs/architecture/09-data-engineering-and-reporting.md`\n\n**Xong khi**\n- Chọn bàn → gọi món → thanh toán đạt\n- Bàn được giải phóng\n- Chốt grain doanh thu và top sản phẩm\n\n**Cần trước:** [Tạo đơn và lưu giá tại thời điểm bán](https://trello.com/c/xsFrQEKI) · [Kết nối màn hình POS với API](https://trello.com/c/M4R3ssfO).\n\nBắt đầu dự kiến: 12/11.",
+          "url": "https://trello.com/c/rgLY6quW/13-ki%E1%BB%83m-th%E1%BB%AD-b%C3%A1n-h%C3%A0ng-fb-v%C3%A0-ch%E1%BB%91t-fact-doanh-thu",
+          "shortUrl": "https://trello.com/c/rgLY6quW",
+          "closed": false,
+          "complete": false,
+          "position": 140737488535552,
+          "lastActivityAt": "2026-10-25T06:38:06.275Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-13T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99be472d5daaf1b17117",
+          "name": "Mở và kết thúc phiên sử dụng",
+          "description": "Một phiên gắn một đơn; chốt cước giờ từ đồng hồ server.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/session/service/SessionService.java`\n- `backend/src/main/java/com/multiindustry/platform/common/util/ClockProvider.java`\n\n**Xong khi**\n- Mở phiên tạo đơn nguyên tử\n- End/cancel đúng FSM\n- Kết thúc lặp không cộng cước hai lần\n\n**Cần trước:** [Thanh toán mô phỏng không bị trùng](https://trello.com/c/6Zxg1ftn) · [Tính tiền giờ theo block và bảng giá](https://trello.com/c/3YrNdTgM).\n\nBắt đầu dự kiến: 16/11.",
+          "url": "https://trello.com/c/8TC75QLw/14-m%E1%BB%9F-v%C3%A0-k%E1%BA%BFt-th%C3%BAc-phi%C3%AAn-s%E1%BB%AD-d%E1%BB%A5ng",
+          "shortUrl": "https://trello.com/c/8TC75QLw",
+          "closed": false,
+          "complete": false,
+          "position": 140737488551936,
+          "lastActivityAt": "2026-10-25T06:38:09.433Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-17T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99c00a65c97db5559960",
+          "name": "Kết nối màn hình phiên với API",
+          "description": "UI hiển thị phiên thật và thao tác đúng bàn/phòng.\n\n**Code**\n- `frontend/src/modules/sessions/SessionsPage.tsx`\n- `frontend/src/modules/resources/ResourcesPage.tsx`\n\n**Xong khi**\n- Bắt đầu/kết thúc/gọi món qua API\n- Đồng hồ chỉ hiển thị; server chốt tiền\n- Reload giữ đúng phiên đang chạy\n\n**Cần trước:** [Kết nối màn hình POS với API](https://trello.com/c/M4R3ssfO).\n\nBắt đầu dự kiến: 16/11.",
+          "url": "https://trello.com/c/6YJVktZw/15-k%E1%BA%BFt-n%E1%BB%91i-m%C3%A0n-h%C3%ACnh-phi%C3%AAn-v%E1%BB%9Bi-api",
+          "shortUrl": "https://trello.com/c/6YJVktZw",
+          "closed": false,
+          "complete": false,
+          "position": 140737488568320,
+          "lastActivityAt": "2026-10-25T06:38:12.240Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-17T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783290",
+              "name": "",
+              "color": "green"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99c4c4d860fcf96285f3",
+          "name": "Chặn hai người mở cùng một bàn",
+          "description": "Một tài nguyên chỉ có tối đa một phiên ACTIVE.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/session/service/SessionService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/resource/repository/OperationalResourceRepository.java`\n- `backend/src/main/resources/db/migration/V3__init_resources_and_sessions.sql`\n\n**Xong khi**\n- Có khóa dòng và unique index\n- 20 yêu cầu: chỉ 1 thành công\n- Không sinh đơn mồ côi hay cước trùng\n\n**Cần trước:** [Mở và kết thúc phiên sử dụng](https://trello.com/c/8TC75QLw).\n\nBắt đầu dự kiến: 18/11.",
+          "url": "https://trello.com/c/9puUPMJO/16-ch%E1%BA%B7n-hai-ng%C6%B0%E1%BB%9Di-m%E1%BB%9F-c%C3%B9ng-m%E1%BB%99t-b%C3%A0n",
+          "shortUrl": "https://trello.com/c/9puUPMJO",
+          "closed": false,
+          "complete": false,
+          "position": 140737488584704,
+          "lastActivityAt": "2026-10-25T06:38:15.438Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-19T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99c8702ba956408b7193",
+          "name": "Kiểm thử bi-a/karaoke và dữ liệu sử dụng",
+          "description": "Tiền giờ cộng tiền món đúng; dữ liệu hiệu suất có grain rõ.\n\n**Code**\n- `frontend/src/modules/sessions/SessionsPage.tsx`\n- `data-platform/pipeline/transform.py`\n\n**Xong khi**\n- Phiên 75 phút cộng đồ uống đúng\n- Thanh toán giải phóng tài nguyên\n- Chốt fact sử dụng và phiên qua ngày\n\n**Cần trước:** [Mở và kết thúc phiên sử dụng](https://trello.com/c/8TC75QLw) · [Kết nối màn hình phiên với API](https://trello.com/c/6YJVktZw) · [Tạo schema analytics và dữ liệu chiều](https://trello.com/c/BkgrtPFg).\n\nBắt đầu dự kiến: 18/11.",
+          "url": "https://trello.com/c/mnSvKx90/17-ki%E1%BB%83m-th%E1%BB%AD-bi-a-karaoke-v%C3%A0-d%E1%BB%AF-li%E1%BB%87u-s%E1%BB%AD-d%E1%BB%A5ng",
+          "shortUrl": "https://trello.com/c/mnSvKx90",
+          "closed": false,
+          "complete": false,
+          "position": 140737488601088,
+          "lastActivityAt": "2026-10-25T06:38:18.114Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-19T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99d3b04c1abd983dba85",
+          "name": "Kích hoạt cấu hình và kiểm tra FSM",
+          "description": "Đổi cấu hình an toàn, giao dịch cũ giữ snapshot.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/configuration/service/ConfigurationService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/configuration/validator/ConfigurationValidator.java`\n\n**Xong khi**\n- DRAFT/ACTIVE và allowlist hợp lệ\n- Activate/rollback nguyên tử\n- Phiên cũ không đổi giá/quy tắc\n\n**Cần trước:** [Chặn hai người mở cùng một bàn](https://trello.com/c/9puUPMJO).\n\nBắt đầu dự kiến: 20/11.",
+          "url": "https://trello.com/c/amRGDL1w/18-k%C3%ADch-ho%E1%BA%A1t-c%E1%BA%A5u-h%C3%ACnh-v%C3%A0-ki%E1%BB%83m-tra-fsm",
+          "shortUrl": "https://trello.com/c/amRGDL1w",
+          "closed": false,
+          "complete": false,
+          "position": 140737488617472,
+          "lastActivityAt": "2026-10-25T06:38:19.880Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-23T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99d6f3b831033bb118a2",
+          "name": "Tính doanh thu và hiệu suất trong ETL",
+          "description": "Transform trả số liệu đúng theo ngày và chi nhánh.\n\n**Code**\n- `data-platform/pipeline/transform.py`\n\n**Xong khi**\n- Chỉ lấy giao dịch hợp lệ\n- Tách tiền món và tiền giờ\n- Test qua ngày, hủy đơn, dữ liệu trống\n\n**Cần trước:** [Kiểm thử bán hàng F&B và chốt fact doanh thu](https://trello.com/c/rgLY6quW) · [Kiểm thử bi-a/karaoke và dữ liệu sử dụng](https://trello.com/c/mnSvKx90).\n\nBắt đầu dự kiến: 20/11.",
+          "url": "https://trello.com/c/FAGC2qUe/19-t%C3%ADnh-doanh-thu-v%C3%A0-hi%E1%BB%87u-su%E1%BA%A5t-trong-etl",
+          "shortUrl": "https://trello.com/c/FAGC2qUe",
+          "closed": false,
+          "complete": false,
+          "position": 140737488633856,
+          "lastActivityAt": "2026-10-25T06:38:22.226Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-23T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783294",
+              "name": "",
+              "color": "purple"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99d88894e75c305f46c9",
+          "name": "Kết nối cấu hình và dashboard quản trị",
+          "description": "Màn hình quản trị đọc dữ liệu thật và kiểm tra quyền.\n\n**Code**\n- `frontend/src/modules/settings/SettingsPage.tsx`\n- `frontend/src/modules/dashboard/DashboardPage.tsx`\n\n**Xong khi**\n- Đổi template bằng API\n- Hiển thị KPI thật và thời điểm cập nhật\n- Owner/manager/staff đúng quyền\n\n**Cần trước:** [Kích hoạt cấu hình và kiểm tra FSM](https://trello.com/c/amRGDL1w).\n\nBắt đầu dự kiến: 24/11.",
+          "url": "https://trello.com/c/0zTu0rj0/20-k%E1%BA%BFt-n%E1%BB%91i-c%E1%BA%A5u-h%C3%ACnh-v%C3%A0-dashboard-qu%E1%BA%A3n-tr%E1%BB%8B",
+          "shortUrl": "https://trello.com/c/0zTu0rj0",
+          "closed": false,
+          "complete": false,
+          "position": 140737488650240,
+          "lastActivityAt": "2026-10-25T06:38:23.908Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-25T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783290",
+              "name": "",
+              "color": "green"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99daf9fe5bf4ac3811c6",
+          "name": "Trích xuất tăng dần và kiểm tra dữ liệu",
+          "description": "ETL lấy đủ bản ghi cập nhật và chặn dữ liệu lỗi.\n\n**Code**\n- `data-platform/pipeline/extract.py`\n- `data-platform/pipeline/main.py`\n- `quality_checks.py (cần tạo)`\n\n**Xong khi**\n- Watermark/cutoff không bỏ sót\n- Phát hiện khóa, tiền, thời gian sai\n- Test dữ liệu muộn và lỗi kết nối\n\n**Cần trước:** [Tính doanh thu và hiệu suất trong ETL](https://trello.com/c/FAGC2qUe).\n\nBắt đầu dự kiến: 24/11.",
+          "url": "https://trello.com/c/F8QVbHRf/21-tr%C3%ADch-xu%E1%BA%A5t-t%C4%83ng-d%E1%BA%A7n-v%C3%A0-ki%E1%BB%83m-tra-d%E1%BB%AF-li%E1%BB%87u",
+          "shortUrl": "https://trello.com/c/F8QVbHRf",
+          "closed": false,
+          "complete": false,
+          "position": 140737488666624,
+          "lastActivityAt": "2026-10-25T06:38:27.316Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-25T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783294",
+              "name": "",
+              "color": "purple"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99de1e46bb49c7add545",
+          "name": "Chạy ETL lặp lại không nhân số liệu",
+          "description": "Batch có UPSERT, transaction và log chạy rõ ràng.\n\n**Code**\n- `data-platform/pipeline/load.py`\n- `data-platform/pipeline/main.py`\n\n**Xong khi**\n- Chạy 2 lần không đổi tổng tiền\n- Lỗi giữa batch rollback an toàn\n- Checkpoint chỉ tăng khi thành công\n\n**Cần trước:** [Trích xuất tăng dần và kiểm tra dữ liệu](https://trello.com/c/F8QVbHRf) · [Tạo schema analytics và dữ liệu chiều](https://trello.com/c/BkgrtPFg).\n\nBắt đầu dự kiến: 26/11.",
+          "url": "https://trello.com/c/fYxvbZsN/22-ch%E1%BA%A1y-etl-l%E1%BA%B7p-l%E1%BA%A1i-kh%C3%B4ng-nh%C3%A2n-s%E1%BB%91-li%E1%BB%87u",
+          "shortUrl": "https://trello.com/c/fYxvbZsN",
+          "closed": false,
+          "complete": false,
+          "position": 140737488683008,
+          "lastActivityAt": "2026-10-25T06:38:31.549Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-27T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783294",
+              "name": "",
+              "color": "purple"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99e2f1eed7e5442a861c",
+          "name": "Đối soát doanh thu OLTP và analytics",
+          "description": "Cùng cutoff, dữ liệu nguồn và mart có số tiền bằng nhau.\n\n**Code**\n- `docs/architecture/10-testing-and-acceptance-strategy.md`\n- `backend/src/main/java/com/multiindustry/platform/modules/analytics/service/AnalyticsService.java`\n\n**Xong khi**\n- Đối chiếu theo tenant/branch/ngày\n- Chênh lệch tiền bằng 0\n- Test quyền đọc báo cáo\n\n**Cần trước:** [Tính doanh thu và hiệu suất trong ETL](https://trello.com/c/FAGC2qUe) · [Trích xuất tăng dần và kiểm tra dữ liệu](https://trello.com/c/F8QVbHRf).\n\nBắt đầu dự kiến: 26/11.",
+          "url": "https://trello.com/c/LAP5fa3p/23-%C4%91%E1%BB%91i-so%C3%A1t-doanh-thu-oltp-v%C3%A0-analytics",
+          "shortUrl": "https://trello.com/c/LAP5fa3p",
+          "closed": false,
+          "complete": false,
+          "position": 140737488699392,
+          "lastActivityAt": "2026-10-25T06:38:34.067Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-11-27T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99e44b622a5d5cb1c8da",
+          "name": "Cung cấp API báo cáo và nối ReportsPage",
+          "description": "Doanh thu, top món và hiệu suất đọc từ mart.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/analytics/web/AnalyticsController.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/analytics/service/AnalyticsService.java`\n- `frontend/src/modules/reports/ReportsPage.tsx`\n\n**Xong khi**\n- API chỉ đọc trong đúng scope\n- Bộ lọc UI dùng dữ liệu thật\n- Số liệu khớp SQL và có thời điểm batch\n\n**Cần trước:** [Chạy ETL lặp lại không nhân số liệu](https://trello.com/c/fYxvbZsN).\n\nBắt đầu dự kiến: 30/11.",
+          "url": "https://trello.com/c/X9ZRgCRE/24-cung-c%E1%BA%A5p-api-b%C3%A1o-c%C3%A1o-v%C3%A0-n%E1%BB%91i-reportspage",
+          "shortUrl": "https://trello.com/c/X9ZRgCRE",
+          "closed": false,
+          "complete": false,
+          "position": 140737488715776,
+          "lastActivityAt": "2026-10-25T06:38:36.496Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-01T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783294",
+              "name": "",
+              "color": "purple"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99e7a1c46ce4cbb738b2",
+          "name": "Kiểm tra quyền và dashboard sau tích hợp",
+          "description": "KPI khớp mart, API không rò rỉ dữ liệu doanh nghiệp.\n\n**Code**\n- `frontend/src/modules/dashboard/DashboardPage.tsx`\n- `backend/src/main/java/com/multiindustry/platform/common/security/JwtAuthenticationFilter.java`\n\n**Xong khi**\n- Đối soát KPI sau batch\n- Thử sửa JWT/header/branch\n- Lưu kết quả regression\n\n**Cần trước:** [Chạy ETL lặp lại không nhân số liệu](https://trello.com/c/fYxvbZsN) · [Đối soát doanh thu OLTP và analytics](https://trello.com/c/LAP5fa3p) · [Kết nối cấu hình và dashboard quản trị](https://trello.com/c/0zTu0rj0).\n\nBắt đầu dự kiến: 30/11.",
+          "url": "https://trello.com/c/qjQksiKH/25-ki%E1%BB%83m-tra-quy%E1%BB%81n-v%C3%A0-dashboard-sau-t%C3%ADch-h%E1%BB%A3p",
+          "shortUrl": "https://trello.com/c/qjQksiKH",
+          "closed": false,
+          "complete": false,
+          "position": 140737488732160,
+          "lastActivityAt": "2026-10-25T06:38:39.180Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-01T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99ea172325921ea3f0ff",
+          "name": "Chạy kiểm thử A–N và đo hiệu năng",
+          "description": "Bản tích hợp vượt các kịch bản kiến trúc bắt buộc.\n\n**Code**\n- `backend/src/test/java`\n- `docs/architecture/10-testing-and-acceptance-strategy.md`\n\n**Xong khi**\n- 14 kịch bản A–N có kết quả\n- Đo p95 với tải đã chốt\n- Lỗi chặn có hướng xử lý\n\n**Cần trước:** [Cung cấp API báo cáo và nối ReportsPage](https://trello.com/c/X9ZRgCRE) · [Kiểm tra quyền và dashboard sau tích hợp](https://trello.com/c/qjQksiKH).\n\nBắt đầu dự kiến: 02/12.",
+          "url": "https://trello.com/c/jlZZBCTN/26-ch%E1%BA%A1y-ki%E1%BB%83m-th%E1%BB%AD-a-n-v%C3%A0-%C4%91o-hi%E1%BB%87u-n%C4%83ng",
+          "shortUrl": "https://trello.com/c/jlZZBCTN",
+          "closed": false,
+          "complete": false,
+          "position": 140737488748544,
+          "lastActivityAt": "2026-10-25T06:38:45.616Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-03T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99edbd3a6701c92bf7cb",
+          "name": "Nghiệm thu F&B, bi-a và karaoke",
+          "description": "Luồng thực tế đạt AC-01…AC-05 trên backend thật.\n\n**Code**\n- `docs/architecture/01-project-scope-and-requirements.md`\n- `frontend/src/modules`\n- `data-platform/pipeline`\n\n**Xong khi**\n- Ba mô hình chạy đủ chu trình\n- ETL retry và báo cáo chính xác\n- Lưu bằng chứng và lỗi còn lại\n\n**Cần trước:** [Cung cấp API báo cáo và nối ReportsPage](https://trello.com/c/X9ZRgCRE) · [Kiểm tra quyền và dashboard sau tích hợp](https://trello.com/c/qjQksiKH).\n\nBắt đầu dự kiến: 02/12.",
+          "url": "https://trello.com/c/iaKdcy6K/27-nghi%E1%BB%87m-thu-fb-bi-a-v%C3%A0-karaoke",
+          "shortUrl": "https://trello.com/c/iaKdcy6K",
+          "closed": false,
+          "complete": false,
+          "position": 140737488764928,
+          "lastActivityAt": "2026-10-25T06:38:52.296Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-03T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99f2bae79ab5a29617b6",
+          "name": "Đóng gói bản đầu để chạy thử",
+          "description": "Release cài từ môi trường sạch theo README.\n\n**Code**\n- `docker-compose.yml`\n- `README.md`\n- `backend/Dockerfile`\n- `frontend/Dockerfile`\n\n**Xong khi**\n- Build/healthcheck/migration đạt\n- Hướng dẫn chạy và backup đủ\n- Có phiên bản và báo cáo test\n\n**Cần trước:** [Chạy kiểm thử A–N và đo hiệu năng](https://trello.com/c/jlZZBCTN) · [Nghiệm thu F&B, bi-a và karaoke](https://trello.com/c/iaKdcy6K).\n\nBắt đầu dự kiến: 04/12.",
+          "url": "https://trello.com/c/35jLsNUU/28-%C4%91%C3%B3ng-g%C3%B3i-b%E1%BA%A3n-%C4%91%E1%BA%A7u-%C4%91%E1%BB%83-ch%E1%BA%A1y-th%E1%BB%AD",
+          "shortUrl": "https://trello.com/c/35jLsNUU",
+          "closed": false,
+          "complete": false,
+          "position": 140737488781312,
+          "lastActivityAt": "2026-10-25T06:38:54.191Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-07T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99f42a8f454184f77f29",
+          "name": "Chuẩn bị báo cáo và kịch bản demo",
+          "description": "Tài liệu mô tả đúng chức năng thực tế của bản đầu.\n\n**Code**\n- `docs/system-analysis-and-design/system-analysis-and-design.tex`\n- `docs/architecture`\n\n**Xong khi**\n- Báo cáo khớp phiên bản\n- Demo đủ ba mô hình và ETL\n- Dataset/hướng dẫn bàn giao đủ\n\n**Cần trước:** [Chạy kiểm thử A–N và đo hiệu năng](https://trello.com/c/jlZZBCTN) · [Nghiệm thu F&B, bi-a và karaoke](https://trello.com/c/iaKdcy6K).\n\nBắt đầu dự kiến: 04/12.",
+          "url": "https://trello.com/c/iNIjBqzr/29-chu%E1%BA%A9n-b%E1%BB%8B-b%C3%A1o-c%C3%A1o-v%C3%A0-k%E1%BB%8Bch-b%E1%BA%A3n-demo",
+          "shortUrl": "https://trello.com/c/iNIjBqzr",
+          "closed": false,
+          "complete": false,
+          "position": 140737488797696,
+          "lastActivityAt": "2026-10-25T06:38:56.799Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-07T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9d0bbcfe6df322745748",
+          "name": "Sửa lỗi chặn trước nghiệm thu cuối",
+          "description": "Xử lý lỗi từ bản đầu và chạy lại regression.\n\n**Code**\n- `backend/src/test/java`\n- `frontend/src/modules`\n- `data-platform/pipeline`\n\n**Xong khi**\n- Lỗi nghiêm trọng được xử lý\n- Test hồi quy đạt\n- Mỗi lỗi có PR và bằng chứng\n\nBắt đầu dự kiến: 08/12.",
+          "url": "https://trello.com/c/lEKYSWFe/40-s%E1%BB%ADa-l%E1%BB%97i-ch%E1%BA%B7n-tr%C6%B0%E1%BB%9Bc-nghi%E1%BB%87m-thu-cu%E1%BB%91i",
+          "shortUrl": "https://trello.com/c/lEKYSWFe",
+          "closed": false,
+          "complete": false,
+          "position": 140737488814080,
+          "lastActivityAt": "2026-10-25T06:38:58.525Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-11T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9d0ff8e3d70e73b24788",
+          "name": "Chốt UAT và báo cáo cuối",
+          "description": "UAT, báo cáo và demo thống nhất bản phát hành.\n\n**Code**\n- `docs/system-analysis-and-design/system-analysis-and-design.tex`\n- `docs/architecture/10-testing-and-acceptance-strategy.md`\n\n**Xong khi**\n- UAT chạy trên bản đã sửa\n- Chốt tồn đọng và phạm vi\n- Hoàn thiện báo cáo/demo\n\nBắt đầu dự kiến: 14/12.",
+          "url": "https://trello.com/c/1UX4IXJc/41-ch%E1%BB%91t-uat-v%C3%A0-b%C3%A1o-c%C3%A1o-cu%E1%BB%91i",
+          "shortUrl": "https://trello.com/c/1UX4IXJc",
+          "closed": false,
+          "complete": false,
+          "position": 140737488830464,
+          "lastActivityAt": "2026-10-25T06:39:01.056Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-18T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9d11dd187b82bd826d1e",
+          "name": "Bàn giao dự án",
+          "description": "Đóng gói mã nguồn, tài liệu và dữ liệu trước hạn tạm thời 20/12.\n\n**Code**\n- `README.md`\n- `docker-compose.yml`\n- `docs/project-management`\n\n**Xong khi**\n- Release và log test đầy đủ\n- Bàn giao hướng dẫn và dataset\n- Xác nhận hạn 20/12 và tồn đọng\n\nBắt đầu dự kiến: 19/12.",
+          "url": "https://trello.com/c/cW4TjNFA/42-b%C3%A0n-giao-d%E1%BB%B1-%C3%A1n",
+          "shortUrl": "https://trello.com/c/cW4TjNFA",
+          "closed": false,
+          "complete": false,
+          "position": 140737488846848,
+          "lastActivityAt": "2026-10-25T06:39:03.218Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-12-20T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9abb2e0cace65b909663",
+          "name": "Lưu sơ đồ mặt bằng lên server",
+          "description": "Mở rộng: bố trí được lưu theo chi nhánh/khu vực và version.\n\n**Code**\n- `docs/architecture/12-resource-floor-plans.md`\n- `frontend/src/modules/resources/FloorPlanView.tsx`\n\n**Xong khi**\n- GET/PUT đúng scope\n- Xung đột version trả 409\n- Gỡ vị trí không xóa bàn/phiên\n\n**Cần trước:** [Tính tiền giờ theo block và bảng giá](https://trello.com/c/3YrNdTgM).\n\nChưa xếp lịch; chỉ triển khai khi chốt thêm phạm vi.",
+          "url": "https://trello.com/c/uXcBM9B4/37-l%C6%B0u-s%C6%A1-%C4%91%E1%BB%93-m%E1%BA%B7t-b%E1%BA%B1ng-l%C3%AAn-server",
+          "shortUrl": "https://trello.com/c/uXcBM9B4",
+          "closed": false,
+          "complete": false,
+          "position": 140737488863232,
+          "lastActivityAt": "2026-10-25T06:39:06.324Z",
+          "startedAt": null,
+          "due": {
+            "date": null,
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783290",
+              "name": "",
+              "color": "green"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9abcf5ac9ed57e58555a",
+          "name": "Chuyển phiên sang bàn khác",
+          "description": "Mở rộng: chuyển bàn nguyên tử, không làm sai giá và đơn.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/session/service/SessionService.java`\n- `frontend/src/modules/sessions/SessionsPage.tsx`\n\n**Xong khi**\n- Chốt quy tắc giá khi chuyển\n- Bàn đích bận bị từ chối\n- Rollback không mất phiên/đơn\n\n**Cần trước:** [Chặn hai người mở cùng một bàn](https://trello.com/c/9puUPMJO).\n\nChưa xếp lịch; chỉ triển khai khi chốt thêm phạm vi.",
+          "url": "https://trello.com/c/vgnidu9y/38-chuy%E1%BB%83n-phi%C3%AAn-sang-b%C3%A0n-kh%C3%A1c",
+          "shortUrl": "https://trello.com/c/vgnidu9y",
+          "closed": false,
+          "complete": false,
+          "position": 140737488879616,
+          "lastActivityAt": "2026-10-25T06:39:08.262Z",
+          "startedAt": null,
+          "due": {
+            "date": null,
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9abf034656e883315fd1",
+          "name": "Quản lý nhân sự bằng API",
+          "description": "Mở rộng: tạo/sửa/khóa nhân viên theo quyền chi nhánh.\n\n**Code**\n- `frontend/src/modules/team/TeamPage.tsx`\n- `backend/src/main/java/com/multiindustry/platform/modules/identity/domain/User.java`\n\n**Xong khi**\n- CRUD nhân viên đúng quyền\n- Không tự nâng quyền\n- Khóa tài khoản có chính sách phiên\n\n**Cần trước:** [Đăng nhập API và trả JWT](https://trello.com/c/qGKhqjr8).\n\nChưa xếp lịch; chỉ triển khai khi chốt thêm phạm vi.",
+          "url": "https://trello.com/c/EUNXI2Cb/39-qu%E1%BA%A3n-l%C3%BD-nh%C3%A2n-s%E1%BB%B1-b%E1%BA%B1ng-api",
+          "shortUrl": "https://trello.com/c/EUNXI2Cb",
+          "closed": false,
+          "complete": false,
+          "position": 140737488896000,
+          "lastActivityAt": "2026-10-25T06:39:10.455Z",
+          "startedAt": null,
+          "due": {
+            "date": null,
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        }
+      ]
+    },
+    {
+      "id": "ari:cloud:trello::list/workspace/6a9fd2caa8514503e84a114c/6add9859671e898b0383fe29",
+      "name": "Tuần này",
+      "cards": [
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99a027af9ff45e760433",
+          "name": "Chạy ứng dụng bằng Docker Compose",
+          "description": "Postgres, backend và frontend khởi động từ môi trường sạch.\n\n**Code**\n- `docker-compose.yml`\n- `backend/Dockerfile`\n- `frontend/Dockerfile`\n\nBắt đầu dự kiến: 26/10.",
+          "url": "https://trello.com/c/1wdOOYJZ/3-ch%E1%BA%A1y-%E1%BB%A9ng-d%E1%BB%A5ng-b%E1%BA%B1ng-docker-compose",
+          "shortUrl": "https://trello.com/c/1wdOOYJZ",
+          "closed": false,
+          "complete": false,
+          "position": 140737488420864,
+          "lastActivityAt": "2026-10-25T06:36:57.127Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-10-27T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99a36f4b87884e5f9987",
+          "name": "Đăng nhập API và trả JWT",
+          "description": "Tài khoản hợp lệ nhận JWT chứa tenant, chi nhánh và vai trò.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/modules/identity/web/AuthController.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/identity/service/AuthService.java`\n- `backend/src/main/java/com/multiindustry/platform/modules/identity/repository/UserRepository.java`\n\n**Cần trước:** [Chốt phạm vi và hợp đồng API](https://trello.com/c/RJ49ytRI) · [Chạy ứng dụng bằng Docker Compose](https://trello.com/c/1wdOOYJZ).\n\nBắt đầu dự kiến: 26/10.",
+          "url": "https://trello.com/c/qGKhqjr8/4-%C4%91%C4%83ng-nh%E1%BA%ADp-api-v%C3%A0-tr%E1%BA%A3-jwt",
+          "shortUrl": "https://trello.com/c/qGKhqjr8",
+          "closed": false,
+          "complete": false,
+          "position": 140737488437248,
+          "lastActivityAt": "2026-10-25T06:37:28.037Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-10-27T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99aa54a2061c952de810",
+          "name": "Tạo dữ liệu mẫu đa doanh nghiệp",
+          "description": "Bộ seed đủ kiểm tra cách ly và các mô hình kinh doanh.\n\n**Code**\n- `backend/src/main/resources/db/migration/V6__seed_demo_data.sql`\n- `data-platform/pipeline/extract.py`\n\n**Cần trước:** [Chốt phạm vi và hợp đồng API](https://trello.com/c/RJ49ytRI) · [Chạy ứng dụng bằng Docker Compose](https://trello.com/c/1wdOOYJZ).\n\nBắt đầu dự kiến: 28/10.",
+          "url": "https://trello.com/c/RcLZFNUg/5-t%E1%BA%A1o-d%E1%BB%AF-li%E1%BB%87u-m%E1%BA%ABu-%C4%91a-doanh-nghi%E1%BB%87p",
+          "shortUrl": "https://trello.com/c/RcLZFNUg",
+          "closed": false,
+          "complete": false,
+          "position": 140737488453632,
+          "lastActivityAt": "2026-10-25T06:37:33.113Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-10-29T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783294",
+              "name": "",
+              "color": "purple"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6adda2b7d26d8d1ac033ca21",
+          "name": "Chặn truy cập khác doanh nghiệp",
+          "description": "JWT và repository cùng kiểm tra tenant/branch/roles.\n\n**Code**\n- `backend/src/main/java/com/multiindustry/platform/common/security/JwtAuthenticationFilter.java`\n- `backend/src/main/java/com/multiindustry/platform/common/security/TenantContextHolder.java`\n- `backend/src/main/java/com/multiindustry/platform/common/security/SecurityConfig.java`\n\n**Cần trước:** [Đăng nhập API và trả JWT](https://trello.com/c/qGKhqjr8).\n\nBắt đầu dự kiến: 28/10.",
+          "url": "https://trello.com/c/PrksOtE2/43-ch%E1%BA%B7n-truy-c%E1%BA%ADp-kh%C3%A1c-doanh-nghi%E1%BB%87p",
+          "shortUrl": "https://trello.com/c/PrksOtE2",
+          "closed": false,
+          "complete": false,
+          "position": 140737488470016,
+          "lastActivityAt": "2026-10-25T06:39:13.844Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-10-29T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783295",
+              "name": "",
+              "color": "blue"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        },
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6adda2c55599982e286ea09b",
+          "name": "Thiết lập kết nối và chạy khung ETL",
+          "description": "Pipeline kết nối public/analytics và chạy bằng Compose profile.\n\n**Code**\n- `data-platform/pipeline/main.py`\n- `data-platform/pipeline/Dockerfile`\n- `docker-compose.yml`\n\n**Cần trước:** [Chạy ứng dụng bằng Docker Compose](https://trello.com/c/1wdOOYJZ).\n\nBắt đầu dự kiến: 28/10.\n\nChưa xếp lịch; chỉ triển khai khi chốt thêm phạm vi.",
+          "url": "https://trello.com/c/zS5t4b9a/48-thi%E1%BA%BFt-l%E1%BA%ADp-k%E1%BA%BFt-n%E1%BB%91i-v%C3%A0-ch%E1%BA%A1y-khung-etl",
+          "shortUrl": "https://trello.com/c/zS5t4b9a",
+          "closed": false,
+          "complete": false,
+          "position": 140737488486400,
+          "lastActivityAt": "2026-10-25T06:39:30.724Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-10-29T10:00:00.000Z",
+            "complete": false
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783294",
+              "name": "",
+              "color": "purple"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        }
+      ]
+    },
+    {
+      "id": "ari:cloud:trello::list/workspace/6a9fd2caa8514503e84a114c/6add9878c35690a4c194691d",
+      "name": "Đang làm",
+      "cards": []
+    },
+    {
+      "id": "ari:cloud:trello::list/workspace/6a9fd2caa8514503e84a114c/6add987beb231e3c2c28fe50",
+      "name": "Chờ kiểm tra",
+      "cards": []
+    },
+    {
+      "id": "ari:cloud:trello::list/workspace/6a9fd2caa8514503e84a114c/6add987df2cd4b7d3d515acd",
+      "name": "Hoàn thành",
+      "cards": [
+        {
+          "id": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add999dd5376869b0e858cb",
+          "name": "Chốt phạm vi và hợp đồng API",
+          "description": "Phạm vi, ERD và API thống nhất.\n\n**Code**\n- `contracts/README.md`\n- `docs/architecture/06-api-contracts.md`\n\n**Xong khi**\n- Phạm vi và quyền truy cập được chốt\n- OpenAPI/DTO thống nhất\n- Có tiêu chí đo hiệu năng",
+          "url": "https://trello.com/c/RJ49ytRI/2-ch%E1%BB%91t-ph%E1%BA%A1m-vi-v%C3%A0-h%E1%BB%A3p-%C4%91%E1%BB%93ng-api",
+          "shortUrl": "https://trello.com/c/RJ49ytRI",
+          "closed": false,
+          "complete": true,
+          "position": 140737488355328,
+          "lastActivityAt": "2026-10-25T06:36:54.970Z",
+          "startedAt": null,
+          "due": {
+            "date": "2026-10-19T10:00:00.000Z",
+            "complete": true
+          },
+          "listId": null,
+          "boardId": null,
+          "labels": [
+            {
+              "id": "ari:cloud:trello::label/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d1783292",
+              "name": "",
+              "color": "orange"
+            }
+          ],
+          "labelsHasMore": false,
+          "checklists": [],
+          "checklistsHasMore": false,
+          "members": [],
+          "comments": [],
+          "commentsHasMore": false,
+          "list": null,
+          "board": null
+        }
+      ]
+    }
+  ],
+  "hasNextPage": false,
+  "nextCursor": null,
+  "board": {
+    "id": "ari:cloud:trello::board/workspace/6a9fd2caa8514503e84a114c/6add98352bfb4c41d178328a",
+    "name": "WBS | Multi-Industry Management Platform | 16.10.2026"
+  }
+}

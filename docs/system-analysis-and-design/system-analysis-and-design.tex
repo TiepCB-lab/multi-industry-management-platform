@@ -1,0 +1,759 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% Compile with XeLaTeX or LuaLaTeX for Vietnamese Unicode text.
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage[a4paper,margin=2.5cm,headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,tabularx,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc,backgrounds}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black,citecolor=blue!50!black}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{1.2em}
+\setlength{\headheight}{16pt}
+\renewcommand{\arraystretch}{1.2}
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.15em,topsep=0.2em}
+\setlist[enumerate]{leftmargin=1.7em,itemsep=0.15em,topsep=0.2em}
+
+\definecolor{navy}{HTML}{17324D}
+\definecolor{bluebox}{HTML}{EAF2F8}
+\definecolor{tealbox}{HTML}{E8F5F2}
+\definecolor{goldbox}{HTML}{FFF4D6}
+\definecolor{rosebox}{HTML}{FCE8E6}
+\definecolor{graybox}{HTML}{F2F4F5}
+\definecolor{linegray}{HTML}{52616B}
+
+\tikzset{
+  box/.style={draw=navy,rounded corners=2pt,fill=bluebox,align=center,
+    text width=3.1cm,minimum height=0.85cm,font=\small,inner sep=5pt},
+  smallbox/.style={draw=navy,rounded corners=2pt,fill=tealbox,align=center,
+    text width=2.55cm,minimum height=0.72cm,font=\footnotesize,inner sep=4pt},
+  actorbox/.style={draw=navy,rounded corners=2pt,fill=goldbox,align=center,
+    text width=2.5cm,minimum height=0.8cm,font=\small,inner sep=4pt},
+  dbbox/.style={draw=navy,cylinder,shape border rotate=90,aspect=0.25,
+    fill=graybox,align=center,text width=2.4cm,minimum height=1.1cm,font=\small},
+  flow/.style={-{Stealth[length=2mm]},draw=linegray,thick},
+  dflow/.style={-{Stealth[length=2mm]},draw=linegray,thick,dashed},
+  lifeline/.style={draw=linegray,densely dashed},
+  usecase/.style={draw=navy,ellipse,fill=tealbox,align=center,
+    text width=2.6cm,minimum height=0.9cm,font=\footnotesize,inner sep=3pt},
+  state/.style={draw=navy,rounded corners=8pt,fill=bluebox,align=center,
+    text width=2.4cm,minimum height=0.85cm,font=\small,inner sep=4pt},
+  entity/.style={draw=navy,rectangle split,rectangle split parts=2,
+    rectangle split part align={center,left},fill=graybox,text width=3.25cm,
+    font=\scriptsize,inner sep=4pt},
+  titlebox/.style={draw=navy,rounded corners=2pt,fill=navy!8,align=center,
+    text width=3cm,minimum height=0.7cm,font=\small\bfseries,inner sep=4pt}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{MIMP -- Phân tích và thiết kế hệ thống}
+\rhead{Tài liệu SAD}
+\cfoot{\thepage}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2.5cm}
+  {\Large\bfseries TÀI LIỆU PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG\par}
+  \vspace{0.4cm}
+  {\large SYSTEM ANALYSIS AND DESIGN (SAD)\par}
+  \vspace{1.6cm}
+  {\Huge\bfseries NỀN TẢNG QUẢN LÝ ĐA NGÀNH\par}
+  \vspace{0.3cm}
+  {\Large Multi-Industry Management Platform (MIMP)\par}
+  \vspace{2cm}
+  \begin{tabular}{>{\bfseries}p{4.5cm}p{8cm}}
+    Mã tài liệu & MIMP-SAD-001 \\
+    Phiên bản & 1.0 -- Bản thiết kế cơ sở \\
+    Ngày cập nhật & 25/10/2026 \\
+    Tác giả & Bảo Tiệp Cù (Thành viên 1) \& Thành viên 2 \\
+    Phạm vi & Phân tích nghiệp vụ, kiến trúc, dữ liệu, giao diện và phân công \\
+    Trạng thái & Bản đặc tả cơ sở đã duyệt; triển khai theo phân công 2 thành viên \\
+  \end{tabular}
+  \vfill
+  {\large Nhóm phát triển dự án MIMP (Bảo Tiệp Cù -- TV1 \& TV2)\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+Multi-Industry Management Platform (MIMP) là nền tảng quản lý vận hành cho doanh nghiệp dịch vụ vừa và nhỏ. Phạm vi thí điểm tập trung vào hai nhóm nghiệp vụ: ẩm thực (F\&B) và giải trí (bi-a, karaoke). Hệ thống dùng lõi nghiệp vụ chung cho doanh nghiệp, chi nhánh, người dùng, danh mục, đơn hàng và thanh toán; các khác biệt ngành được kiểm soát bằng cấu hình hữu hạn, chính sách giá và máy trạng thái hữu hạn (bounded FSM).
+
+Tài liệu mô tả yêu cầu, tác nhân, ca sử dụng, kiến trúc Modular Monolith Spring Boot, mô hình miền, quy trình nghiệp vụ, cơ sở dữ liệu PostgreSQL hai schema, REST API, bảo mật đa tenant và đường ống Python ETL. Tài liệu là thiết kế định hướng; các màn hình và luồng nghiệp vụ có thể vẫn ở trạng thái TODO trong mã nguồn cho đến các sprint tương ứng.
+
+\chapter{Giới thiệu và phạm vi}
+\section{Bối cảnh}
+Các cơ sở kinh doanh nhỏ thường phải dùng nhiều phần mềm rời rạc theo từng ngành. MIMP hướng tới một nền tảng có thể cấu hình để tái sử dụng các năng lực vận hành chung nhưng vẫn giữ khác biệt quan trọng giữa bán hàng theo món và dịch vụ tính theo thời gian.
+
+\section{Mục tiêu}
+\begin{itemize}
+  \item Quản lý nhiều doanh nghiệp (tenant), nhiều chi nhánh và người dùng theo vai trò.
+  \item Hỗ trợ danh mục sản phẩm/dịch vụ, tài nguyên vận hành, đơn hàng và thanh toán mô phỏng.
+  \item Hỗ trợ F\&B với giá cố định theo món; hỗ trợ bi-a/karaoke với phiên sử dụng và cước theo thời gian.
+  \item Cung cấp báo cáo vận hành và Data Mart phân tích mà không đặt truy vấn phân tích nặng lên luồng OLTP.
+  \item Giữ kiến trúc đủ đơn giản cho nhóm nhỏ và cho phép tách module về sau nếu có nhu cầu thực tế.
+\end{itemize}
+
+\section{Phạm vi và giả định}
+\begin{longtable}{p{3.2cm}p{5.7cm}p{5.5cm}}
+\toprule
+\textbf{Phân loại} & \textbf{Trong phạm vi} & \textbf{Ngoài phạm vi hiện tại} \\
+\midrule
+\endhead
+Sản phẩm & Nền tảng quản lý cấu hình được cấp độ 2; F\&B, bi-a và karaoke là miền thí điểm. & Nền tảng no-code, mã tùy biến do khách hàng tải lên, hỗ trợ mọi ngành ngay từ đầu. \\
+Vận hành & Tài khoản, chi nhánh, danh mục, tài nguyên, phiên, đơn hàng, thanh toán mô phỏng. & Tích hợp cổng thanh toán thật, hóa đơn điện tử, quản lý kho nâng cao hoặc kế toán tổng hợp. \\
+Ứng dụng & React SPA trên trình duyệt máy tính, REST API Spring Boot. & Desktop shell Windows và ứng dụng mobile riêng; đây là quyết định mở rộng sau. \\
+Dữ liệu & PostgreSQL cho OLTP và schema analytics; Python batch ETL cho Data Mart. & Streaming platform hoặc kho dữ liệu phân tán quy mô lớn. \\
+\bottomrule
+\end{longtable}
+
+\section{Quy ước và thuật ngữ}
+\begin{description}[style=nextline,leftmargin=2.7cm]
+  \item[Tenant] Doanh nghiệp sử dụng nền tảng; ranh giới cách ly dữ liệu cao nhất.
+  \item[Branch] Chi nhánh/cửa hàng trực thuộc một tenant.
+  \item[Resource] Tài nguyên phục vụ tại chi nhánh, ví dụ bàn ăn, bàn bi-a hoặc phòng karaoke.
+  \item[Session] Khoảng thời gian khách sử dụng resource thuộc miền giải trí.
+  \item[Order] Giao dịch gồm các dòng hàng, cước giờ nếu có, và các khoản điều chỉnh.
+  \item[OLTP / OLAP] Dữ liệu giao dịch vận hành / dữ liệu phân tích tổng hợp.
+\end{description}
+
+\section{Phân công trách nhiệm nhóm (Team Roles \& Work Allocation)}
+Dự án được phân bổ cân bằng cho nhóm 2 thành viên. \textbf{Toàn bộ kiến trúc và giao diện người dùng (UI/Layout/Components) của 9 màn hình Frontend do Thành viên 1 (Bảo Tiệp Cù) trực tiếp thiết kế và xây dựng.} Nhằm đảm bảo cân đối khối lượng công việc tổng thể và phát huy thế mạnh của từng người, khối lượng công việc được phân chia chi tiết như sau:
+
+\begin{longtable}{p{2.8cm}p{5.8cm}p{5.8cm}}
+\toprule
+\textbf{Hạng mục} & \textbf{Thành viên 1: Lead Fullstack \& Core Architecture (Bảo Tiệp Cù)} & \textbf{Thành viên 2: Operations, Data Platform \& Analytics Lead} \\
+\midrule
+\endhead
+\textbf{Trọng tâm chính} & Xây dựng toàn bộ giao diện Frontend, Kiến trúc nền tảng Backend, Bảo mật \& Quản trị hệ thống. & Vận hành phiên thời gian thực, Bán hàng POS, Thanh toán, Kho dữ liệu Star Schema \& Đường ống ETL. \\
+\midrule
+\textbf{Phát triển Frontend UI} & \textbf{Toàn quyền thiết kế \& xây dựng toàn bộ UI Frontend:}
+\begin{itemize}[leftmargin=1.2em]
+  \item Hệ thống Layout (\texttt{WorkspaceLayout}, Sidebar, Branch Selector).
+  \item Toàn bộ 9 màn hình UI: \texttt{LoginPage}, \texttt{DashboardPage}, \texttt{ResourcesPage} (kèm \texttt{FloorPlanView}), \texttt{CatalogPage}, \texttt{OrdersPage}, \texttt{SessionsPage}, \texttt{ReportsPage}, \texttt{TeamPage}, \texttt{SettingsPage}.
+  \item Quản lý trạng thái client \texttt{WorkspaceProvider} \& theme Tailwind CSS.
+\end{itemize}
+& Phối hợp trải nghiệm người dùng và tiếp nhận các màn hình vận hành. \\
+\midrule
+\textbf{Backend Modules phụ trách} & 
+\begin{itemize}[leftmargin=1.2em]
+  \item \texttt{tenant} \& \texttt{identity}: Doanh nghiệp, chi nhánh, xác thực JWT, RBAC, User.
+  \item \texttt{catalog}: Danh mục món ăn/dịch vụ, nhóm hàng, chính sách giá.
+  \item \texttt{resource}: Quản lý bàn/phòng, loại tài nguyên, trạng thái bàn, sơ đồ FloorPlan.
+  \item \texttt{configuration}: Động cơ Bounded FSM theo ngành, kích hoạt nguyên tử bản cấu hình.
+\end{itemize}
+& 
+\begin{itemize}[leftmargin=1.2em]
+  \item \texttt{session}: Phiên bi-a/karaoke thời gian thực, tính cước giờ UTC, liên kết 1-1 với Order, chống mở trùng bàn.
+  \item \texttt{order}: Đơn hàng F\&B, giỏ hàng, thêm món, snapshot giá lịch sử.
+  \item \texttt{payment}: Thanh toán mô phỏng Idempotent, giải phóng tài nguyên.
+  \item \texttt{analytics}: Read-only REST API truy vấn báo cáo từ Data Mart.
+\end{itemize} \\
+\midrule
+\textbf{Data Platform} & Định nghĩa Source Data Schema contract giữa OLTP và OLAP. & 
+\begin{itemize}[leftmargin=1.2em]
+  \item Thiết kế toàn bộ kho dữ liệu Data Mart hình sao (Star Schema tại schema \texttt{analytics}).
+  \item Xây dựng Python Batch ETL Pipeline (\texttt{data-platform/pipeline/}) tự động trích xuất tăng dần và nạp lũy thừa.
+\end{itemize} \\
+\midrule
+\textbf{Đấu nối API Frontend (FE-BE Integration)} & Đấu nối API vào các màn hình Quản trị/Hệ thống:
+\begin{itemize}[leftmargin=1.2em]
+  \item \texttt{LoginPage}: Đăng nhập, lưu JWT \& \texttt{active\_branch\_id}.
+  \item \texttt{DashboardPage}: Đấu nối chỉ số tổng quan chi nhánh \& doanh thu ca.
+  \item \texttt{ResourcesPage} \& \texttt{FloorPlanView}: Đấu nối CRUD bàn/phòng, trạng thái và sơ đồ bàn.
+  \item \texttt{CatalogPage}: Đấu nối CRUD món ăn, dịch vụ, giá bán.
+  \item \texttt{TeamPage} \& \texttt{SettingsPage}: Đấu nối quản lý nhân viên và cấu hình ngành.
+\end{itemize}
+& Đấu nối API vào các màn hình Vận hành/POS/Báo cáo:
+\begin{itemize}[leftmargin=1.2em]
+  \item \texttt{SessionsPage}: Đấu nối mở/kết thúc phiên bi-a/karaoke, đếm giờ real-time từ server UTC, đổi bàn, tính tiền giờ.
+  \item \texttt{OrdersPage}: Đấu nối POS gọi món F\&B, giỏ hàng, hóa đơn gộp (Bill).
+  \item \texttt{ReportsPage}: Đấu nối API báo cáo phân tích, vẽ biểu đồ doanh thu, top món bán chạy, tỷ lệ khai thác bàn.
+\end{itemize} \\
+\midrule
+\textbf{Kiểm thử chính chịu trách nhiệm} & 
+\begin{itemize}[leftmargin=1.2em]
+  \item Security Isolation Test (cách ly dữ liệu giữa các tenant/chi nhánh).
+  \item Configuration \& FSM Transition Validation Test.
+  \item Data Reconciliation Test (Đối soát số liệu OLTP vs OLAP).
+\end{itemize}
+& 
+\begin{itemize}[leftmargin=1.2em]
+  \item Concurrency Test chống mở trùng bàn (DB Locking 20 luồng).
+  \item Payment Idempotency Test (chống thanh toán trùng).
+  \item Data Quality Checks \& Idempotent Load Tests cho Python ETL.
+\end{itemize} \\
+\bottomrule
+\end{longtable}
+
+\chapter{Phân tích yêu cầu}
+\section{Đặc trưng hai miền thí điểm}
+\begin{table}[H]
+\centering
+\caption{So sánh các miền nghiệp vụ pilot}
+\begin{tabularx}{\textwidth}{p{3cm}XX}
+\toprule
+\textbf{Đặc trưng} & \textbf{F\&B} & \textbf{Giải trí} \\
+\midrule
+Resource & Bàn ăn, quầy; có thể gắn đơn. & Bàn bi-a, phòng karaoke; cần kiểm soát chiếm dụng. \\
+Giá & \texttt{FIXED\_PRICE} theo món/dịch vụ. & \texttt{TIME\_BASED} cho thời lượng và giá cố định cho món gọi thêm. \\
+Session & Không bắt buộc; không tính giờ ngồi. & Bắt buộc; mỗi resource tối đa một phiên \texttt{ACTIVE}. \\
+Thanh toán & Thanh toán đơn hàng. & Kết thúc phiên, đưa cước giờ vào đơn liên kết, thanh toán gộp. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Tác nhân và phân quyền}
+\begin{itemize}
+  \item \textbf{System Admin}: quản trị vòng đời tenant và mẫu ngành ở cấp nền tảng.
+  \item \textbf{Business Owner}: quản lý tenant, chi nhánh, người dùng, danh mục, giá/cấu hình và báo cáo tổng hợp.
+  \item \textbf{Branch Manager}: quản lý hoạt động chi nhánh, tài nguyên, nhân sự và phê duyệt thao tác đặc quyền.
+  \item \textbf{Cashier}: mở phiên, thao tác đơn hàng, yêu cầu thanh toán và ghi nhận thanh toán.
+  \item \textbf{Staff}: xem trạng thái resource và hỗ trợ phục vụ/gọi món theo quyền được cấp.
+  \item \textbf{ETL Runner}: tiến trình nền đọc dữ liệu nguồn, kiểm tra chất lượng và nạp Data Mart.
+\end{itemize}
+Quyền được kiểm tra ở backend theo vai trò và phạm vi tenant/branch. Việc ẩn nút ở giao diện không thay thế kiểm tra quyền phía máy chủ.
+
+\section{Yêu cầu chức năng}
+\begin{longtable}{p{1.7cm}p{4.0cm}p{8.7cm}}
+\toprule
+\textbf{Mã} & \textbf{Nhóm} & \textbf{Yêu cầu} \\
+\midrule
+\endhead
+FR-01 & Tổ chức & Tạo và quản lý tenant, branch, người dùng, trạng thái hoạt động và phạm vi truy cập. \\
+FR-02 & Định danh & Đăng nhập, xác thực token, phân quyền RBAC, đổi mật khẩu và hồ sơ người dùng. \\
+FR-03 & Danh mục & Quản lý mặt hàng, nhóm, đơn vị, loại PRODUCT/SERVICE, giá cơ sở và trạng thái. \\
+FR-04 & Tài nguyên & Quản lý resource theo branch, loại, sức chứa và trạng thái vận hành. \\
+FR-05 & Đơn hàng & Tạo/cập nhật order và order item; chụp snapshot tên, mã và giá tại thời điểm bán. \\
+FR-06 & Phiên & Mở, kết thúc, hủy và chuyển resource; tính cước dựa trên thời gian máy chủ và snapshot chính sách giá. \\
+FR-07 & Thanh toán & Ghi nhận giao dịch mô phỏng; hỗ trợ idempotency để chống gửi lặp. \\
+FR-08 & Cấu hình & Bật module, chọn template, cấu hình pricing và FSM trong tập khả năng được cho phép. \\
+FR-09 & Báo cáo & Cung cấp báo cáo vận hành và số liệu tổng hợp từ schema analytics. \\
+FR-10 & Kiểm toán & Ghi nhận thao tác nhạy cảm như hủy đơn/phiên, đổi giá và kích hoạt cấu hình. \\
+\bottomrule
+\end{longtable}
+
+\section{Yêu cầu phi chức năng}
+\begin{itemize}
+  \item \textbf{Bảo mật}: JWT stateless, RBAC, mã hóa mật khẩu bằng BCrypt; mọi truy vấn tài nguyên phải giới hạn tenant và branch.
+  \item \textbf{Tính toàn vẹn}: dùng transaction cho use case liên quan nhiều aggregate; constraint và khóa cơ sở dữ liệu bảo vệ bất biến quan trọng.
+  \item \textbf{Tính chính xác}: tiền dùng \texttt{BigDecimal} trong Java và \texttt{NUMERIC(15,2)} trong PostgreSQL; không dùng số thực.
+  \item \textbf{Thời gian}: giao dịch dùng \texttt{TIMESTAMPTZ}, chuẩn hóa UTC; máy chủ là nguồn chuẩn để tính cước.
+  \item \textbf{Khả năng quan sát}: structured logging, health check, metrics và audit trail.
+  \item \textbf{Khả năng bảo trì}: Modular Monolith, package-by-feature, hợp đồng API có phiên bản; tránh truy cập repository xuyên module.
+  \item \textbf{Hiệu năng}: mục tiêu thiết kế P95 dưới 300 ms cho API giao dịch thường ngày, cần xác nhận bằng đo tải ở giai đoạn nghiệm thu.
+\end{itemize}
+
+\section{Sơ đồ ca sử dụng tổng quát}
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.9cm and 1cm]
+  \node[actorbox] (admin) {System Admin};
+  \node[actorbox,below=of admin] (owner) {Business Owner};
+  \node[actorbox,below=of owner] (manager) {Branch Manager};
+  \node[actorbox,below=of manager] (cashier) {Cashier};
+  \node[actorbox,below=of cashier] (staff) {Staff};
+  \node[actorbox,below=of staff] (etl) {ETL Runner};
+  \node[draw=navy,rounded corners,minimum width=12.6cm,minimum height=7.7cm,right=1.2cm of manager] (boundary) {};
+  \node[above=0.1cm of boundary.north,font=\small\bfseries,anchor=south] {MIMP -- System Boundary};
+  \node[usecase] (uc1) at ([xshift=-3.3cm,yshift=2.7cm]boundary.center) {Quản trị tenant, branch và người dùng};
+  \node[usecase] (uc2) at ([xshift=1.8cm,yshift=2.7cm]boundary.center) {Quản lý danh mục, giá và template};
+  \node[usecase] (uc3) at ([xshift=-3.3cm,yshift=0.7cm]boundary.center) {Quản lý resource và phiên};
+  \node[usecase] (uc4) at ([xshift=1.8cm,yshift=0.7cm]boundary.center) {Tạo đơn, gọi món, checkout};
+  \node[usecase] (uc5) at ([xshift=-3.3cm,yshift=-1.4cm]boundary.center) {Xem báo cáo vận hành};
+  \node[usecase] (uc6) at ([xshift=1.8cm,yshift=-1.4cm]boundary.center) {Nạp Data Mart và báo cáo phân tích};
+  \draw (admin.east) -- (uc1.west);
+  \draw (admin.east) to[bend left=8] (uc2.west);
+  \draw (owner.east) -- (uc1.west);
+  \draw (owner.east) to[bend left=8] (uc2.west);
+  \draw (owner.east) to[bend right=8] (uc5.west);
+  \draw (manager.east) -- (uc3.west);
+  \draw (manager.east) to[bend left=8] (uc4.west);
+  \draw (manager.east) to[bend right=8] (uc5.west);
+  \draw (cashier.east) -- (uc3.west);
+  \draw (cashier.east) to[bend left=10] (uc4.west);
+  \draw (staff.east) to[bend right=10] (uc3.west);
+  \draw (staff.east) -- (uc4.west);
+  \draw (etl.east) -- (uc6.west);
+\end{tikzpicture}%
+}
+\caption{Tác nhân và nhóm ca sử dụng chính}
+\end{figure}
+
+\chapter{Thiết kế kiến trúc}
+\section{Nguyên tắc kiến trúc}
+MIMP chọn \textbf{Modular Monolith} cho backend: một ứng dụng Spring Boot, triển khai đơn giản, transaction cục bộ và module tách theo năng lực nghiệp vụ. Đây là lựa chọn tương xứng với nhóm phát triển nhỏ. Mỗi module sở hữu domain, service, repository và API nội bộ của mình. Module khác chỉ tích hợp qua public service/interface, DTO bất biến hoặc domain event nội bộ; không truy cập repository hay JPA entity của module khác.
+
+\section{Sơ đồ ngữ cảnh hệ thống}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.3cm and 1.25cm]
+  \node[actorbox] (people) {Người dùng nghiệp vụ\\Owner, Manager, Cashier, Staff};
+  \node[actorbox,below=of people] (platformadmin) {Quản trị viên nền tảng};
+  \node[box,right=2.0cm of people,text width=4.1cm] (platform) {MIMP\\React SPA + Spring Boot API};
+  \node[box,below=of platform,text width=4.1cm,fill=tealbox] (etl) {Python Batch ETL\\Extract -- Transform -- Load};
+  \node[dbbox,right=2cm of platform] (pg) {PostgreSQL\\public + analytics};
+  \draw[flow] (people) -- node[above,align=center,font=\footnotesize]{HTTPS / REST\\JWT} (platform);
+  \draw[flow] (platformadmin.east) -| (platform.south west);
+  \draw[flow] (platform) -- node[above,font=\footnotesize]{OLTP + báo cáo} (pg);
+  \draw[flow] (etl) -- node[below,align=center,font=\footnotesize]{đọc OLTP\\ghi Data Mart} (pg);
+  \draw[dflow] (platform.south) -- (etl.north);
+\end{tikzpicture}
+\caption{Sơ đồ ngữ cảnh MIMP}
+\end{figure}
+
+\section{Sơ đồ container và module}
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.8cm and 0.9cm]
+  \node[box,text width=3cm] (spa) {Client\\React + TypeScript\\Vite / Tailwind};
+  \node[box,right=of spa,text width=3.2cm] (api) {REST API\\Spring MVC\\DTO + validation};
+  \node[box,right=of api,text width=3.2cm,fill=rosebox] (security) {Spring Security\\JWT, RBAC, Tenant Context};
+  \node[box,right=of security,text width=3.7cm,fill=tealbox] (modules) {Application modules\\tenant, identity, catalog, resource,\\session, order, payment, config, analytics};
+  \node[dbbox,below=1.6cm of modules,xshift=-2cm] (oltp) {PostgreSQL\\public (OLTP)};
+  \node[dbbox,right=1.7cm of oltp] (olap) {PostgreSQL\\analytics (OLAP)};
+  \node[box,below=1.6cm of api,text width=3.3cm,fill=goldbox] (etl) {Python 3.11 ETL\\SQLAlchemy / pandas};
+  \draw[flow] (spa) -- node[above,font=\footnotesize]{HTTPS / JSON} (api);
+  \draw[flow] (api) -- (security);
+  \draw[flow] (security) -- (modules);
+  \draw[flow] (modules) -- node[right,font=\footnotesize]{JPA / Flyway} (oltp);
+  \draw[flow] (modules.south) |- node[pos=0.25,right,font=\footnotesize]{read-only queries} (olap.north);
+  \draw[flow] (etl) -- node[below left,font=\footnotesize]{incremental read} (oltp);
+  \draw[flow] (etl) -| node[pos=0.25,below,font=\footnotesize]{idempotent UPSERT} (olap);
+\end{tikzpicture}%
+}
+\caption{Sơ đồ container và các thành phần vận hành}
+\end{figure}
+
+\section{Ranh giới module backend}
+\begin{longtable}{p{3cm}p{10.5cm}}
+\toprule
+\textbf{Module} & \textbf{Trách nhiệm chính} \\
+\midrule
+\endhead
+\texttt{tenant} & Tenant, branch, trạng thái tổ chức và phạm vi sở hữu dữ liệu. \\
+\texttt{identity} & User, xác thực, vai trò, quyền và gán phạm vi branch. \\
+\texttt{catalog} & Mặt hàng, nhóm, giá cơ sở và trạng thái bán. \\
+\texttt{resource} & Bàn/phòng, loại resource, trạng thái khả dụng và bảo trì. \\
+\texttt{session} & Vòng đời phiên sử dụng theo thời gian và snapshot chính sách giá. \\
+\texttt{order} & Đơn hàng, dòng hàng, snapshot giá và phép tính tổng tiền. \\
+\texttt{payment} & Giao dịch thanh toán mô phỏng, idempotency và trạng thái thanh toán. \\
+\texttt{configuration} & Industry template, module flags, pricing rules và bounded FSM. \\
+\texttt{analytics} & API chỉ đọc trên schema phân tích. \\
+\texttt{common} & Value objects, lỗi dùng chung, tenant context và tiện ích nền tảng; không chứa nghiệp vụ thay cho module. \\
+\bottomrule
+\end{longtable}
+
+\section{Sơ đồ triển khai logic}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1cm and 1.15cm]
+  \node[box] (browser) {Máy trạm Windows\\Trình duyệt React SPA};
+  \node[draw=navy,rounded corners,fill=graybox,minimum width=9.1cm,minimum height=5.6cm,right=1.5cm of browser] (host) {};
+  \node[above=0.1cm of host.north,font=\small\bfseries,anchor=south] {Docker host / máy phát triển};
+  \node[smallbox] (nginx) at ([xshift=-2.4cm,yshift=1.4cm]host.center) {Nginx\\Frontend + SPA fallback};
+  \node[smallbox] (spring) at ([xshift=2.1cm,yshift=1.4cm]host.center) {Spring Boot\\Backend API};
+  \node[dbbox] (postgres) at ([xshift=-2.4cm,yshift=-1.5cm]host.center) {PostgreSQL\\public / analytics};
+  \node[smallbox] (pipeline) at ([xshift=2.1cm,yshift=-1.5cm]host.center) {Python ETL\\batch / optional profile};
+  \draw[flow] (browser) -- node[above,font=\footnotesize]{HTTP(S)} (nginx.west);
+  \draw[flow] (nginx) -- node[above,font=\footnotesize]{/api proxy} (spring);
+  \draw[flow] (spring) -- (postgres);
+  \draw[flow] (pipeline) -- (postgres);
+\end{tikzpicture}
+\caption{Mô hình triển khai mục tiêu trên Docker Compose}
+\end{figure}
+Nginx phục vụ static assets và fallback về \texttt{index.html} cho client-side routes. Đường dẫn \texttt{/api/} được proxy tới backend. ETL chạy theo lịch hoặc profile riêng; ETL không nằm trong request path giao dịch.
+
+\section{Kiến trúc giao diện người dùng (Frontend Architecture)}
+Giao diện người dùng được xây dựng dưới dạng ứng dụng đơn trang (SPA) bằng React 19, TypeScript, Vite và Tailwind CSS, tích hợp React Router DOM và TanStack Query. Toàn bộ thiết kế giao diện và hệ thống 9 màn hình người dùng do Thành viên 1 trực tiếp thiết kế và xây dựng:
+\begin{itemize}
+  \item \textbf{Cấu trúc bố cục dùng chung (\texttt{WorkspaceLayout}):} Bao gồm Sidebar điều hướng linh hoạt, Thanh chuyển đổi chi nhánh (\texttt{Branch Selector}), và thông tin tài khoản người dùng đang đăng nhập.
+  \item \textbf{Quản lý ngữ cảnh Client (\texttt{WorkspaceProvider}):} Lưu trữ và đồng bộ hóa trạng thái phiên làm việc client (\texttt{activeTenantId}, \texttt{activeBranchId}, \texttt{currentRole}) tự động chuyển tiếp tới các module chức năng.
+  \item \textbf{Bộ 9 màn hình chức năng hoàn chỉnh:} \texttt{LoginPage} (xác thực và chọn ngữ cảnh), \texttt{DashboardPage} (chỉ số vận hành chi nhánh), \texttt{ResourcesPage} (danh sách và sơ đồ tương tác \texttt{FloorPlanView}), \texttt{CatalogPage} (danh mục món ăn và giá), \texttt{OrdersPage} (POS bán hàng và giỏ hàng), \texttt{SessionsPage} (quản lý phiên tính giờ bi-a/karaoke), \texttt{ReportsPage} (báo cáo phân tích doanh thu), \texttt{TeamPage} (nhân sự và phân quyền), \texttt{SettingsPage} (cấu hình ngành và quy tắc).
+\end{itemize}
+
+\chapter{Thiết kế miền và quy trình}
+\section{Mô hình miền cốt lõi}
+Các aggregate chính gồm Tenant, User, CatalogItem, PricingPolicy, OperationalResource, Session và Order. Order sở hữu OrderItem và PaymentRecord. Value object quan trọng gồm Money, TimeWindow và TenantBranchScope.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[node distance=1cm and 1.4cm]
+  \node[smallbox] (tenant) {Tenant\\id, name, industry, status};
+  \node[smallbox,right=of tenant] (branch) {Branch\\id, tenantId, name, active};
+  \node[smallbox,above=of branch] (user) {User\\username, roles, branch scope};
+  \node[smallbox,below=of branch] (resource) {Operational\\Resource\\type, status, branchId};
+  \node[smallbox,right=of resource] (session) {Session\\time window, pricing snapshot, charge};
+  \node[smallbox,right=of session] (order) {Order\\status, totals, version};
+  \node[smallbox,above=of order] (item) {OrderItem\\quantity, price snapshot};
+  \node[smallbox,below=of order] (payment) {PaymentRecord\\amount, method, idempotency};
+  \node[smallbox,above=of item] (catalog) {CatalogItem\\name, type, base price};
+  \node[smallbox,above=of catalog] (pricing) {PricingPolicy\\strategy, rules};
+  \draw[flow] (tenant) -- node[above,font=\scriptsize]{1:N} (branch);
+  \draw[flow] (tenant) -- (user);
+  \draw[flow] (branch) -- (resource);
+  \draw[flow] (tenant) |- (catalog);
+  \draw[flow] (tenant) |- (pricing);
+  \draw[flow] (resource) -- node[above,font=\scriptsize]{0..1:N} (session);
+  \draw[flow] (session) -- node[above,font=\scriptsize]{0..1:1} (order);
+  \draw[flow] (order) -- (item);
+  \draw[flow] (order) -- (payment);
+  \draw[flow] (catalog) -- (item);
+\end{tikzpicture}%
+}
+\caption{Domain class diagram rút gọn của các aggregate cốt lõi}
+\end{figure}
+
+\section{Bất biến nghiệp vụ}
+\begin{enumerate}
+  \item Một resource chỉ có tối đa một session ở trạng thái \texttt{ACTIVE} tại một thời điểm.
+  \item Mỗi session giải trí khởi tạo một order mở liên kết; khi kết thúc session, cước giờ được ghi vào order đó.
+  \item Đổi giá danh mục không làm thay đổi đơn hàng đã tạo: order item lưu snapshot tên/mã/đơn giá.
+  \item Tổng order được tính tất định: $total = subtotal + timeCharge + tax - discount$.
+  \item Thanh toán chỉ hoàn tất order hợp lệ; idempotency key duy nhất ngăn xử lý thanh toán lặp.
+  \item Tất cả dữ liệu nghiệp vụ được truy vấn trong tenant hiện tại và, khi cần, branch được phép.
+\end{enumerate}
+
+\section{Luồng mở và kết thúc phiên giải trí}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.15cm and 0.65cm]
+  \node[actorbox] (cashier) {Thu ngân};
+  \node[smallbox,right=of cashier] (api) {Session API\\validate request};
+  \node[smallbox,right=of api] (service) {Session Service\\transaction};
+  \node[smallbox,right=of service] (db) {Resource lock +\\Session / Order};
+  \draw[flow] (cashier) -- node[above,font=\scriptsize]{request} (api);
+  \draw[flow] (api) -- node[above,font=\scriptsize]{authorize} (service);
+  \draw[flow] (service) -- node[above,font=\scriptsize]{persist} (db);
+\end{tikzpicture}
+\caption{Luồng điều phối phiên; thao tác nhiều aggregate nằm trong transaction ứng dụng}
+\end{figure}
+Khi mở phiên, transaction khóa resource, kiểm tra khả dụng rồi tạo session \texttt{ACTIVE} và order \texttt{OPEN}. Khi kết thúc, hệ thống chốt cước theo snapshot giá, hoàn tất session và giải phóng resource.
+
+\section{Sequence diagram: bắt đầu phiên}
+\begin{figure}[H]
+\centering
+\resizebox{0.95\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=0.88cm]
+  \node[titlebox] (a) at (0,0) {Thu ngân};
+  \node[titlebox] (b) at (3.2,0) {REST API};
+  \node[titlebox] (c) at (6.4,0) {SessionService};
+  \node[titlebox] (d) at (9.6,0) {ResourceService};
+  \node[titlebox] (e) at (12.8,0) {PostgreSQL};
+  \foreach \x in {0,3.2,6.4,9.6,12.8} {\draw[lifeline] (\x,-0.4) -- (\x,-8.6);}
+  \draw[flow] (0,-1) -- node[above,font=\tiny]{POST /sessions/start} (3.2,-1);
+  \draw[flow] (3.2,-2) -- node[above,font=\tiny]{authorize} (6.4,-2);
+  \draw[flow] (6.4,-3) -- node[above,font=\tiny]{lock resource} (9.6,-3);
+  \draw[flow] (9.6,-4) -- node[above,font=\tiny]{SELECT FOR UPDATE} (12.8,-4);
+  \draw[flow] (12.8,-5) -- node[above,font=\tiny]{available + tenant valid} (9.6,-5);
+  \draw[flow] (6.4,-6) -- node[above,font=\tiny]{create Session + Order} (12.8,-6);
+  \draw[flow] (12.8,-7) -- node[above,font=\tiny]{commit + unique ACTIVE guard} (6.4,-7);
+  \draw[flow] (6.4,-8) -- node[above,font=\tiny]{201 Created} (0,-8);
+\end{tikzpicture}%
+}
+\caption{Sequence diagram bắt đầu phiên và bảo vệ chống mở trùng resource}
+\end{figure}
+
+\section{Hoạt động: F\&B từ mở bàn đến thanh toán}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.65cm]
+  \node[smallbox] (start) {Bắt đầu};
+  \node[smallbox,below=of start] (open) {Chọn bàn / tạo order};
+  \node[smallbox,below=of open] (add) {Chọn món, số lượng};
+  \node[smallbox,below=of add] (snapshot) {Kiểm tra catalog, snapshot giá};
+  \node[diamond,draw=navy,fill=goldbox,aspect=2.1,below=0.9cm of snapshot,font=\footnotesize,align=center] (more) {Gọi thêm?};
+  \node[smallbox,below=1cm of more] (checkout) {Yêu cầu thanh toán};
+  \node[smallbox,below=of checkout] (pay) {Thanh toán thành công};
+  \node[smallbox,below=of pay] (done) {Hoàn tất đơn, giải phóng bàn};
+  \draw[flow] (start) -- (open);
+  \draw[flow] (open) -- (add);
+  \draw[flow] (add) -- (snapshot);
+  \draw[flow] (snapshot) -- (more);
+  \draw[flow] (more) -- node[right,font=\scriptsize]{Không} (checkout);
+  \draw[flow] (checkout) -- (pay);
+  \draw[flow] (pay) -- (done);
+  \draw[flow] (more.east) -- ++(1.3,0) |- node[pos=0.25,right,font=\scriptsize]{Có} (add.east);
+\end{tikzpicture}
+\caption{Hoạt động chính của đơn hàng F\&B}
+\end{figure}
+
+\section{Máy trạng thái hữu hạn}
+\subsection{Trạng thái resource và session}
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\textbf{Resource lifecycle}\par\vspace{0.5cm}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[state] (available) at (0,0) {AVAILABLE};
+  \node[state] (occupied) at (4.1,0) {OCCUPIED};
+  \node[state] (maint) at (0,-2.1) {MAINTENANCE};
+  \node[state] (reserved) at (4.1,-2.1) {RESERVED};
+  \draw[flow] (available) -- node[above,font=\scriptsize]{start / assign} (occupied);
+  \draw[flow] (available) -- node[left,font=\scriptsize]{set} (maint);
+  \draw[flow] (available.south east) -- node[right,font=\scriptsize]{reserve} (reserved.north west);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\textbf{Session lifecycle}\par\vspace{0.5cm}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[state] (active) at (0,0) {ACTIVE};
+  \node[state] (completed) at (4.1,0) {COMPLETED};
+  \node[state] (cancelled) at (0,-2.1) {CANCELLED};
+  \draw[flow] (active) -- node[above,font=\scriptsize]{end session} (completed);
+  \draw[flow] (active) -- node[left,align=center,font=\scriptsize]{authorized\\cancel} (cancelled);
+\end{tikzpicture}
+\end{minipage}
+\caption{Hai FSM cốt lõi; trạng thái bảo trì/đặt trước được trả về AVAILABLE theo quyền và guard}
+\end{figure}
+
+Session: \texttt{ACTIVE} $\rightarrow$ \texttt{COMPLETED} khi kết thúc hợp lệ; \texttt{ACTIVE} $\rightarrow$ \texttt{CANCELLED} khi quản lý hủy theo chính sách. Order: \texttt{OPEN} $\rightarrow$ \texttt{PENDING\_PAYMENT} $\rightarrow$ \texttt{COMPLETED}; order chưa thanh toán có thể bị hủy hoặc mở lại theo guard. Payment: \texttt{PENDING} $\rightarrow$ \texttt{SUCCESS} hoặc \texttt{FAILED}. Các trạng thái và hành động được giới hạn trong whitelist, không thực thi script tùy ý do tenant cấu hình.
+
+\section{Thiết kế định giá}
+Với mặt hàng cố định: $lineTotal = unitPriceSnapshot \times quantity$. Với dịch vụ theo thời gian, đặt $d$ là số phút sử dụng, $u$ là độ dài block tính giá và $r$ là giá mỗi block. Số block tính phí được xác định theo chính sách đã snapshot, ví dụ:
+\[
+  n = \left\lceil \frac{\max(d,d_{min})}{u} \right\rceil,
+  \qquad timeCharge = n \times r.
+\]
+Quy tắc làm tròn, block tối thiểu, giờ cao điểm và mức giá được quản lý như PricingPolicy. Thời điểm bắt đầu/kết thúc lấy từ server; mọi phép tính tiền dùng decimal chính xác và quy tắc làm tròn được công bố.
+
+\chapter{Thiết kế dữ liệu}
+\section{Chiến lược lưu trữ}
+PostgreSQL là hệ quản trị quan hệ chính. Schema \texttt{public} lưu dữ liệu giao dịch OLTP; schema \texttt{analytics} chứa dimension/fact cho báo cáo OLAP. Các bảng nghiệp vụ mang tenant identifier; bảng branch-scoped mang thêm branch identifier. Khóa chính dùng UUID, tiền dùng \texttt{NUMERIC(15,2)}, thời gian dùng \texttt{TIMESTAMPTZ}, bảng cần thiết có trường audit.
+
+\section{ERD nghiệp vụ OLTP}
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=1.1cm and 1.4cm]
+  \node[entity] (tenants) {TENANTS\nodepart{second}PK id\\code, name, status, industry};
+  \node[entity,right=of tenants] (branches) {BRANCHES\nodepart{second}PK id\\FK tenant\_id\\name, code, active};
+  \node[entity,above=of branches] (users) {USERS / MEMBERSHIPS\nodepart{second}PK id\\FK tenant\_id\\roles, branch scope};
+  \node[entity,below=of branches] (resources) {OPERATIONAL\_RESOURCES\nodepart{second}PK id\\FK tenant\_id, branch\_id\\type, status};
+  \node[entity,right=of resources] (sessions) {SESSIONS\nodepart{second}PK id\\FK resource\_id, order\_id\\start/end, charge, status};
+  \node[entity,right=of sessions] (orders) {ORDERS\nodepart{second}PK id\\FK branch\_id, resource\_id\\status, totals, version};
+  \node[entity,above=of orders] (items) {ORDER\_ITEMS\nodepart{second}PK id\\FK order\_id, catalog\_item\_id\\quantity, price snapshot};
+  \node[entity,below=of orders] (payments) {PAYMENT\_RECORDS\nodepart{second}PK id\\FK order\_id\\idempotency key, amount, status};
+  \node[entity,above=of items] (catalog) {CATALOG\_ITEMS\nodepart{second}PK id\\FK tenant\_id\\name, type, base price};
+  \node[entity,above=of catalog] (pricing) {PRICING\_POLICIES\nodepart{second}PK id\\FK tenant\_id\\strategy, rule snapshot};
+  \draw[flow] (tenants) -- node[above,font=\scriptsize]{1:N} (branches);
+  \draw[flow] (tenants) -- (users);
+  \draw[flow] (branches) -- (resources);
+  \draw[flow] (branches) to[bend right=18] (orders);
+  \draw[flow] (branches) to[bend left=18] (sessions);
+  \draw[flow] (resources) -- (sessions);
+  \draw[flow] (sessions) -- node[above,font=\scriptsize]{0..1:1} (orders);
+  \draw[flow] (orders) -- (items);
+  \draw[flow] (orders) -- (payments);
+  \draw[flow] (catalog) -- (items);
+\end{tikzpicture}%
+}
+\caption{ERD logic OLTP (các thuộc tính được rút gọn để dễ đọc)}
+\end{figure}
+
+\section{Các bảng và ràng buộc trọng yếu}
+\begin{longtable}{p{3.1cm}p{4.8cm}p{5.7cm}}
+\toprule
+\textbf{Bảng} & \textbf{Dữ liệu chính} & \textbf{Ràng buộc/ghi chú} \\
+\midrule
+\endhead
+\texttt{tenants}, \texttt{branches} & Tổ chức và chi nhánh. & Unique code trong phạm vi phù hợp; branch thuộc đúng tenant. \\
+\texttt{users}, role mapping & Định danh và quyền. & Không lưu mật khẩu dạng rõ; quyền branch được xác nhận từ server. \\
+\texttt{catalog\_items} & Mặt hàng và giá niêm yết. & Giá không âm; đơn hàng lưu snapshot để bảo toàn lịch sử. \\
+\shortstack[l]{\texttt{operational\_}\\\texttt{resources}} & Resource và trạng thái. & Ràng buộc tenant/branch; chuyển trạng thái qua domain service. \\
+\texttt{sessions} & Thời lượng, cước và trạng thái. & Partial unique index cho tối đa một session ACTIVE trên resource. \\
+\shortstack[l]{\texttt{orders},\\\texttt{order\_items}} & Order, tổng tiền, dòng hàng. & Optimistic version cho cập nhật đồng thời; snapshot giá; totals nhất quán. \\
+\shortstack[l]{\texttt{payment\_}\\\texttt{records}} & Giao dịch mô phỏng. & Unique idempotency key; liên kết order và trạng thái thanh toán. \\
+\bottomrule
+\end{longtable}
+
+\section{Data Mart dạng Star Schema}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1cm and 1.2cm]
+  \node[smallbox] (date) {dim\_date};
+  \node[smallbox,below=of date] (tenant) {dim\_tenant};
+  \node[smallbox,below=of tenant] (branch) {dim\_branch};
+  \node[smallbox,below=of branch] (resource) {dim\_resource};
+  \node[smallbox,below=of resource] (item) {dim\_catalog\_item};
+  \node[box,right=2.2cm of branch,fill=goldbox] (revenue) {fact\_daily\\revenue\\doanh thu/ngày/chi nhánh};
+  \node[box,above=of revenue,fill=goldbox] (util) {fact\_resource\\utilization\\số giờ và tỷ lệ sử dụng};
+  \node[box,below=of revenue,fill=goldbox] (sales) {fact\_product\\sales\_daily\\sản lượng và doanh số};
+  \draw[flow] (date.east) -- (revenue.north west);
+  \draw[flow] (tenant.east) -- (revenue.west);
+  \draw[flow] (branch.east) -- (revenue.west);
+  \draw[flow] (resource.east) -- (util.west);
+  \draw[flow] (date.east) -- (util.north west);
+  \draw[flow] (item.east) -- (sales.west);
+  \draw[flow] (date.east) -- (sales.south west);
+  \draw[flow] (branch.east) -- (sales.west);
+\end{tikzpicture}
+\caption{Star Schema phục vụ doanh thu, mức độ sử dụng resource và bán hàng}
+\end{figure}
+
+\section{Luồng dữ liệu ETL}
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=1.1cm and 0.9cm]
+  \node[dbbox] (source) {public\\orders, items, sessions, payments};
+  \node[smallbox,right=of source] (extract) {Extract\\incremental watermark};
+  \node[smallbox,right=of extract] (transform) {Transform\\business rules};
+  \node[smallbox,right=of transform] (quality) {Quality gate\\reconciliation};
+  \node[smallbox,right=of quality] (load) {Load\\UPSERT};
+  \node[dbbox,right=of load] (mart) {analytics\\dimensions + facts};
+  \draw[flow] (source) -- (extract);
+  \draw[flow] (extract) -- (transform);
+  \draw[flow] (transform) -- (quality);
+  \draw[flow] (quality) -- (load);
+  \draw[flow] (load) -- (mart);
+  \node[below=0.9cm of quality,align=center,text width=5cm,font=\footnotesize] {Chỉ tính doanh thu từ order COMPLETED có payment SUCCESS; kiểm tra số âm, tổng tiền và khóa tham chiếu trước khi nạp.};
+\end{tikzpicture}
+}
+\caption{Pipeline Python batch ETL và các cổng kiểm soát chất lượng}
+\end{figure}
+ETL dùng watermark để trích xuất tăng dần, ghi nhận batch log, biến đổi/đối soát rồi nạp bằng UPSERT theo khóa nghiệp vụ. Chạy lại batch phải cho cùng kết quả và không nhân đôi fact. API analytics chỉ đọc Data Mart; ETL không được sửa dữ liệu giao dịch nguồn.
+
+\chapter{Thiết kế API và bảo mật}
+\section{Quy ước API}
+API REST có phiên bản dưới \texttt{/api/v1}; request/response dùng JSON và DTO; phân trang, lọc và sắp xếp được chuẩn hóa theo collection. Lỗi trả theo Problem Details (RFC 7807) với mã HTTP phù hợp. API không nhận entity JPA trực tiếp và không để lộ chi tiết nội bộ.
+
+\begin{longtable}{p{2.0cm}p{5.6cm}p{6.0cm}}
+\toprule
+\textbf{Method} & \textbf{Endpoint mẫu} & \textbf{Mục đích} \\
+\midrule
+\endhead
+POST & \url{/api/v1/auth/login} & Xác thực người dùng và cấp thông tin phiên/token. \\
+GET & \url{/api/v1/resources} & Liệt kê resource trong phạm vi branch được phép. \\
+POST & \url{/api/v1/sessions/start} & Mở phiên và khởi tạo order liên kết. \\
+POST & \url{/api/v1/sessions/\{id\}/end} & Kết thúc phiên và chốt cước giờ. \\
+POST & \url{/api/v1/orders} & Tạo order vận hành hoặc F\&B. \\
+POST & \url{/api/v1/orders/\{id\}/items} & Thêm dòng hàng với giá snapshot phía server. \\
+POST & \url{/api/v1/orders/\{id\}/payments} & Ghi nhận thanh toán; yêu cầu Idempotency-Key. \\
+GET & \url{/api/v1/analytics/revenue/daily} & Truy vấn doanh thu ngày từ Data Mart. \\
+\bottomrule
+\end{longtable}
+
+\section{Sequence diagram xác thực và tenant isolation}
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=0.67cm]
+  \node[titlebox] (a) at (0,0) {Client};
+  \node[titlebox] (b) at (3.2,0) {JWT Filter};
+  \node[titlebox] (c) at (6.4,0) {Security + Context};
+  \node[titlebox] (d) at (9.6,0) {Controller / Service};
+  \node[titlebox] (e) at (12.8,0) {Repository / DB};
+  \foreach \x in {0,3.2,6.4,9.6,12.8} {\draw[lifeline] (\x,-0.4) -- (\x,-7.0);}
+  \draw[flow] (0,-1) -- node[above,font=\scriptsize]{request + Bearer JWT} (3.2,-1);
+  \draw[flow] (3.2,-2) -- node[above,font=\scriptsize]{verify signature / expiry} (6.4,-2);
+  \draw[flow] (6.4,-3) -- node[above,font=\scriptsize]{set user, tenant, branch claims} (9.6,-3);
+  \draw[flow] (9.6,-4) -- node[above,font=\scriptsize]{authorize role + validate command} (12.8,-4);
+  \draw[flow] (12.8,-5) -- node[above,font=\scriptsize]{query with tenantId + branch scope} (9.6,-5);
+  \draw[flow] (9.6,-6) -- node[above,font=\scriptsize]{DTO or RFC 7807 error} (0,-6);
+\end{tikzpicture}%
+}
+\caption{Xác thực request và thực thi truy vấn có giới hạn tenant}
+\end{figure}
+
+\section{Phòng thủ đa tenant}
+\begin{enumerate}
+  \item Filter xác minh chữ ký và hạn token; lấy user, tenant, branch scope từ claims đáng tin cậy.
+  \item Spring Security kiểm tra vai trò; domain service tiếp tục kiểm tra quyền trên đối tượng và phạm vi chi nhánh.
+  \item Repository truy vấn bằng cả định danh đối tượng và tenant/branch scope; không dùng tìm theo ID trần với dữ liệu do client cung cấp.
+  \item Trả 404 cho tài nguyên ngoài phạm vi khi chính sách cần tránh tiết lộ sự tồn tại; trả 401 cho token không hợp lệ và 403 cho thiếu quyền chức năng.
+  \item Header tenant/branch do client gửi chỉ là lựa chọn giao diện; backend phải đối chiếu với quyền đã xác thực.
+\end{enumerate}
+
+\section{Nhất quán và chống tương tranh}
+\begin{table}[H]
+\centering
+\caption{Cơ chế bảo vệ các thao tác đồng thời}
+\begin{tabularx}{\textwidth}{p{3.3cm}p{4.2cm}X}
+\toprule
+\textbf{Use case} & \textbf{Rủi ro} & \textbf{Cơ chế thiết kế} \\
+\midrule
+Start Session & Hai thu ngân mở cùng resource. & Khóa dòng resource trong transaction và partial unique index cho session ACTIVE. \\
+Update Order & Nhiều nhân viên sửa cùng đơn. & Optimistic locking bằng version; xung đột yêu cầu tải lại dữ liệu. \\
+Payment & Client gửi lại request. & Idempotency key duy nhất và khóa order khi hoàn tất thanh toán. \\
+Activate Config & Đổi cấu hình khi giao dịch đang chạy. & Snapshot version: giao dịch hiện tại giữ cấu hình cũ, giao dịch mới dùng cấu hình ACTIVE. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\chapter{Đánh giá, giả định và lộ trình}
+\section{Quyết định kiến trúc chủ đạo}
+\begin{itemize}
+  \item Modular Monolith thay cho microservices để giảm chi phí triển khai, mạng và giao dịch phân tán.
+  \item Bounded FSM thay cho workflow engine tổng quát để giữ tập trạng thái có thể kiểm chứng, không thực thi script tenant.
+  \item Một cụm PostgreSQL với schema \texttt{public} và \texttt{analytics}; đơn giản hóa môi trường nhưng giữ ranh giới OLTP/OLAP logic.
+  \item Session giải trí liên kết với order mở để gộp cước giờ và món gọi thêm trong một lần thanh toán.
+  \item Python batch ETL được giữ trong kiến trúc vì báo cáo phân tích và vai trò Data Engineering là mục tiêu của dự án; phạm vi triển khai nên tăng dần từ một fact doanh thu có đối soát.
+\end{itemize}
+
+\section{Rủi ro và hướng giảm thiểu}
+\begin{longtable}{p{3.3cm}p{5.0cm}p{5.0cm}}
+\toprule
+\textbf{Rủi ro} & \textbf{Ảnh hưởng} & \textbf{Hướng xử lý trong thiết kế/triển khai} \\
+\midrule
+\endhead
+Phạm vi đa ngành mở rộng quá sớm & Tăng số lượng ngoại lệ và cấu hình khó kiểm thử. & Giới hạn pilot; chỉ đưa khác biệt vào cấu hình sau khi có use case và test rõ. \\
+Tenant leakage & Lộ hoặc sửa dữ liệu doanh nghiệp khác. & Tenant context, truy vấn scoped, RBAC, test bảo mật và audit. \\
+Gửi lặp/thao tác đồng thời & Đơn, phiên hoặc thanh toán sai trạng thái. & Transaction, unique constraints, locking, optimistic version và idempotency. \\
+ETL sai hoặc lặp & Báo cáo lệch doanh thu. & Batch log, data quality gate, idempotent UPSERT và reconciliation. \\
+Tài liệu vượt trước hiện thực & Nhầm thiết kế với chức năng đã hoàn thành. & Gắn trạng thái TODO/roadmap; cập nhật khi implement và nghiệm thu. \\
+\bottomrule
+\end{longtable}
+
+\section{Lộ trình triển khai gợi ý}
+\begin{enumerate}
+  \item Nền tảng, migration, tenant context, identity và khung React/API.
+  \item Catalog, resource và pricing policy.
+  \item Order và luồng F\&B.
+  \item Session giải trí, chống mở trùng và tính cước.
+  \item Configuration/FSM và màn hình quản trị.
+  \item Data Mart, Python ETL, đối soát và báo cáo.
+  \item Kiểm thử bảo mật, tương tranh, vận hành, tài liệu và nghiệm thu.
+\end{enumerate}
+
+\section{Tiêu chí nghiệm thu thiết kế}
+Thiết kế được xem là có thể triển khai khi module ownership, DTO/API, trạng thái và guard, transaction boundary, ràng buộc dữ liệu, tenant scope, cách tính giá, chất lượng ETL và tiêu chí kiểm thử đã được đặc tả đủ để chia thành công việc nhỏ. Một mục trong tài liệu không đồng nghĩa chức năng đó đã có trong mã nguồn.
+
+\chapter*{Tài liệu tham chiếu}
+\addcontentsline{toc}{chapter}{Tài liệu tham chiếu}
+\begin{enumerate}
+  \item \url{01-project-scope-and-requirements.md} -- Phạm vi và yêu cầu.
+  \item \url{02-domain-model.md} -- Mô hình miền.
+  \item \url{03-business-workflows-and-state-machines.md} -- Quy trình và FSM.
+  \item \url{04-system-architecture.md} -- Kiến trúc hệ thống.
+  \item \url{05-database-design.md} -- Thiết kế cơ sở dữ liệu.
+  \item \url{06-api-contracts.md} -- Hợp đồng API.
+  \item \url{07-configuration-pricing-and-workflow-engine.md} -- Cấu hình và định giá.
+  \item \url{08-security-and-nonfunctional-requirements.md} -- Bảo mật và yêu cầu phi chức năng.
+  \item \url{09-data-engineering-and-reporting.md} -- Kỹ thuật dữ liệu và báo cáo.
+  \item \url{10-testing-and-acceptance-strategy.md} -- Kiểm thử và nghiệm thu.
+  \item \url{11-implementation-readiness-and-decisions.md} -- Quyết định và lộ trình.
+\end{enumerate}
+
+\end{document}

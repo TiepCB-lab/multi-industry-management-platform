@@ -3,6 +3,7 @@ HELP.md
 **/.mvn/wrapper/maven-wrapper.jar
 **/node_modules/
 **/dist/
+.taste-skill/
 .env
 .env.*
 !.env.example
@@ -38,3 +39,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### LaTeX ###
+*.aux
+*.log
+*.toc
+*.lof
+*.out
+*.synctex.gz
