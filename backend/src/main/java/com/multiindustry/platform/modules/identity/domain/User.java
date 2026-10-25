@@ -1,28 +1,54 @@
 package com.multiindustry.platform.modules.identity.domain;
 
+import com.multiindustry.platform.common.domain.BaseEntity;
 import jakarta.persistence.*;
-import java.time.OffsetDateTime;
+import lombok.*;
 import java.util.Set;
 import java.util.UUID;
+import java.util.HashSet;
 
 /**
- * Thực thể Người dùng (User) - Quản lý tài khoản, mật khẩu băm BCrypt và vai trò.
+ * Thực thể Người dùng (User) - Quản lý tài khoản, mật khẩu băm BCrypt và vai
+ * trò.
  */
 @Entity
 @Table(name = "users")
-public class User {
+@Getter
+@Setter
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+public class User extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
 
-    // TODO: Khai báo tenantId (UUID, NOT NULL)
-    // TODO: Khai báo username (VARCHAR 100, UNIQUE, NOT NULL)
-    // TODO: Khai báo passwordHash (VARCHAR 255, NOT NULL)
-    // TODO: Khai báo fullName (VARCHAR 255, NOT NULL)
-    // TODO: Khai báo email (VARCHAR 255)
-    // TODO: Khai báo status (VARCHAR 20, DEFAULT ACTIVE)
-    // TODO: Khai báo quan hệ @ElementCollection cho roles (user_roles table)
-    // TODO: Khai báo quan hệ @ElementCollection cho branchIds (user_branches table)
-    // TODO: Khai báo các hàm getter, setter, constructor
+    @Column(name = "username", nullable = false, unique = true, length = 100)
+    private String username;
+
+    @Column(name = "password_hash", nullable = false, length = 255)
+    private String passwordHash;
+
+    @Column(name = "full_name", nullable = false, length = 255)
+    private String fullName;
+
+    @Column(name = "email", length = 255)
+    private String email;
+
+    @Column(name = "status", nullable = false, length = 20)
+    @Builder.Default
+    private String status = "ACTIVE";
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "role", nullable = false, length = 50)
+    @Builder.Default
+    private Set<String> roles = new HashSet<>();
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "user_branches", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "branch_id", nullable = false)
+    @Builder.Default
+    private Set<UUID> branchIds = new HashSet<>();
+
 }

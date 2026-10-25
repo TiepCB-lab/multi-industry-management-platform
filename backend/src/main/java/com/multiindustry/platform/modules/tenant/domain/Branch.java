@@ -1,26 +1,39 @@
 package com.multiindustry.platform.modules.tenant.domain;
 
+import com.multiindustry.platform.common.domain.BaseEntity;
 import jakarta.persistence.*;
-import java.time.OffsetDateTime;
 import java.util.UUID;
+import lombok.*;
 
 /**
  * Thực thể Chi nhánh (Branch) - Đơn vị vận hành vật lý trực thuộc Tenant.
  */
 @Entity
 @Table(name = "branches")
-public class Branch {
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Branch extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
 
-    // TODO: Khai báo trường tenantId (UUID, NOT NULL)
-    // TODO: Khai báo trường code (VARCHAR 50, NOT NULL)
-    // TODO: Khai báo trường name (VARCHAR 255, NOT NULL)
-    // TODO: Khai báo trường address (TEXT)
-    // TODO: Khai báo trường phone (VARCHAR 20)
-    // TODO: Khai báo trường isActive (BOOLEAN, DEFAULT TRUE)
-    // TODO: Khai báo các trường kiểm toán createdAt, updatedAt
-    // TODO: Khai báo các hàm getter, setter, constructor
+    @Column(nullable = false, length = 50)
+    private String code;
+
+    @Column(nullable = false, length = 255)
+    private String name;
+
+    @Column(columnDefinition = "TEXT")
+    private String address;
+
+    @Column(name = "phone", length = 20)
+    private String phone;
+
+    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    private Boolean isActive = true;
+
 }

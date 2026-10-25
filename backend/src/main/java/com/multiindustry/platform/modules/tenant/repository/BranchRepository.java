@@ -14,7 +14,10 @@ import java.util.UUID;
 @Repository
 public interface BranchRepository extends JpaRepository<Branch, UUID> {
 
-    // TODO: Khai báo findAllByTenantId(UUID tenantId): List<Branch>
-    // TODO: Khai báo findByIdAndTenantId(UUID id, UUID tenantId): Optional<Branch>
-    // TODO: Khai báo findByTenantIdAndCode(UUID tenantId, String code): Optional<Branch>
+    List<Branch> findAllByTenantId(UUID tenantId);
+
+    Optional<Branch> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    Optional<Branch> findByTenantIdAndCode(UUID tenantId, String code);
+
 }
