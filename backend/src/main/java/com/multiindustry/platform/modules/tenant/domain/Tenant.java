@@ -1,24 +1,34 @@
 package com.multiindustry.platform.modules.tenant.domain;
 
+import com.multiindustry.platform.common.domain.BaseEntity;
 import jakarta.persistence.*;
-import java.time.OffsetDateTime;
-import java.util.UUID;
+import lombok.*;
 
 /**
  * Thực thể Doanh nghiệp (Tenant) - Đơn vị ranh giới cách ly dữ liệu cao nhất.
  */
 @Entity
 @Table(name = "tenants")
-public class Tenant {
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Tenant extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @Column(length = 50, nullable = false, unique = true)
+    private String code;
 
-    // TODO: Khai báo trường code (VARCHAR 50, UNIQUE, NOT NULL)
-    // TODO: Khai báo trường name (VARCHAR 255, NOT NULL)
-    // TODO: Khai báo trường industryType (EnumType.STRING)
-    // TODO: Khai báo trường status (EnumType.STRING, DEFAULT ACTIVE)
-    // TODO: Khai báo các trường kiểm toán: createdAt, createdBy, updatedAt, updatedBy
-    // TODO: Khai báo các hàm getter, setter, constructor
+    @Column(length = 255, nullable = false)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "industry_type", length = 50, nullable = false)
+    private IndustryType industryType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20, nullable = false)
+    @Builder.Default
+    private TenantStatus status = TenantStatus.ACTIVE;
+
 }

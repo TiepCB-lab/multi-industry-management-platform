@@ -13,6 +13,8 @@ import java.util.UUID;
 @Repository
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
-    // TODO: Khai báo findByCode(String code): Optional<Tenant>
-    // TODO: Khai báo existsByCode(String code): boolean
+    Optional<Tenant> findByCode(String code);
+
+    boolean existsByCode(String code);
+
 }
