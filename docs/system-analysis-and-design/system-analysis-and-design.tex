@@ -23,35 +23,50 @@
 \setlist[itemize]{leftmargin=1.5em,itemsep=0.15em,topsep=0.2em}
 \setlist[enumerate]{leftmargin=1.7em,itemsep=0.15em,topsep=0.2em}
 
-\definecolor{navy}{HTML}{17324D}
-\definecolor{bluebox}{HTML}{EAF2F8}
-\definecolor{tealbox}{HTML}{E8F5F2}
-\definecolor{goldbox}{HTML}{FFF4D6}
-\definecolor{rosebox}{HTML}{FCE8E6}
-\definecolor{graybox}{HTML}{F2F4F5}
-\definecolor{linegray}{HTML}{52616B}
+% --- Diagram Design Tokens (Editorial System) ---
+\definecolor{paper}{HTML}{F8FAFC}         % Slate-50: Page / surface tone
+\definecolor{paper2}{HTML}{F1F5F9}        % Slate-100: Container / database fill
+\definecolor{ink}{HTML}{1E293B}           % Slate-800: Primary stroke & text
+\definecolor{inkstrong}{HTML}{0F172A}     % Slate-900: High-contrast text
+\definecolor{muted}{HTML}{475569}         % Slate-600: Secondary text & connectors
+\definecolor{soft}{HTML}{64748B}          % Slate-500: Sublabels & annotations
+\definecolor{rule}{HTML}{CBD5E1}          % Slate-300: Hairline borders
+\definecolor{accent}{HTML}{C2410C}        % Burnt Tangerine: 1-2 focal highlights max
+\definecolor{accenttint}{HTML}{FFF7ED}    % Orange-50: Focal fill
+\definecolor{link}{HTML}{1D4ED8}          % Blue-700: HTTPS / API calls
+\definecolor{linktint}{HTML}{EFF6FF}      % Blue-50: Client & API fill
+\definecolor{security}{HTML}{FEF2F2}      % Red-50: Security boundaries
+\definecolor{secstroke}{HTML}{DC2626}     % Red-600: Security boundary stroke
+\definecolor{success}{HTML}{15803D}       % Green-700: Completed / Success state
+\definecolor{successtint}{HTML}{F0FDF4}   % Green-50: Success fill
 
 \tikzset{
-  box/.style={draw=navy,rounded corners=2pt,fill=bluebox,align=center,
-    text width=3.1cm,minimum height=0.85cm,font=\small,inner sep=5pt},
-  smallbox/.style={draw=navy,rounded corners=2pt,fill=tealbox,align=center,
-    text width=2.55cm,minimum height=0.72cm,font=\footnotesize,inner sep=4pt},
-  actorbox/.style={draw=navy,rounded corners=2pt,fill=goldbox,align=center,
-    text width=2.5cm,minimum height=0.8cm,font=\small,inner sep=4pt},
-  dbbox/.style={draw=navy,cylinder,shape border rotate=90,aspect=0.25,
-    fill=graybox,align=center,text width=2.4cm,minimum height=1.1cm,font=\small},
-  flow/.style={-{Stealth[length=2mm]},draw=linegray,thick},
-  dflow/.style={-{Stealth[length=2mm]},draw=linegray,thick,dashed},
-  lifeline/.style={draw=linegray,densely dashed},
-  usecase/.style={draw=navy,ellipse,fill=tealbox,align=center,
-    text width=2.6cm,minimum height=0.9cm,font=\footnotesize,inner sep=3pt},
-  state/.style={draw=navy,rounded corners=8pt,fill=bluebox,align=center,
-    text width=2.4cm,minimum height=0.85cm,font=\small,inner sep=4pt},
-  entity/.style={draw=navy,rectangle split,rectangle split parts=2,
-    rectangle split part align={center,left},fill=graybox,text width=3.25cm,
-    font=\scriptsize,inner sep=4pt},
-  titlebox/.style={draw=navy,rounded corners=2pt,fill=navy!8,align=center,
-    text width=3cm,minimum height=0.7cm,font=\small\bfseries,inner sep=4pt}
+  % Base node styles
+  box/.style={draw=ink, line width=0.8pt, rounded corners=3pt, fill=white, align=center, text width=3.1cm, minimum height=0.85cm, font=\small, inner sep=5pt},
+  smallbox/.style={draw=ink, line width=0.75pt, rounded corners=3pt, fill=white, align=center, text width=2.6cm, minimum height=0.72cm, font=\footnotesize, inner sep=4pt},
+  focalbox/.style={draw=accent, line width=1.1pt, rounded corners=3pt, fill=accenttint, align=center, text width=3.2cm, minimum height=0.85cm, font=\small\bfseries, inner sep=5pt},
+  smallfocal/.style={draw=accent, line width=1.0pt, rounded corners=3pt, fill=accenttint, align=center, text width=2.6cm, minimum height=0.72cm, font=\footnotesize\bfseries, inner sep=4pt},
+  linkbox/.style={draw=link, line width=0.8pt, rounded corners=3pt, fill=linktint, align=center, text width=3.0cm, minimum height=0.85cm, font=\small, inner sep=5pt},
+  actorbox/.style={draw=muted, line width=0.8pt, rounded corners=3pt, fill=paper, align=center, text width=2.5cm, minimum height=0.8cm, font=\small, inner sep=4pt},
+  secbox/.style={draw=secstroke, line width=0.9pt, dashed, rounded corners=3pt, fill=security, align=center, text width=3.2cm, minimum height=0.85cm, font=\small, inner sep=4pt},
+  dbbox/.style={draw=muted, line width=0.8pt, cylinder, shape border rotate=90, aspect=0.25, fill=paper2, align=center, text width=2.4cm, minimum height=1.1cm, font=\small},
+  % Connectors & Flow
+  flow/.style={-{Stealth[length=2.2mm,width=1.8mm]}, draw=muted, line width=0.85pt},
+  flowAccent/.style={-{Stealth[length=2.4mm,width=2.0mm]}, draw=accent, line width=1.1pt},
+  flowLink/.style={-{Stealth[length=2.2mm,width=1.8mm]}, draw=link, line width=0.9pt},
+  dflow/.style={-{Stealth[length=2.2mm,width=1.8mm]}, draw=muted, line width=0.85pt, dashed},
+  lifeline/.style={draw=muted!60!white, line width=0.75pt, densely dashed},
+  masklabel/.style={fill=white, inner sep=1.8pt, rounded corners=1.5pt, font=\scriptsize, text=ink},
+  tinylabel/.style={fill=white, inner sep=1.5pt, rounded corners=1.5pt, font=\tiny, text=muted},
+  % Specialized primitives
+  usecase/.style={draw=ink, line width=0.8pt, ellipse, fill=white, align=center, text width=2.6cm, minimum height=0.88cm, font=\footnotesize, inner sep=3pt},
+  usecaseFocal/.style={draw=accent, line width=1.0pt, ellipse, fill=accenttint, align=center, text width=2.6cm, minimum height=0.88cm, font=\footnotesize\bfseries, inner sep=3pt},
+  state/.style={draw=ink, line width=0.8pt, rounded corners=6pt, fill=white, align=center, text width=2.4cm, minimum height=0.85cm, font=\small, inner sep=4pt},
+  stateActive/.style={draw=accent, line width=1.1pt, rounded corners=6pt, fill=accenttint, align=center, text width=2.4cm, minimum height=0.85cm, font=\small\bfseries, inner sep=4pt},
+  stateSuccess/.style={draw=success, line width=1.0pt, rounded corners=6pt, fill=successtint, align=center, text width=2.4cm, minimum height=0.85cm, font=\small\bfseries, inner sep=4pt},
+  entity/.style={draw=ink, line width=0.8pt, rectangle split, rectangle split parts=2, rectangle split part fill={{paper2,white}}, rectangle split part align={center, left}, text width=3.3cm, font=\scriptsize, inner sep=4pt},
+  focalentity/.style={draw=accent, line width=1.0pt, rectangle split, rectangle split parts=2, rectangle split part fill={{accenttint,white}}, rectangle split part align={center, left}, text width=3.3cm, font=\scriptsize, inner sep=4pt},
+  titlebox/.style={draw=ink, line width=0.8pt, rounded corners=2pt, fill=paper2, align=center, text width=2.7cm, minimum height=0.7cm, font=\small\bfseries, inner sep=4pt}
 }
 
 \pagestyle{fancy}
@@ -264,37 +279,37 @@ FR-10 & Kiểm toán & Ghi nhận thao tác nhạy cảm như hủy đơn/phiên
 \begin{figure}[H]
 \centering
 \resizebox{0.96\textwidth}{!}{%
-\begin{tikzpicture}[node distance=0.9cm and 1cm]
-  \node[actorbox] (admin) {System Admin};
-  \node[actorbox,below=of admin] (owner) {Business Owner};
-  \node[actorbox,below=of owner] (manager) {Branch Manager};
-  \node[actorbox,below=of manager] (cashier) {Cashier};
-  \node[actorbox,below=of cashier] (staff) {Staff};
-  \node[actorbox,below=of staff] (etl) {ETL Runner};
-  \node[draw=navy,rounded corners,minimum width=12.6cm,minimum height=7.7cm,right=1.2cm of manager] (boundary) {};
-  \node[above=0.1cm of boundary.north,font=\small\bfseries,anchor=south] {MIMP -- System Boundary};
-  \node[usecase] (uc1) at ([xshift=-3.3cm,yshift=2.7cm]boundary.center) {Quản trị tenant, branch và người dùng};
-  \node[usecase] (uc2) at ([xshift=1.8cm,yshift=2.7cm]boundary.center) {Quản lý danh mục, giá và template};
-  \node[usecase] (uc3) at ([xshift=-3.3cm,yshift=0.7cm]boundary.center) {Quản lý resource và phiên};
-  \node[usecase] (uc4) at ([xshift=1.8cm,yshift=0.7cm]boundary.center) {Tạo đơn, gọi món, checkout};
-  \node[usecase] (uc5) at ([xshift=-3.3cm,yshift=-1.4cm]boundary.center) {Xem báo cáo vận hành};
-  \node[usecase] (uc6) at ([xshift=1.8cm,yshift=-1.4cm]boundary.center) {Nạp Data Mart và báo cáo phân tích};
-  \draw (admin.east) -- (uc1.west);
-  \draw (admin.east) to[bend left=8] (uc2.west);
-  \draw (owner.east) -- (uc1.west);
-  \draw (owner.east) to[bend left=8] (uc2.west);
-  \draw (owner.east) to[bend right=8] (uc5.west);
-  \draw (manager.east) -- (uc3.west);
-  \draw (manager.east) to[bend left=8] (uc4.west);
-  \draw (manager.east) to[bend right=8] (uc5.west);
-  \draw (cashier.east) -- (uc3.west);
-  \draw (cashier.east) to[bend left=10] (uc4.west);
-  \draw (staff.east) to[bend right=10] (uc3.west);
-  \draw (staff.east) -- (uc4.west);
-  \draw (etl.east) -- (uc6.west);
+\begin{tikzpicture}[node distance=0.88cm and 1.2cm]
+  \node[actorbox] (admin) {\textbf{System Admin}};
+  \node[actorbox,below=of admin] (owner) {\textbf{Business Owner}};
+  \node[actorbox,below=of owner] (manager) {\textbf{Branch Manager}};
+  \node[actorbox,below=of manager] (cashier) {\textbf{Cashier}};
+  \node[actorbox,below=of cashier] (staff) {\textbf{Staff}};
+  \node[actorbox,below=of staff] (etl) {\textbf{ETL Runner}};
+  \node[draw=rule,line width=0.9pt,dashed,rounded corners=6pt,fill=paper,minimum width=12.8cm,minimum height=8.2cm,right=1.2cm of manager] (boundary) {};
+  \node[above=0.15cm of boundary.north,font=\small\bfseries,text=ink] {MIMP -- System Boundary (Ranh giới nghiệp vụ nền tảng)};
+  \node[usecase] (uc1) at ([xshift=-3.3cm,yshift=2.8cm]boundary.center) {Quản trị tenant, branch\\và người dùng};
+  \node[usecase] (uc2) at ([xshift=1.9cm,yshift=2.8cm]boundary.center) {Quản lý danh mục, giá\\và template ngành};
+  \node[usecaseFocal] (uc3) at ([xshift=-3.3cm,yshift=0.8cm]boundary.center) {Quản lý tài nguyên\\và phiên giải trí};
+  \node[usecaseFocal] (uc4) at ([xshift=1.9cm,yshift=0.8cm]boundary.center) {Tạo đơn F\&B, gọi món\\và checkout thanh toán};
+  \node[usecase] (uc5) at ([xshift=-3.3cm,yshift=-1.4cm]boundary.center) {Xem báo cáo vận hành\\chi nhánh (OLTP)};
+  \node[usecase] (uc6) at ([xshift=1.9cm,yshift=-1.4cm]boundary.center) {Nạp Data Mart và\\báo cáo phân tích (OLAP)};
+  \draw[flow] (admin.east) -- (uc1.west);
+  \draw[flow] (admin.east) to[out=0,in=175] (uc2.west);
+  \draw[flow] (owner.east) to[out=15,in=190] (uc1.west);
+  \draw[flow] (owner.east) to[out=5,in=185] (uc2.west);
+  \draw[flow] (owner.east) to[out=-25,in=175] (uc5.west);
+  \draw[flowAccent] (manager.east) -- (uc3.west);
+  \draw[flowAccent] (manager.east) to[out=10,in=185] (uc4.west);
+  \draw[flow] (manager.east) to[out=-20,in=175] (uc5.west);
+  \draw[flowAccent] (cashier.east) to[out=15,in=190] (uc3.west);
+  \draw[flowAccent] (cashier.east) -- (uc4.west);
+  \draw[flow] (staff.east) to[out=15,in=200] (uc3.west);
+  \draw[flow] (staff.east) to[out=-10,in=195] (uc4.west);
+  \draw[flow] (etl.east) -- (uc6.west);
 \end{tikzpicture}%
 }
-\caption{Tác nhân và nhóm ca sử dụng chính}
+\caption{Sơ đồ ca sử dụng tổng quát theo phân quyền tác nhân (Use Case Diagram)}
 \end{figure}
 
 \chapter{Thiết kế kiến trúc}
@@ -304,43 +319,45 @@ MIMP chọn \textbf{Modular Monolith} cho backend: một ứng dụng Spring Boo
 \section{Sơ đồ ngữ cảnh hệ thống}
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[node distance=1.3cm and 1.25cm]
-  \node[actorbox] (people) {Người dùng nghiệp vụ\\Owner, Manager, Cashier, Staff};
-  \node[actorbox,below=of people] (platformadmin) {Quản trị viên nền tảng};
-  \node[box,right=2.0cm of people,text width=4.1cm] (platform) {MIMP\\React SPA + Spring Boot API};
-  \node[box,below=of platform,text width=4.1cm,fill=tealbox] (etl) {Python Batch ETL\\Extract -- Transform -- Load};
-  \node[dbbox,right=2cm of platform] (pg) {PostgreSQL\\public + analytics};
-  \draw[flow] (people) -- node[above,align=center,font=\footnotesize]{HTTPS / REST\\JWT} (platform);
-  \draw[flow] (platformadmin.east) -| (platform.south west);
-  \draw[flow] (platform) -- node[above,font=\footnotesize]{OLTP + báo cáo} (pg);
-  \draw[flow] (etl) -- node[below,align=center,font=\footnotesize]{đọc OLTP\\ghi Data Mart} (pg);
-  \draw[dflow] (platform.south) -- (etl.north);
+\begin{tikzpicture}[node distance=1.3cm and 1.3cm]
+  \node[actorbox] (people) {\textbf{Người dùng nghiệp vụ}\\Owner, Manager, Cashier, Staff};
+  \node[actorbox,below=of people] (platformadmin) {\textbf{Quản trị viên nền tảng}\\Platform Administrator};
+  \node[focalbox,right=2.2cm of people,text width=4.3cm,minimum height=1.1cm] (platform) {\textbf{Nền tảng MIMP (Cốt lõi)}\\React 19 SPA + Spring Boot Modular API};
+  \node[box,below=of platform,text width=4.3cm,fill=paper2] (etl) {\textbf{Python Batch ETL Pipeline}\\Extract -- Transform -- Load};
+  \node[dbbox,right=2.2cm of platform] (pg) {PostgreSQL 16\\Schema: \texttt{public}\\+ Schema: \texttt{analytics}};
+  
+  \draw[flowLink] (people) -- node[above,masklabel]{\textbf{HTTPS / REST} (JWT Auth)} (platform);
+  \draw[flow] (platformadmin.east) -| node[pos=0.25,above,masklabel]{Quản trị hệ thống} (platform.south west);
+  \draw[flow] (platform) -- node[above,masklabel]{Giao dịch OLTP + Flyway} (pg);
+  \draw[flow] (etl) -- node[below,masklabel]{Đọc OLTP tăng dần} (pg);
+  \draw[dflow] (platform.south) -- node[left,tinylabel]{kích hoạt} (etl.north);
 \end{tikzpicture}
-\caption{Sơ đồ ngữ cảnh MIMP}
+\caption{Sơ đồ ngữ cảnh MIMP (System Context C4)}
 \end{figure}
 
 \section{Sơ đồ container và module}
 \begin{figure}[H]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[node distance=0.8cm and 0.9cm]
-  \node[box,text width=3cm] (spa) {Client\\React + TypeScript\\Vite / Tailwind};
-  \node[box,right=of spa,text width=3.2cm] (api) {REST API\\Spring MVC\\DTO + validation};
-  \node[box,right=of api,text width=3.2cm,fill=rosebox] (security) {Spring Security\\JWT, RBAC, Tenant Context};
-  \node[box,right=of security,text width=3.7cm,fill=tealbox] (modules) {Application modules\\tenant, identity, catalog, resource,\\session, order, payment, config, analytics};
-  \node[dbbox,below=1.6cm of modules,xshift=-2cm] (oltp) {PostgreSQL\\public (OLTP)};
-  \node[dbbox,right=1.7cm of oltp] (olap) {PostgreSQL\\analytics (OLAP)};
-  \node[box,below=1.6cm of api,text width=3.3cm,fill=goldbox] (etl) {Python 3.11 ETL\\SQLAlchemy / pandas};
-  \draw[flow] (spa) -- node[above,font=\footnotesize]{HTTPS / JSON} (api);
-  \draw[flow] (api) -- (security);
-  \draw[flow] (security) -- (modules);
-  \draw[flow] (modules) -- node[right,font=\footnotesize]{JPA / Flyway} (oltp);
-  \draw[flow] (modules.south) |- node[pos=0.25,right,font=\footnotesize]{read-only queries} (olap.north);
-  \draw[flow] (etl) -- node[below left,font=\footnotesize]{incremental read} (oltp);
-  \draw[flow] (etl) -| node[pos=0.25,below,font=\footnotesize]{idempotent UPSERT} (olap);
+\begin{tikzpicture}[node distance=0.85cm and 0.95cm]
+  \node[linkbox,text width=3.1cm] (spa) {\textbf{Client SPA}\\React 19 + TypeScript\\Vite + Tailwind CSS};
+  \node[box,right=of spa,text width=3.2cm] (api) {\textbf{REST API Layer}\\Spring MVC Controller\\DTO Validation (RFC 7807)};
+  \node[secbox,right=of api,text width=3.4cm] (security) {\textbf{Security Engine}\\Spring Security, JWT Filter\\TenantContext \& RBAC};
+  \node[focalbox,right=of security,text width=3.8cm] (modules) {\textbf{Application Modules}\\tenant, identity, catalog, resource,\\session, order, payment, config};
+  \node[dbbox,below=1.7cm of modules,xshift=-2.2cm] (oltp) {PostgreSQL\\\texttt{public} (OLTP)};
+  \node[dbbox,right=1.8cm of oltp] (olap) {PostgreSQL\\\texttt{analytics} (OLAP)};
+  \node[box,below=1.7cm of api,text width=3.4cm,fill=paper2] (etl) {\textbf{Python 3.11 ETL}\\Watermark Extract $\rightarrow$\\Quality Gate $\rightarrow$ UPSERT};
+  
+  \draw[flowLink] (spa) -- node[above,masklabel]{\textbf{HTTPS} / JSON} (api);
+  \draw[flow] (api) -- node[above,tinylabel]{filter} (security);
+  \draw[flow] (security) -- node[above,tinylabel]{scoped} (modules);
+  \draw[flow] (modules) -- node[right,masklabel]{JPA / Flyway} (oltp);
+  \draw[flow] (modules.south) |- node[pos=0.25,right,masklabel]{read-only queries} (olap.north);
+  \draw[flow] (etl) -- node[below left,masklabel]{đọc OLTP} (oltp);
+  \draw[flow] (etl) -| node[pos=0.25,below,masklabel]{idempotent UPSERT} (olap);
 \end{tikzpicture}%
 }
-\caption{Sơ đồ container và các thành phần vận hành}
+\caption{Sơ đồ container và các thành phần vận hành (Container Diagram)}
 \end{figure}
 
 \section{Ranh giới module backend}
@@ -365,20 +382,21 @@ MIMP chọn \textbf{Modular Monolith} cho backend: một ứng dụng Spring Boo
 \section{Sơ đồ triển khai logic}
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[node distance=1cm and 1.15cm]
-  \node[box] (browser) {Máy trạm Windows\\Trình duyệt React SPA};
-  \node[draw=navy,rounded corners,fill=graybox,minimum width=9.1cm,minimum height=5.6cm,right=1.5cm of browser] (host) {};
-  \node[above=0.1cm of host.north,font=\small\bfseries,anchor=south] {Docker host / máy phát triển};
-  \node[smallbox] (nginx) at ([xshift=-2.4cm,yshift=1.4cm]host.center) {Nginx\\Frontend + SPA fallback};
-  \node[smallbox] (spring) at ([xshift=2.1cm,yshift=1.4cm]host.center) {Spring Boot\\Backend API};
-  \node[dbbox] (postgres) at ([xshift=-2.4cm,yshift=-1.5cm]host.center) {PostgreSQL\\public / analytics};
-  \node[smallbox] (pipeline) at ([xshift=2.1cm,yshift=-1.5cm]host.center) {Python ETL\\batch / optional profile};
-  \draw[flow] (browser) -- node[above,font=\footnotesize]{HTTP(S)} (nginx.west);
-  \draw[flow] (nginx) -- node[above,font=\footnotesize]{/api proxy} (spring);
-  \draw[flow] (spring) -- (postgres);
-  \draw[flow] (pipeline) -- (postgres);
+\begin{tikzpicture}[node distance=1.1cm and 1.3cm]
+  \node[linkbox,text width=3.2cm] (browser) {\textbf{Máy trạm người dùng}\\Trình duyệt Web (Chrome, Edge)\\React 19 SPA (Client)};
+  \node[draw=rule,line width=1.0pt,dashed,rounded corners=8pt,fill=paper,minimum width=9.6cm,minimum height=6.0cm,right=1.6cm of browser] (host) {};
+  \node[above=0.15cm of host.north,font=\small\bfseries,text=ink,anchor=south] {Docker Host (Môi trường máy chủ / Container compose)};
+  \node[box,text width=3.0cm] (nginx) at ([xshift=-2.5cm,yshift=1.5cm]host.center) {\textbf{Nginx Reverse Proxy}\\Port 80/443\\Static SPA + API Proxy};
+  \node[focalbox,text width=3.0cm] (spring) at ([xshift=2.3cm,yshift=1.5cm]host.center) {\textbf{Spring Boot Backend}\\Port 8080\\REST API \& Modular Core};
+  \node[dbbox] (postgres) at ([xshift=-2.5cm,yshift=-1.6cm]host.center) {PostgreSQL 16\\Port 5432\\\texttt{public} / \texttt{analytics}};
+  \node[box,text width=3.0cm,fill=paper2] (pipeline) at ([xshift=2.3cm,yshift=-1.6cm]host.center) {\textbf{Python Batch ETL}\\Scheduled Runner\\Data Mart pipeline};
+  
+  \draw[flowLink] (browser) -- node[above,masklabel]{\textbf{HTTP(S)} :80/:443} (nginx.west);
+  \draw[flow] (nginx) -- node[above,masklabel]{\texttt{/api/*} proxy :8080} (spring);
+  \draw[flow] (spring) -- node[left,masklabel]{JDBC :5432} (postgres);
+  \draw[flow] (pipeline) -- node[above,masklabel]{SQLAlchemy} (postgres);
 \end{tikzpicture}
-\caption{Mô hình triển khai mục tiêu trên Docker Compose}
+\caption{Mô hình triển khai mục tiêu trên Docker Compose (Deployment Diagram)}
 \end{figure}
 Nginx phục vụ static assets và fallback về \texttt{index.html} cho client-side routes. Đường dẫn \texttt{/api/} được proxy tới backend. ETL chạy theo lịch hoặc profile riêng; ETL không nằm trong request path giao dịch.
 
@@ -398,23 +416,24 @@ Các aggregate chính gồm Tenant, User, CatalogItem, PricingPolicy, Operationa
 \centering
 \resizebox{0.98\textwidth}{!}{%
 \begin{tikzpicture}[node distance=1cm and 1.4cm]
-  \node[smallbox] (tenant) {Tenant\\id, name, industry, status};
-  \node[smallbox,right=of tenant] (branch) {Branch\\id, tenantId, name, active};
-  \node[smallbox,above=of branch] (user) {User\\username, roles, branch scope};
-  \node[smallbox,below=of branch] (resource) {Operational\\Resource\\type, status, branchId};
-  \node[smallbox,right=of resource] (session) {Session\\time window, pricing snapshot, charge};
-  \node[smallbox,right=of session] (order) {Order\\status, totals, version};
-  \node[smallbox,above=of order] (item) {OrderItem\\quantity, price snapshot};
-  \node[smallbox,below=of order] (payment) {PaymentRecord\\amount, method, idempotency};
-  \node[smallbox,above=of item] (catalog) {CatalogItem\\name, type, base price};
-  \node[smallbox,above=of catalog] (pricing) {PricingPolicy\\strategy, rules};
-  \draw[flow] (tenant) -- node[above,font=\scriptsize]{1:N} (branch);
+  \node[smallbox] (tenant) {\textbf{Tenant}\\id, name, industry, status};
+  \node[smallbox,right=of tenant] (branch) {\textbf{Branch}\\id, tenantId, name, active};
+  \node[smallbox,above=of branch] (user) {\textbf{User}\\username, roles, branch scope};
+  \node[smallbox,below=of branch] (resource) {\textbf{OperationalResource}\\type, status, branchId};
+  \node[smallfocal,right=of resource] (session) {\textbf{Session}\\window, snapshot, charge};
+  \node[smallfocal,right=of session] (order) {\textbf{Order}\\status, totals, version};
+  \node[smallbox,above=of order] (item) {\textbf{OrderItem}\\quantity, price snapshot};
+  \node[smallbox,below=of order] (payment) {\textbf{PaymentRecord}\\amount, method, idempotency};
+  \node[smallbox,above=of item] (catalog) {\textbf{CatalogItem}\\name, type, base price};
+  \node[smallbox,above=of catalog] (pricing) {\textbf{PricingPolicy}\\strategy, rules};
+  
+  \draw[flow] (tenant) -- node[above,masklabel]{1:N} (branch);
   \draw[flow] (tenant) -- (user);
   \draw[flow] (branch) -- (resource);
   \draw[flow] (tenant) |- (catalog);
   \draw[flow] (tenant) |- (pricing);
-  \draw[flow] (resource) -- node[above,font=\scriptsize]{0..1:N} (session);
-  \draw[flow] (session) -- node[above,font=\scriptsize]{0..1:1} (order);
+  \draw[flowAccent] (resource) -- node[above,masklabel]{0..1:N} (session);
+  \draw[flowAccent] (session) -- node[above,masklabel]{0..1:1} (order);
   \draw[flow] (order) -- (item);
   \draw[flow] (order) -- (payment);
   \draw[flow] (catalog) -- (item);
@@ -436,14 +455,15 @@ Các aggregate chính gồm Tenant, User, CatalogItem, PricingPolicy, Operationa
 \section{Luồng mở và kết thúc phiên giải trí}
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[node distance=1.15cm and 0.65cm]
-  \node[actorbox] (cashier) {Thu ngân};
-  \node[smallbox,right=of cashier] (api) {Session API\\validate request};
-  \node[smallbox,right=of api] (service) {Session Service\\transaction};
-  \node[smallbox,right=of service] (db) {Resource lock +\\Session / Order};
-  \draw[flow] (cashier) -- node[above,font=\scriptsize]{request} (api);
-  \draw[flow] (api) -- node[above,font=\scriptsize]{authorize} (service);
-  \draw[flow] (service) -- node[above,font=\scriptsize]{persist} (db);
+\begin{tikzpicture}[node distance=1.15cm and 0.8cm]
+  \node[actorbox] (cashier) {\textbf{Thu ngân}};
+  \node[smallbox,right=of cashier] (api) {\textbf{Session API}\\Validate request};
+  \node[smallfocal,right=of api] (service) {\textbf{Session Service}\\Transaction context};
+  \node[dbbox,right=of service] (db) {PostgreSQL\\Resource Lock +\\Session / Order};
+  
+  \draw[flowLink] (cashier) -- node[above,masklabel]{Request} (api);
+  \draw[flow] (api) -- node[above,masklabel]{Authorize} (service);
+  \draw[flowAccent] (service) -- node[above,masklabel]{Lock \& Persist} (db);
 \end{tikzpicture}
 \caption{Luồng điều phối phiên; thao tác nhiều aggregate nằm trong transaction ứng dụng}
 \end{figure}
@@ -459,15 +479,17 @@ Khi mở phiên, transaction khóa resource, kiểm tra khả dụng rồi tạo
   \node[titlebox] (c) at (6.4,0) {SessionService};
   \node[titlebox] (d) at (9.6,0) {ResourceService};
   \node[titlebox] (e) at (12.8,0) {PostgreSQL};
+  
   \foreach \x in {0,3.2,6.4,9.6,12.8} {\draw[lifeline] (\x,-0.4) -- (\x,-8.6);}
-  \draw[flow] (0,-1) -- node[above,font=\tiny]{POST /sessions/start} (3.2,-1);
-  \draw[flow] (3.2,-2) -- node[above,font=\tiny]{authorize} (6.4,-2);
-  \draw[flow] (6.4,-3) -- node[above,font=\tiny]{lock resource} (9.6,-3);
-  \draw[flow] (9.6,-4) -- node[above,font=\tiny]{SELECT FOR UPDATE} (12.8,-4);
-  \draw[flow] (12.8,-5) -- node[above,font=\tiny]{available + tenant valid} (9.6,-5);
-  \draw[flow] (6.4,-6) -- node[above,font=\tiny]{create Session + Order} (12.8,-6);
-  \draw[flow] (12.8,-7) -- node[above,font=\tiny]{commit + unique ACTIVE guard} (6.4,-7);
-  \draw[flow] (6.4,-8) -- node[above,font=\tiny]{201 Created} (0,-8);
+  
+  \draw[flowLink] (0,-1) -- node[above,masklabel]{\textbf{POST} \texttt{/sessions/start}} (3.2,-1);
+  \draw[flow] (3.2,-2) -- node[above,masklabel]{authorize \& extract claims} (6.4,-2);
+  \draw[flow] (6.4,-3) -- node[above,masklabel]{lock resource by ID} (9.6,-3);
+  \draw[flowAccent] (9.6,-4) -- node[above,masklabel]{\textbf{SELECT ... FOR UPDATE}} (12.8,-4);
+  \draw[flow] (12.8,-5) -- node[above,masklabel]{available + tenant verified} (9.6,-5);
+  \draw[flowAccent] (6.4,-6) -- node[above,masklabel]{create Session + Order (Atomic)} (12.8,-6);
+  \draw[flow] (12.8,-7) -- node[above,masklabel]{commit + unique ACTIVE guard} (6.4,-7);
+  \draw[dflow] (6.4,-8) -- node[above,masklabel]{\textbf{201 Created} (SessionDto)} (0,-8);
 \end{tikzpicture}%
 }
 \caption{Sequence diagram bắt đầu phiên và bảo vệ chống mở trùng resource}
@@ -476,25 +498,26 @@ Khi mở phiên, transaction khóa resource, kiểm tra khả dụng rồi tạo
 \section{Hoạt động: F\&B từ mở bàn đến thanh toán}
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[node distance=0.65cm]
-  \node[smallbox] (start) {Bắt đầu};
-  \node[smallbox,below=of start] (open) {Chọn bàn / tạo order};
-  \node[smallbox,below=of open] (add) {Chọn món, số lượng};
-  \node[smallbox,below=of add] (snapshot) {Kiểm tra catalog, snapshot giá};
-  \node[diamond,draw=navy,fill=goldbox,aspect=2.1,below=0.9cm of snapshot,font=\footnotesize,align=center] (more) {Gọi thêm?};
-  \node[smallbox,below=1cm of more] (checkout) {Yêu cầu thanh toán};
-  \node[smallbox,below=of checkout] (pay) {Thanh toán thành công};
-  \node[smallbox,below=of pay] (done) {Hoàn tất đơn, giải phóng bàn};
+\begin{tikzpicture}[node distance=0.68cm]
+  \node[draw=ink,fill=paper2,rounded corners=8pt,font=\footnotesize\bfseries,inner sep=4pt] (start) {Bắt đầu ca gọi món};
+  \node[smallbox,below=of start] (open) {Chọn bàn / Tạo đơn hàng};
+  \node[smallbox,below=of open] (add) {Chọn món và số lượng};
+  \node[smallbox,below=of add] (snapshot) {Kiểm tra catalog, snapshot đơn giá};
+  \node[diamond,draw=accent,fill=accenttint,aspect=2.1,below=0.9cm of snapshot,font=\footnotesize\bfseries,align=center] (more) {Gọi thêm?};
+  \node[smallbox,below=1.1cm of more] (checkout) {Yêu cầu kết bill thanh toán};
+  \node[smallbox,below=of checkout] (pay) {Thanh toán mô phỏng Idempotent};
+  \node[draw=success,fill=successtint,rounded corners=8pt,font=\footnotesize\bfseries,inner sep=4pt,below=of pay] (done) {Hoàn tất đơn, giải phóng bàn};
+  
   \draw[flow] (start) -- (open);
   \draw[flow] (open) -- (add);
   \draw[flow] (add) -- (snapshot);
   \draw[flow] (snapshot) -- (more);
-  \draw[flow] (more) -- node[right,font=\scriptsize]{Không} (checkout);
+  \draw[flow] (more) -- node[right,masklabel]{\textbf{Không}} (checkout);
   \draw[flow] (checkout) -- (pay);
   \draw[flow] (pay) -- (done);
-  \draw[flow] (more.east) -- ++(1.3,0) |- node[pos=0.25,right,font=\scriptsize]{Có} (add.east);
+  \draw[flowAccent] (more.east) -- ++(1.4,0) |- node[pos=0.25,right,masklabel]{\textbf{Có} (Thêm món)} (add.east);
 \end{tikzpicture}
-\caption{Hoạt động chính của đơn hàng F\&B}
+\caption{Hoạt động chính của đơn hàng F\&B (Activity Flowchart)}
 \end{figure}
 
 \section{Máy trạng thái hữu hạn}
@@ -503,29 +526,33 @@ Khi mở phiên, transaction khóa resource, kiểm tra khả dụng rồi tạo
 \centering
 \begin{minipage}[t]{0.48\textwidth}
 \centering
-\textbf{Resource lifecycle}\par\vspace{0.5cm}
+\textbf{Vòng đời tài nguyên (Resource FSM)}\par\vspace{0.4cm}
 \begin{tikzpicture}[x=1cm,y=1cm]
-  \node[state] (available) at (0,0) {AVAILABLE};
-  \node[state] (occupied) at (4.1,0) {OCCUPIED};
-  \node[state] (maint) at (0,-2.1) {MAINTENANCE};
-  \node[state] (reserved) at (4.1,-2.1) {RESERVED};
-  \draw[flow] (available) -- node[above,font=\scriptsize]{start / assign} (occupied);
-  \draw[flow] (available) -- node[left,font=\scriptsize]{set} (maint);
-  \draw[flow] (available.south east) -- node[right,font=\scriptsize]{reserve} (reserved.north west);
+  \node[stateSuccess] (available) at (0,0) {AVAILABLE};
+  \node[stateActive] (occupied) at (4.2,0) {OCCUPIED};
+  \node[state] (maint) at (0,-2.3) {MAINTENANCE};
+  \node[state] (reserved) at (4.2,-2.3) {RESERVED};
+  
+  \draw[flowAccent] (available.north east) -- node[above,masklabel]{start / assign} (occupied.north west);
+  \draw[flow] (occupied.south west) -- node[below,masklabel]{checkout / release} (available.south east);
+  \draw[flow] (available) -- node[left,masklabel]{set maint} (maint);
+  \draw[flow] (available.south) to[out=-45,in=135] node[pos=0.5,masklabel]{reserve} (reserved.north west);
+  \draw[flow] (reserved.west) -- node[below,masklabel]{cancel} (maint.east);
 \end{tikzpicture}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.48\textwidth}
 \centering
-\textbf{Session lifecycle}\par\vspace{0.5cm}
+\textbf{Vòng đời phiên sử dụng (Session FSM)}\par\vspace{0.4cm}
 \begin{tikzpicture}[x=1cm,y=1cm]
-  \node[state] (active) at (0,0) {ACTIVE};
-  \node[state] (completed) at (4.1,0) {COMPLETED};
-  \node[state] (cancelled) at (0,-2.1) {CANCELLED};
-  \draw[flow] (active) -- node[above,font=\scriptsize]{end session} (completed);
-  \draw[flow] (active) -- node[left,align=center,font=\scriptsize]{authorized\\cancel} (cancelled);
+  \node[stateActive] (active) at (0,0) {ACTIVE};
+  \node[stateSuccess] (completed) at (4.2,0) {COMPLETED};
+  \node[state] (cancelled) at (0,-2.3) {CANCELLED};
+  
+  \draw[flowAccent] (active) -- node[above,masklabel]{end session} (completed);
+  \draw[flow] (active) -- node[left,masklabel]{authorized cancel} (cancelled);
 \end{tikzpicture}
 \end{minipage}
-\caption{Hai FSM cốt lõi; trạng thái bảo trì/đặt trước được trả về AVAILABLE theo quyền và guard}
+\caption{Hai FSM cốt lõi; chuyển trạng thái luôn có guard kiểm soát và tự động giải phóng tài nguyên}
 \end{figure}
 
 Session: \texttt{ACTIVE} $\rightarrow$ \texttt{COMPLETED} khi kết thúc hợp lệ; \texttt{ACTIVE} $\rightarrow$ \texttt{CANCELLED} khi quản lý hủy theo chính sách. Order: \texttt{OPEN} $\rightarrow$ \texttt{PENDING\_PAYMENT} $\rightarrow$ \texttt{COMPLETED}; order chưa thanh toán có thể bị hủy hoặc mở lại theo guard. Payment: \texttt{PENDING} $\rightarrow$ \texttt{SUCCESS} hoặc \texttt{FAILED}. Các trạng thái và hành động được giới hạn trong whitelist, không thực thi script tùy ý do tenant cấu hình.
@@ -547,29 +574,30 @@ PostgreSQL là hệ quản trị quan hệ chính. Schema \texttt{public} lưu d
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[node distance=1.1cm and 1.4cm]
-  \node[entity] (tenants) {TENANTS\nodepart{second}PK id\\code, name, status, industry};
-  \node[entity,right=of tenants] (branches) {BRANCHES\nodepart{second}PK id\\FK tenant\_id\\name, code, active};
-  \node[entity,above=of branches] (users) {USERS / MEMBERSHIPS\nodepart{second}PK id\\FK tenant\_id\\roles, branch scope};
-  \node[entity,below=of branches] (resources) {OPERATIONAL\_RESOURCES\nodepart{second}PK id\\FK tenant\_id, branch\_id\\type, status};
-  \node[entity,right=of resources] (sessions) {SESSIONS\nodepart{second}PK id\\FK resource\_id, order\_id\\start/end, charge, status};
-  \node[entity,right=of sessions] (orders) {ORDERS\nodepart{second}PK id\\FK branch\_id, resource\_id\\status, totals, version};
-  \node[entity,above=of orders] (items) {ORDER\_ITEMS\nodepart{second}PK id\\FK order\_id, catalog\_item\_id\\quantity, price snapshot};
-  \node[entity,below=of orders] (payments) {PAYMENT\_RECORDS\nodepart{second}PK id\\FK order\_id\\idempotency key, amount, status};
-  \node[entity,above=of items] (catalog) {CATALOG\_ITEMS\nodepart{second}PK id\\FK tenant\_id\\name, type, base price};
-  \node[entity,above=of catalog] (pricing) {PRICING\_POLICIES\nodepart{second}PK id\\FK tenant\_id\\strategy, rule snapshot};
-  \draw[flow] (tenants) -- node[above,font=\scriptsize]{1:N} (branches);
+  \node[entity] (tenants) {\textbf{TENANTS}\nodepart{second}\textbf{PK id}\\code, name, status, industry};
+  \node[entity,right=of tenants] (branches) {\textbf{BRANCHES}\nodepart{second}\textbf{PK id}\\FK tenant\_id\\name, code, active};
+  \node[entity,above=of branches] (users) {\textbf{USERS / MEMBERSHIPS}\nodepart{second}\textbf{PK id}\\FK tenant\_id\\roles, branch scope};
+  \node[entity,below=of branches] (resources) {\textbf{OPERATIONAL\_RESOURCES}\nodepart{second}\textbf{PK id}\\FK tenant\_id, branch\_id\\type, status};
+  \node[focalentity,right=of resources] (sessions) {\textbf{SESSIONS}\nodepart{second}\textbf{PK id}\\FK resource\_id, order\_id\\start/end, charge, status};
+  \node[focalentity,right=of sessions] (orders) {\textbf{ORDERS}\nodepart{second}\textbf{PK id}\\FK branch\_id, resource\_id\\status, totals, version};
+  \node[entity,above=of orders] (items) {\textbf{ORDER\_ITEMS}\nodepart{second}\textbf{PK id}\\FK order\_id, catalog\_item\_id\\quantity, price snapshot};
+  \node[entity,below=of orders] (payments) {\textbf{PAYMENT\_RECORDS}\nodepart{second}\textbf{PK id}\\FK order\_id\\idempotency key, amount, status};
+  \node[entity,above=of items] (catalog) {\textbf{CATALOG\_ITEMS}\nodepart{second}\textbf{PK id}\\FK tenant\_id\\name, type, base price};
+  \node[entity,above=of catalog] (pricing) {\textbf{PRICING\_POLICIES}\nodepart{second}\textbf{PK id}\\FK tenant\_id\\strategy, rule snapshot};
+  
+  \draw[flow] (tenants) -- node[above,masklabel]{1:N} (branches);
   \draw[flow] (tenants) -- (users);
   \draw[flow] (branches) -- (resources);
-  \draw[flow] (branches) to[bend right=18] (orders);
-  \draw[flow] (branches) to[bend left=18] (sessions);
-  \draw[flow] (resources) -- (sessions);
-  \draw[flow] (sessions) -- node[above,font=\scriptsize]{0..1:1} (orders);
+  \draw[flow] (branches.south) |- (orders.west);
+  \draw[flow] (branches.south) |- (sessions.west);
+  \draw[flowAccent] (resources) -- (sessions);
+  \draw[flowAccent] (sessions) -- node[above,masklabel]{0..1:1} (orders);
   \draw[flow] (orders) -- (items);
   \draw[flow] (orders) -- (payments);
   \draw[flow] (catalog) -- (items);
 \end{tikzpicture}%
 }
-\caption{ERD logic OLTP (các thuộc tính được rút gọn để dễ đọc)}
+\caption{ERD logic OLTP (Lược đồ dữ liệu quan hệ các bảng trọng yếu)}
 \end{figure}
 
 \section{Các bảng và ràng buộc trọng yếu}
@@ -591,15 +619,17 @@ PostgreSQL là hệ quản trị quan hệ chính. Schema \texttt{public} lưu d
 \section{Data Mart dạng Star Schema}
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[node distance=1cm and 1.2cm]
-  \node[smallbox] (date) {dim\_date};
-  \node[smallbox,below=of date] (tenant) {dim\_tenant};
-  \node[smallbox,below=of tenant] (branch) {dim\_branch};
-  \node[smallbox,below=of branch] (resource) {dim\_resource};
-  \node[smallbox,below=of resource] (item) {dim\_catalog\_item};
-  \node[box,right=2.2cm of branch,fill=goldbox] (revenue) {fact\_daily\\revenue\\doanh thu/ngày/chi nhánh};
-  \node[box,above=of revenue,fill=goldbox] (util) {fact\_resource\\utilization\\số giờ và tỷ lệ sử dụng};
-  \node[box,below=of revenue,fill=goldbox] (sales) {fact\_product\\sales\_daily\\sản lượng và doanh số};
+\begin{tikzpicture}[node distance=1.1cm and 1.6cm]
+  \node[smallbox,fill=paper2] (date) {\textbf{dim\_date}\\Date, DayOfWeek, Month};
+  \node[smallbox,below=of date,fill=paper2] (tenant) {\textbf{dim\_tenant}\\TenantId, Name, Industry};
+  \node[smallbox,below=of tenant,fill=paper2] (branch) {\textbf{dim\_branch}\\BranchId, Name, Code};
+  \node[smallbox,below=of branch,fill=paper2] (resource) {\textbf{dim\_resource}\\ResourceId, Type, Name};
+  \node[smallbox,below=of resource,fill=paper2] (item) {\textbf{dim\_catalog\_item}\\ItemId, Name, Category};
+  
+  \node[focalbox,right=2.2cm of branch] (revenue) {\textbf{fact\_daily\_revenue}\\DateId, BranchId\\total\_amount, net\_sales};
+  \node[focalbox,above=of revenue] (util) {\textbf{fact\_resource\_utilization}\\DateId, ResourceId\\active\_minutes, utilization\_pct};
+  \node[focalbox,below=of revenue] (sales) {\textbf{fact\_product\_sales\_daily}\\DateId, ItemId\\quantity\_sold, total\_revenue};
+  
   \draw[flow] (date.east) -- (revenue.north west);
   \draw[flow] (tenant.east) -- (revenue.west);
   \draw[flow] (branch.east) -- (revenue.west);
@@ -616,22 +646,24 @@ PostgreSQL là hệ quản trị quan hệ chính. Schema \texttt{public} lưu d
 \begin{figure}[H]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[node distance=1.1cm and 0.9cm]
-  \node[dbbox] (source) {public\\orders, items, sessions, payments};
-  \node[smallbox,right=of source] (extract) {Extract\\incremental watermark};
-  \node[smallbox,right=of extract] (transform) {Transform\\business rules};
-  \node[smallbox,right=of transform] (quality) {Quality gate\\reconciliation};
-  \node[smallbox,right=of quality] (load) {Load\\UPSERT};
-  \node[dbbox,right=of load] (mart) {analytics\\dimensions + facts};
+\begin{tikzpicture}[node distance=1.1cm and 0.85cm]
+  \node[dbbox] (source) {PostgreSQL\\Schema \texttt{public}\\orders, sessions};
+  \node[smallbox,right=of source] (extract) {\textbf{1. Extract}\\Watermark trích\\xuất tăng dần};
+  \node[smallbox,right=of extract] (transform) {\textbf{2. Transform}\\Chuyển đổi theo\\business rules};
+  \node[secbox,right=of transform,text width=2.8cm] (quality) {\textbf{3. Quality Gate}\\Đối soát doanh thu,\\kiểm tra khóa FK};
+  \node[smallbox,right=of quality] (load) {\textbf{4. Load}\\Idempotent UPSERT\\theo surrogate key};
+  \node[dbbox,right=of load] (mart) {PostgreSQL\\Schema \texttt{analytics}\\Dimensions + Facts};
+  
   \draw[flow] (source) -- (extract);
   \draw[flow] (extract) -- (transform);
   \draw[flow] (transform) -- (quality);
-  \draw[flow] (quality) -- (load);
+  \draw[flowAccent] (quality) -- (load);
   \draw[flow] (load) -- (mart);
-  \node[below=0.9cm of quality,align=center,text width=5cm,font=\footnotesize] {Chỉ tính doanh thu từ order COMPLETED có payment SUCCESS; kiểm tra số âm, tổng tiền và khóa tham chiếu trước khi nạp.};
-\end{tikzpicture}
+  
+  \node[draw=rule,fill=paper,rounded corners=3pt,below=0.9cm of quality,align=center,text width=8.5cm,font=\footnotesize] {Quy tắc nghiệm thu: Chỉ nạp doanh thu từ đơn \texttt{COMPLETED} có thanh toán \texttt{SUCCESS}; đối soát lệch = 0 trước khi commit.};
+\end{tikzpicture}%
 }
-\caption{Pipeline Python batch ETL và các cổng kiểm soát chất lượng}
+\caption{Pipeline Python batch ETL và các cổng kiểm soát chất lượng (Data Flow)}
 \end{figure}
 ETL dùng watermark để trích xuất tăng dần, ghi nhận batch log, biến đổi/đối soát rồi nạp bằng UPSERT theo khóa nghiệp vụ. Chạy lại batch phải cho cùng kết quả và không nhân đôi fact. API analytics chỉ đọc Data Mart; ETL không được sửa dữ liệu giao dịch nguồn.
 
@@ -659,22 +691,24 @@ GET & \url{/api/v1/analytics/revenue/daily} & Truy vấn doanh thu ngày từ Da
 \begin{figure}[H]
 \centering
 \resizebox{0.96\textwidth}{!}{%
-\begin{tikzpicture}[x=1cm,y=0.67cm]
+\begin{tikzpicture}[x=1cm,y=0.72cm]
   \node[titlebox] (a) at (0,0) {Client};
   \node[titlebox] (b) at (3.2,0) {JWT Filter};
-  \node[titlebox] (c) at (6.4,0) {Security + Context};
-  \node[titlebox] (d) at (9.6,0) {Controller / Service};
+  \node[titlebox] (c) at (6.4,0) {SecurityContext};
+  \node[titlebox] (d) at (9.6,0) {Service Layer};
   \node[titlebox] (e) at (12.8,0) {Repository / DB};
-  \foreach \x in {0,3.2,6.4,9.6,12.8} {\draw[lifeline] (\x,-0.4) -- (\x,-7.0);}
-  \draw[flow] (0,-1) -- node[above,font=\scriptsize]{request + Bearer JWT} (3.2,-1);
-  \draw[flow] (3.2,-2) -- node[above,font=\scriptsize]{verify signature / expiry} (6.4,-2);
-  \draw[flow] (6.4,-3) -- node[above,font=\scriptsize]{set user, tenant, branch claims} (9.6,-3);
-  \draw[flow] (9.6,-4) -- node[above,font=\scriptsize]{authorize role + validate command} (12.8,-4);
-  \draw[flow] (12.8,-5) -- node[above,font=\scriptsize]{query with tenantId + branch scope} (9.6,-5);
-  \draw[flow] (9.6,-6) -- node[above,font=\scriptsize]{DTO or RFC 7807 error} (0,-6);
+  
+  \foreach \x in {0,3.2,6.4,9.6,12.8} {\draw[lifeline] (\x,-0.4) -- (\x,-7.2);}
+  
+  \draw[flowLink] (0,-1) -- node[above,masklabel]{\textbf{HTTP(S)} + Bearer JWT Token} (3.2,-1);
+  \draw[flow] (3.2,-2) -- node[above,masklabel]{verify signature \& expiry} (6.4,-2);
+  \draw[flow] (6.4,-3) -- node[above,masklabel]{set TenantContext (claims)} (9.6,-3);
+  \draw[flow] (9.6,-4) -- node[above,masklabel]{authorize role + validate scope} (12.8,-4);
+  \draw[flowAccent] (12.8,-5) -- node[above,masklabel]{\textbf{Query scoped}: \texttt{tenant\_id} + \texttt{branch\_id}} (9.6,-5);
+  \draw[dflow] (9.6,-6.2) -- node[above,masklabel]{\textbf{200 OK} (DTO) / \textbf{RFC 7807} ProblemDetail} (0,-6.2);
 \end{tikzpicture}%
 }
-\caption{Xác thực request và thực thi truy vấn có giới hạn tenant}
+\caption{Xác thực request và thực thi truy vấn có giới hạn tenant (Sequence Diagram)}
 \end{figure}
 
 \section{Phòng thủ đa tenant}
