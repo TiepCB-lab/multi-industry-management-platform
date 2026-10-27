@@ -14,7 +14,9 @@ import java.util.UUID;
 @Repository
 public interface SessionRepository extends JpaRepository<Session, UUID> {
 
-    // TODO: Khai báo findByIdAndTenantId(UUID id, UUID tenantId): Optional<Session>
-    // TODO: Khai báo findByResourceIdAndStatus(UUID resourceId, SessionStatus status): Optional<Session>
-    // TODO: Khai báo findByOrderId(UUID orderId): Optional<Session>
+    Optional<Session> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    Optional<Session> findByResourceIdAndStatus(UUID resourceId, SessionStatus status);
+
+    Optional<Session> findByOrderId(UUID orderId);
 }

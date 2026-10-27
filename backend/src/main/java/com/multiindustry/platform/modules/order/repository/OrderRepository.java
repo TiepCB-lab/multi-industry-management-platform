@@ -17,8 +17,9 @@ import java.util.UUID;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, UUID> {
 
-    // TODO: Khai báo findByIdAndTenantId(UUID id, UUID tenantId): Optional<Order>
-    // TODO: Khai báo findBySessionId(UUID sessionId): Optional<Order>
+    Optional<Order> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    Optional<Order> findBySessionId(UUID sessionId);
 
     // Khóa bi quan khi thực hiện thanh toán
     @Lock(LockModeType.PESSIMISTIC_WRITE)

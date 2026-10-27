@@ -13,6 +13,7 @@ import java.util.UUID;
 @Repository
 public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UUID> {
 
-    // TODO: Khai báo findByTenantIdAndIdempotencyKey(UUID tenantId, String idempotencyKey): Optional<PaymentRecord>
-    // TODO: Khai báo findByOrderId(UUID orderId): Optional<PaymentRecord>
+    Optional<PaymentRecord> findByTenantIdAndIdempotencyKey(UUID tenantId, String idempotencyKey);
+
+    Optional<PaymentRecord> findByOrderId(UUID orderId);
 }
