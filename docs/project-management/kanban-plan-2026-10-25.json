@@ -12,7 +12,7 @@
       "OpenAPI/DTO thống nhất",
       "Có tiêu chí đo hiệu năng"
     ],
-    "label": "Kiểm thử",
+    "label": "Planning & Design",
     "start": null,
     "due": null,
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add999dd5376869b0e858cb",
@@ -181,7 +181,7 @@
       "Test CRUD qua API thật",
       "Lỗi trả đúng ProblemDetail"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-11-05",
     "due": "2026-11-06",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99b32c9c54b7fe953768",
@@ -276,7 +276,7 @@
       "Bàn được giải phóng",
       "Chốt grain doanh thu và top sản phẩm"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-11-12",
     "due": "2026-11-13",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99bcbe899ce1262bd060",
@@ -349,7 +349,7 @@
       "20 yêu cầu: chỉ 1 thành công",
       "Không sinh đơn mồ côi hay cước trùng"
     ],
-    "label": "Kiểm thử",
+    "label": "Backend",
     "start": "2026-11-18",
     "due": "2026-11-19",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99c4c4d860fcf96285f3",
@@ -372,7 +372,7 @@
       "Thanh toán giải phóng tài nguyên",
       "Chốt fact sử dụng và phiên qua ngày"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-11-18",
     "due": "2026-11-19",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99c8702ba956408b7193",
@@ -510,7 +510,7 @@
       "Chênh lệch tiền bằng 0",
       "Test quyền đọc báo cáo"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-11-26",
     "due": "2026-11-27",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99e2f1eed7e5442a861c",
@@ -557,7 +557,7 @@
       "Thử sửa JWT/header/branch",
       "Lưu kết quả regression"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-11-30",
     "due": "2026-12-01",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99e7a1c46ce4cbb738b2",
@@ -580,7 +580,7 @@
       "Đo p95 với tải đã chốt",
       "Lỗi chặn có hướng xử lý"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-12-02",
     "due": "2026-12-03",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99ea172325921ea3f0ff",
@@ -604,7 +604,7 @@
       "ETL retry và báo cáo chính xác",
       "Lưu bằng chứng và lỗi còn lại"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-12-02",
     "due": "2026-12-03",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99edbd3a6701c92bf7cb",
@@ -629,7 +629,7 @@
       "Hướng dẫn chạy và backup đủ",
       "Có phiên bản và báo cáo test"
     ],
-    "label": "Backend",
+    "label": "Documentation & Delivery",
     "start": "2026-12-04",
     "due": "2026-12-07",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99f2bae79ab5a29617b6",
@@ -652,7 +652,7 @@
       "Demo đủ ba mô hình và ETL",
       "Dataset/hướng dẫn bàn giao đủ"
     ],
-    "label": "Kiểm thử",
+    "label": "Documentation & Delivery",
     "start": "2026-12-04",
     "due": "2026-12-07",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99f42a8f454184f77f29",
@@ -676,7 +676,7 @@
       "Test hồi quy đạt",
       "Mỗi lỗi có PR và bằng chứng"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
     "start": "2026-12-08",
     "due": "2026-12-11",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9d0bbcfe6df322745748",
@@ -699,7 +699,8 @@
       "Chốt tồn đọng và phạm vi",
       "Hoàn thiện báo cáo/demo"
     ],
-    "label": "Kiểm thử",
+    "label": "Testing",
+    "labels": ["Testing", "Documentation & Delivery"],
     "start": "2026-12-14",
     "due": "2026-12-18",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9d0ff8e3d70e73b24788",
@@ -723,7 +724,7 @@
       "Bàn giao hướng dẫn và dataset",
       "Xác nhận hạn 20/12 và tồn đọng"
     ],
-    "label": "Kiểm thử",
+    "label": "Documentation & Delivery",
     "start": "2026-12-19",
     "due": "2026-12-20",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9d11dd187b82bd826d1e",
@@ -746,7 +747,7 @@
       "Xung đột version trả 409",
       "Gỡ vị trí không xóa bàn/phiên"
     ],
-    "label": "Frontend",
+    "label": "Backend",
     "start": null,
     "due": null,
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9abb2e0cace65b909663",

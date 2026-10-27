@@ -8,8 +8,8 @@ Ngày bắt đầu dự án: 16/10/2026. Hạn bàn giao tạm thời: 20/12/202
 
 Kho việc → Tuần này → Đang làm → Chờ kiểm tra → Hoàn thành.
 
-- Kho việc chứa các đầu ra chưa bắt đầu, xếp theo thứ tự phụ thuộc. Phần mở rộng chưa có hạn.
-- Tuần này là danh sách ưu tiên 26–30/10, chưa có nghĩa đã bắt đầu. Khi TV2 được bổ sung, cần xác nhận lịch và năng lực trước khi cam kết.
+- Kho việc chứa các đầu ra chưa bắt đầu, xếp theo hạn hoàn thành tăng dần; cùng hạn giữ thứ tự phụ thuộc/ưu tiên. Thẻ hướng dẫn ở đầu, phần mở rộng chưa có hạn ở cuối. Đây là thứ tự hiện tại; sau khi đổi hạn cần sắp xếp lại danh sách.
+- Tuần này là danh sách ưu tiên 26–30/10, chưa có nghĩa đã bắt đầu. Hai thành viên cần xác nhận lịch và năng lực trước khi cam kết.
 - Mỗi người chỉ có tối đa 2 thẻ Đang làm. Nếu bị chặn, ghi ngắn lý do và liên kết thẻ phụ thuộc.
 - Chờ kiểm tra cần có PR/commit và bằng chứng test. Khi cả hai người có mặt, review chéo; trong thời gian thiếu người, ghi rõ ai đã kiểm tra.
 - Chỉ chuyển Hoàn thành khi đạt tiêu chí. Giữ nguyên trạng thái hoàn thành người dùng đã đặt trước khi chỉnh board.
@@ -18,7 +18,9 @@ Kho việc → Tuần này → Đang làm → Chờ kiểm tra → Hoàn thành.
 
 Tiêu đề diễn tả một kết quả kiểm tra được; không có mã WBS hoặc tên người. Nội dung gồm một câu kết quả, file/module liên quan, tối đa 3 tiêu chí nghiệm thu và liên kết phụ thuộc. Công việc gần thời điểm triển khai được tách nhỏ và có checklist native. Công việc xa hạn là gói backlog; tách tiếp trước khi kéo vào Tuần này, tránh tạo quá nhiều thẻ ngay từ đầu.
 
-Nhóm nhãn dự kiến: Backend, Frontend, Data, Kiểm thử. Người phụ trách dùng Members. TV1 là Bảo Tiệp Cù (@botipcu); TV2 chờ bổ sung. Phân công gốc được giữ trong WBS và manifest, không đưa tên vào tiêu đề.
+Nhóm nhãn: Backend, Frontend, Data, Testing, Planning & Design, Documentation & Delivery. Người phụ trách dùng Members. TV1 là Bảo Tiệp Cù (@botipcu); TV2 là Âu Nguyễn (@aunguyn3), đã có quyền Member trên board. Danh sách gán từng thẻ nằm trong [PHAN-CONG-TRELLO.md](PHAN-CONG-TRELLO.md). Phân công gốc được giữ trong WBS và manifest, không đưa tên vào tiêu đề.
+
+Gắn nhãn theo đầu ra chính. Planning & Design dành cho phạm vi, ERD và hợp đồng API; Testing dành cho kiểm chứng, đối soát và nghiệm thu; Documentation & Delivery gộp báo cáo, demo, đóng gói và bàn giao. Chỉ dùng hai nhãn khi có hai đầu ra rõ ràng, như Chốt UAT và báo cáo cuối. Lưu sơ đồ lên server và khóa đồng thời tài nguyên thuộc Backend.
 
 ## Lịch sau rà soát 25/10
 
