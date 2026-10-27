@@ -13,5 +13,5 @@ import java.util.UUID;
 @Repository
 public interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
 
-    // TODO: Khai báo findAllByOrderId(UUID orderId): List<OrderItem>
+    List<OrderItem> findAllByOrderId(UUID orderId);
 }
