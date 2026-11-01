@@ -16,6 +16,14 @@ public record TenantContext(
         List<String> roles
 ) implements Serializable {
 
-    // TODO: Bổ sung phương thức hasRole(String role)
-    // TODO: Bổ sung phương thức isBranchAccessible(UUID branchId)
+    public boolean hasRole(String role) {
+        return roles != null && roles.contains(role);
+    }
+
+    public boolean isBranchAccessible(UUID branchId) {
+        if (branchId == null) {
+            return false;
+        }
+        return branchIds != null && branchIds.contains(branchId);
+    }
 }
