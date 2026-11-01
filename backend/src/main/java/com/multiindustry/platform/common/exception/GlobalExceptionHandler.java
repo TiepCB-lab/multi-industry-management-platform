@@ -1,8 +1,16 @@
 package com.multiindustry.platform.common.exception;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.net.URI;
+import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Bộ xử lý ngoại lệ toàn cục chuẩn hóa phản hồi theo chuẩn RFC 7807 ProblemDetail.
@@ -10,10 +18,81 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // TODO: Bắt BusinessRuleException và trả về HTTP 400 Bad Request
-    // TODO: Bắt ResourceNotFoundException và trả về HTTP 404 Not Found
-    // TODO: Bắt IllegalStateTransitionException và trả về HTTP 409 Conflict
-    // TODO: Bắt TenantAccessDeniedException và trả về HTTP 404 Not Found (chống dò quét ID)
-    // TODO: Bắt MethodArgumentNotValidException và trả về HTTP 400 kèm mảng invalidParams
-    // TODO: Bắt Exception chung và trả về HTTP 500 Internal Server Error (ẩn chi tiết lỗi nhạy cảm)
+    @ExceptionHandler(BusinessRuleException.class)
+    public ProblemDetail handleBusinessRuleException(BusinessRuleException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Vi phạm quy tắc nghiệp vụ");
+        problem.setType(URI.create("https://mimp.vn/errors/business-rule"));
+        problem.setProperty("timestamp", OffsetDateTime.now());
+        return problem;
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleResourceNotFoundException(ResourceNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Không tìm thấy tài nguyên");
+        problem.setType(URI.create("https://mimp.vn/errors/resource-not-found"));
+        problem.setProperty("timestamp", OffsetDateTime.now());
+        return problem;
+    }
+
+    @ExceptionHandler(IllegalStateTransitionException.class)
+    public ProblemDetail handleIllegalStateTransitionException(IllegalStateTransitionException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Chuyển đổi trạng thái không hợp lệ");
+        problem.setType(URI.create("https://mimp.vn/errors/state-conflict"));
+        problem.setProperty("timestamp", OffsetDateTime.now());
+        return problem;
+    }
+
+    /**
+     * Theo ADR-007 (Defense-in-depth): Trả về 404 thay vì 403 khi truy cập trái phép Tenant để chống rò rỉ ID.
+     */
+    @ExceptionHandler(TenantAccessDeniedException.class)
+    public ProblemDetail handleTenantAccessDeniedException(TenantAccessDeniedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy tài nguyên yêu cầu");
+        problem.setTitle("Tài nguyên không tồn tại");
+        problem.setType(URI.create("https://mimp.vn/errors/resource-not-found"));
+        problem.setProperty("timestamp", OffsetDateTime.now());
+        return problem;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail handleValidationException(MethodArgumentNotValidException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu đầu vào không hợp lệ");
+        problem.setTitle("Lỗi xác thực dữ liệu");
+        problem.setType(URI.create("https://mimp.vn/errors/validation-error"));
+        problem.setProperty("timestamp", OffsetDateTime.now());
+
+        Map<String, String> invalidParams = new HashMap<>();
+        for (FieldError error : ex.getBindingResult().getFieldErrors()) {
+            invalidParams.put(error.getField(), error.getDefaultMessage());
+        }
+        problem.setProperty("invalidParams", invalidParams);
+        return problem;
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ProblemDetail handleAccessDeniedException(org.springframework.security.access.AccessDeniedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN,
+                "Bạn không có quyền truy cập chức năng này."
+        );
+        problem.setTitle("Truy cập bị từ chối");
+        problem.setType(URI.create("https://mimp.vn/errors/forbidden"));
+        problem.setProperty("timestamp", OffsetDateTime.now());
+        return problem;
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleGeneralException(Exception ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Đã xảy ra sự cố nội bộ hệ thống. Vui lòng thử lại sau."
+        );
+        problem.setTitle("Lỗi máy chủ nội bộ");
+        problem.setType(URI.create("https://mimp.vn/errors/internal-server-error"));
+        problem.setProperty("timestamp", OffsetDateTime.now());
+        return problem;
+    }
 }
