@@ -16,14 +16,135 @@ public class PricingPolicy {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    // TODO: Khai báo tenantId (UUID, NOT NULL)
-    // TODO: Khai báo name (VARCHAR 100, NOT NULL)
-    // TODO: Khai báo strategyType (EnumType.STRING, NOT NULL)
-    // TODO: Khai báo unitDurationMinutes (INT, DEFAULT 60)
-    // TODO: Khai báo minimumDurationMinutes (INT, DEFAULT 15)
-    // TODO: Khai báo ratePerUnit (NUMERIC 15,2, NOT NULL)
-    // TODO: Khai báo roundingMode (EnumType.STRING, DEFAULT CEILING)
-    // TODO: Khai báo isActive (BOOLEAN, DEFAULT TRUE)
-    // TODO: Khai báo các trường kiểm toán createdAt, updatedAt
-    // TODO: Khai báo các hàm getter, setter, constructor
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
+    @Column(name = "name", nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "strategy_type", nullable = false, length = 50)
+    private PricingStrategyType strategyType = PricingStrategyType.TIME_BASED;
+
+    @Column(name = "unit_duration_minutes", nullable = false)
+    private int unitDurationMinutes = 60;
+
+    @Column(name = "minimum_duration_minutes", nullable = false)
+    private int minimumDurationMinutes = 15;
+
+    @Column(name = "rate_per_unit", nullable = false, precision = 15, scale = 2)
+    private BigDecimal ratePerUnit = BigDecimal.ZERO;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rounding_mode", nullable = false, length = 20)
+    private RoundingModeType roundingMode = RoundingModeType.CEILING;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean isActive = true;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt = OffsetDateTime.now();
+
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt = OffsetDateTime.now();
+
+    public PricingPolicy() {
+    }
+
+    public PricingPolicy(UUID tenantId, String name, PricingStrategyType strategyType, BigDecimal ratePerUnit) {
+        this.tenantId = tenantId;
+        this.name = name;
+        this.strategyType = strategyType;
+        this.ratePerUnit = ratePerUnit;
+        this.createdAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(UUID tenantId) {
+        this.tenantId = tenantId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public PricingStrategyType getStrategyType() {
+        return strategyType;
+    }
+
+    public void setStrategyType(PricingStrategyType strategyType) {
+        this.strategyType = strategyType;
+    }
+
+    public int getUnitDurationMinutes() {
+        return unitDurationMinutes;
+    }
+
+    public void setUnitDurationMinutes(int unitDurationMinutes) {
+        this.unitDurationMinutes = unitDurationMinutes;
+    }
+
+    public int getMinimumDurationMinutes() {
+        return minimumDurationMinutes;
+    }
+
+    public void setMinimumDurationMinutes(int minimumDurationMinutes) {
+        this.minimumDurationMinutes = minimumDurationMinutes;
+    }
+
+    public BigDecimal getRatePerUnit() {
+        return ratePerUnit;
+    }
+
+    public void setRatePerUnit(BigDecimal ratePerUnit) {
+        this.ratePerUnit = ratePerUnit;
+    }
+
+    public RoundingModeType getRoundingMode() {
+        return roundingMode;
+    }
+
+    public void setRoundingMode(RoundingModeType roundingMode) {
+        this.roundingMode = roundingMode;
+    }
+
+    public boolean isActive() {
+        return isActive;
+    }
+
+    public void setActive(boolean active) {
+        isActive = active;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(OffsetDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public OffsetDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(OffsetDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
 }
