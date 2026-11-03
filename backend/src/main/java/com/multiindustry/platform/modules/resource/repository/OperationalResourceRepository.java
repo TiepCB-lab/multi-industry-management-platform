@@ -18,8 +18,9 @@ import java.util.UUID;
 @Repository
 public interface OperationalResourceRepository extends JpaRepository<OperationalResource, UUID> {
 
-    // TODO: Khai báo findAllByTenantIdAndBranchId(UUID tenantId, UUID branchId): List<OperationalResource>
-    // TODO: Khai báo findByIdAndTenantId(UUID id, UUID tenantId): Optional<OperationalResource>
+    List<OperationalResource> findAllByTenantIdAndBranchId(UUID tenantId, UUID branchId);
+
+    Optional<OperationalResource> findByIdAndTenantId(UUID id, UUID tenantId);
 
     // Khóa bi quan chống Race Condition khi 2 thu ngân cùng bấm mở bàn
     @Lock(LockModeType.PESSIMISTIC_WRITE)

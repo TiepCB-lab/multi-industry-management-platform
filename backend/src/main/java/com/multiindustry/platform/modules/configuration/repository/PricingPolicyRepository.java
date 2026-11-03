@@ -14,6 +14,7 @@ import java.util.UUID;
 @Repository
 public interface PricingPolicyRepository extends JpaRepository<PricingPolicy, UUID> {
 
-    // TODO: Khai báo findAllByTenantId(UUID tenantId): List<PricingPolicy>
-    // TODO: Khai báo findByIdAndTenantId(UUID id, UUID tenantId): Optional<PricingPolicy>
+    List<PricingPolicy> findAllByTenantId(UUID tenantId);
+
+    Optional<PricingPolicy> findByIdAndTenantId(UUID id, UUID tenantId);
 }
