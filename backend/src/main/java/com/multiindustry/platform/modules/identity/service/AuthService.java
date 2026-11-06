@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -81,8 +82,8 @@ public class AuthService {
                 .email(user.getEmail())
                 .status(user.getStatus())
                 .tenantId(user.getTenantId())
-                .roles(user.getRoles())
-                .branchIds(user.getBranchIds())
+                .roles(Set.copyOf(user.getRoles()))
+                .branchIds(Set.copyOf(user.getBranchIds()))
                 .build();
     }
 }
