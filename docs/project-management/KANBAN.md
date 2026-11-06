@@ -16,7 +16,7 @@ Kho việc → Tuần này → Đang làm → Chờ kiểm tra → Hoàn thành.
 
 ## Quy cách thẻ
 
-Tiêu đề diễn tả một kết quả kiểm tra được; không có mã WBS hoặc tên người. Nội dung gồm một câu kết quả, file/module liên quan, tối đa 3 tiêu chí nghiệm thu và liên kết phụ thuộc. Công việc gần thời điểm triển khai được tách nhỏ và có checklist native. Công việc xa hạn là gói backlog; tách tiếp trước khi kéo vào Tuần này, tránh tạo quá nhiều thẻ ngay từ đầu.
+Tiêu đề diễn tả một kết quả kiểm tra được; không có mã WBS hoặc tên người. Mô tả gồm một câu kết quả, file/module liên quan và liên kết phụ thuộc. Mọi tiêu chí nghiệm thu đặt trong checklist Trello tên "Xong khi", tối đa 3 mục; không lặp lại dưới dạng gạch đầu dòng trong mô tả. Giữ nguyên các mục đã tích khi chỉnh thẻ. Công việc gần thời điểm triển khai được tách nhỏ. Công việc xa hạn là gói backlog; tách tiếp trước khi kéo vào Tuần này, tránh tạo quá nhiều thẻ ngay từ đầu.
 
 Nhóm nhãn: Backend, Frontend, Data, Testing, Planning & Design, Documentation & Delivery. Người phụ trách dùng Members. TV1 là Bảo Tiệp Cù (@botipcu); TV2 là Âu Nguyễn (@aunguyn3), đã có quyền Member trên board. Danh sách gán từng thẻ nằm trong [PHAN-CONG-TRELLO.md](PHAN-CONG-TRELLO.md). Phân công gốc được giữ trong WBS và manifest, không đưa tên vào tiêu đề.
 
