@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { AuthProvider, useAuth } from '@/modules/auth/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WorkspaceProvider } from '@/shared/store/workspace';
 import { NavigationGuardProvider } from '@/shared/store/navigationGuard';
@@ -14,9 +15,14 @@ import { TeamPage } from '@/modules/team/TeamPage';
 import { SettingsPage } from '@/modules/settings/SettingsPage';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60 * 1000, refetchOnWindowFocus: false, retry: 1 } } });
+function ProtectedRoute() {
+  const { session } = useAuth();
+  return session ? <Outlet /> : <Navigate to="/login" replace />;
+}
 export function App() {
-  return <QueryClientProvider client={queryClient}><WorkspaceProvider><NavigationGuardProvider><BrowserRouter><Routes>
+  return <QueryClientProvider client={queryClient}><AuthProvider><WorkspaceProvider><NavigationGuardProvider><BrowserRouter><Routes>
     <Route path="/login" element={<LoginPage />} />
+    <Route element={<ProtectedRoute />}>
     <Route element={<WorkspaceLayout />}>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<DashboardPage />} />
@@ -29,5 +35,6 @@ export function App() {
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Route>
-  </Routes></BrowserRouter></NavigationGuardProvider></WorkspaceProvider></QueryClientProvider>;
+    </Route>
+  </Routes></BrowserRouter></NavigationGuardProvider></WorkspaceProvider></AuthProvider></QueryClientProvider>;
 }

@@ -1,8 +1,29 @@
 import { ArrowRight, Check, Layers3, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useWorkspace } from '@/shared/store/workspace';
+import { useState, type FormEvent } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { login } from './authApi';
+import { useAuth } from './AuthContext';
 
 export function LoginPage() {
-  const { state, branchId, setBranchId } = useWorkspace();
-  return <div className="login-page"><section className="login-story"><div className="brand brand-light"><span className="brand-mark"><span /><span /><span /><span /></span><span>mimp.</span></div><div className="login-copy"><div className="eyebrow">MỘT KHÔNG GIAN, NHIỀU KHẢ NĂNG</div><h1>Quản lý gọn hơn.<br />Kinh doanh<br /><em>thảnh thơi hơn.</em></h1><p>Từ ly cà phê đầu ngày đến phiên chơi cuối tối.<br />Mọi hoạt động kinh doanh, trong một không gian.</p><div className="login-illustration" aria-hidden="true"><div className="mini-window"><span className="mini-dot" /><span className="mini-dot" /><span className="mini-dot" /><div className="mini-chart">{[42, 65, 48, 82, 63, 94, 76, 100].map((h, i) => <span key={i} style={{ height: `${h}%` }} />)}</div><strong>Một ngày kinh doanh hiệu quả</strong><small>F&B · Billiards · Karaoke</small></div><div className="floating-label"><Check size={18} /> Mọi thứ trong tầm tay</div></div></div><span className="login-copyright">MIMP · Multi-Industry Management Platform</span></section><section className="login-form"><div className="login-form-inner"><span className="login-app-icon"><Layers3 size={30} /></span><span className="eyebrow">CHÀO MỪNG BẠN TRỞ LẠI</span><h2>Không gian của bạn<br />đã sẵn sàng.</h2><p className="muted">Khám phá bộ giao diện quản lý dành cho {state.settings.businessName}</p><label className="field mt-8"><span>Chọn chi nhánh để trải nghiệm</span><select className="select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>{state.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label><Link className="button button-primary w-full mt-5" to="/dashboard">Vào không gian làm việc <ArrowRight size={18} /></Link><div className="login-demo-note"><ShieldCheck size={20} /><p><strong>Chế độ trải nghiệm giao diện</strong>Dùng dữ liệu mẫu, không cần tài khoản. Kết nối đăng nhập và phân quyền backend là bước triển khai tiếp theo.</p></div><div className="login-features"><span><Check size={14} /> Đa chi nhánh</span><span><Check size={14} /> Đa ngành</span><span><Check size={14} /> Dễ sử dụng</span></div></div><span className="muted text-xs">Thiết kế cho công việc mỗi ngày.</span></section></div>;
+  const { session, login: saveSession } = useAuth();
+  const navigate = useNavigate();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!username.trim() || !password || loading) return;
+    setError(''); setLoading(true);
+    try {
+      const result = await login(username.trim(), password);
+      saveSession(result);
+      setPassword('');
+      navigate('/dashboard', { replace: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể đăng nhập. Vui lòng thử lại.');
+    } finally { setLoading(false); }
+  }
+  if (session) return <Navigate to="/dashboard" replace />;
+  return <div className="login-page"><section className="login-story"><div className="brand brand-light"><span className="brand-mark"><span /><span /><span /><span /></span><span>mimp.</span></div><div className="login-copy"><div className="eyebrow">MỘT KHÔNG GIAN, NHIỀU KHẢ NĂNG</div><h1>Quản lý gọn hơn.<br />Kinh doanh<br /><em>thảnh thơi hơn.</em></h1><p>Từ ly cà phê đầu ngày đến phiên chơi cuối tối.<br />Mọi hoạt động kinh doanh, trong một không gian.</p><div className="login-illustration" aria-hidden="true"><div className="mini-window"><span className="mini-dot" /><span className="mini-dot" /><span className="mini-dot" /><div className="mini-chart">{[42, 65, 48, 82, 63, 94, 76, 100].map((h, i) => <span key={i} style={{ height: `${h}%` }} />)}</div><strong>Một ngày kinh doanh hiệu quả</strong><small>F&B · Billiards · Karaoke</small></div><div className="floating-label"><Check size={18} /> Mọi thứ trong tầm tay</div></div></div><span className="login-copyright">MIMP · Multi-Industry Management Platform</span></section><section className="login-form"><div className="login-form-inner"><span className="login-app-icon"><Layers3 size={30} /></span><span className="eyebrow">CHÀO MỪNG BẠN TRỞ LẠI</span><h2>Không gian của bạn<br />đã sẵn sàng.</h2><p className="muted">Đăng nhập để bắt đầu làm việc.</p><form onSubmit={submit}><label className="field mt-8"><span>Tên đăng nhập</span><input className="input" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label><label className="field mt-5"><span>Mật khẩu</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>{error && <p role="alert" className="login-error">{error}</p>}<button className="button button-primary w-full mt-5" type="submit" disabled={loading}>{loading ? 'Đang đăng nhập…' : 'Đăng nhập'} <ArrowRight size={18} /></button></form><div className="login-demo-note"><ShieldCheck size={20} /><p><strong>Không gian trải nghiệm</strong>Sau khi đăng nhập, dữ liệu vận hành vẫn là dữ liệu mẫu trên thiết bị.</p></div><div className="login-features"><span><Check size={14} /> Đa chi nhánh</span><span><Check size={14} /> Đa ngành</span><span><Check size={14} /> Dễ sử dụng</span></div></div><span className="muted text-xs">Thiết kế cho công việc mỗi ngày.</span></section></div>;
 }
