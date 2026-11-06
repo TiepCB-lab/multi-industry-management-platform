@@ -11,10 +11,13 @@ import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 
 /**
- * Bộ xử lý ngoại lệ toàn cục chuẩn hóa phản hồi theo chuẩn RFC 7807 ProblemDetail.
+ * Bộ xử lý ngoại lệ toàn cục chuẩn hóa phản hồi theo chuẩn RFC 7807
+ * ProblemDetail.
  */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -46,11 +49,13 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Theo ADR-007 (Defense-in-depth): Trả về 404 thay vì 403 khi truy cập trái phép Tenant để chống rò rỉ ID.
+     * Theo ADR-007 (Defense-in-depth): Trả về 404 thay vì 403 khi truy cập trái
+     * phép Tenant để chống rò rỉ ID.
      */
     @ExceptionHandler(TenantAccessDeniedException.class)
     public ProblemDetail handleTenantAccessDeniedException(TenantAccessDeniedException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy tài nguyên yêu cầu");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
+                "Không tìm thấy tài nguyên yêu cầu");
         problem.setTitle("Tài nguyên không tồn tại");
         problem.setType(URI.create("https://mimp.vn/errors/resource-not-found"));
         problem.setProperty("timestamp", OffsetDateTime.now());
@@ -59,7 +64,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidationException(MethodArgumentNotValidException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu đầu vào không hợp lệ");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "Dữ liệu đầu vào không hợp lệ");
         problem.setTitle("Lỗi xác thực dữ liệu");
         problem.setType(URI.create("https://mimp.vn/errors/validation-error"));
         problem.setProperty("timestamp", OffsetDateTime.now());
@@ -76,8 +82,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleAccessDeniedException(org.springframework.security.access.AccessDeniedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.FORBIDDEN,
-                "Bạn không có quyền truy cập chức năng này."
-        );
+                "Bạn không có quyền truy cập chức năng này.");
         problem.setTitle("Truy cập bị từ chối");
         problem.setType(URI.create("https://mimp.vn/errors/forbidden"));
         problem.setProperty("timestamp", OffsetDateTime.now());
@@ -86,10 +91,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleGeneralException(Exception ex) {
+        log.error("Lỗi không mong đợi khi xử lý request", ex);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "Đã xảy ra sự cố nội bộ hệ thống. Vui lòng thử lại sau."
-        );
+                "Đã xảy ra sự cố nội bộ hệ thống. Vui lòng thử lại sau.");
         problem.setTitle("Lỗi máy chủ nội bộ");
         problem.setType(URI.create("https://mimp.vn/errors/internal-server-error"));
         problem.setProperty("timestamp", OffsetDateTime.now());
