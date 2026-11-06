@@ -87,6 +87,10 @@ kbd { border: 1px solid var(--border); border-radius: 4px; font: 10px var(--font
 .notification-button { position: relative; }
 .notification-button i { position: absolute; width: 5px; height: 5px; background: #bd7050; border-radius: 50%; top: 4px; right: 5px; outline: 2px solid white; }
 .contextbar { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 28px; border-bottom: 1px solid var(--border); background: #fcfdfc; }
+.contextbar { flex-wrap: wrap; padding-top: 4px; padding-bottom: 4px; }
+.branch-picker label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.branch-picker label select { width: min(200px, 40vw); }
+.login-error { color: #a12e2e; margin-top: 12px; font-size: 13px; }
 .branch-picker { display: flex; align-items: center; gap: 8px; position: relative; color: #53675a; }
 .branch-picker select { appearance: none; font-size: 12px; font-weight: 500; padding: 9px 22px 9px 0; background: transparent; border: 0; max-width: 300px; }
 .branch-picker > svg:last-child { position: absolute; right: 0; pointer-events: none; }

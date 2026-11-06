@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { endSession, readSession } from "@/modules/auth/session";
 
 /**
  * Định dạng phản hồi lỗi chuẩn RFC 7807 ProblemDetail từ Spring Boot backend.
@@ -33,14 +34,10 @@ export const apiClient = axios.create({
 // Request Interceptor: Tự động gán JWT Token và Branch ID (nếu có)
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem("access_token");
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    const branchId = localStorage.getItem("active_branch_id");
-    if (branchId && config.headers) {
-      config.headers["X-Branch-Id"] = branchId;
+    const session = readSession();
+    if (session && config.headers && config.url !== '/auth/login') {
+      config.headers.Authorization = `Bearer ${session.accessToken}`;
+      if (session.activeBranchId) config.headers["X-Branch-Id"] = session.activeBranchId;
     }
 
     return config;
@@ -54,9 +51,10 @@ apiClient.interceptors.response.use(
   (error: AxiosError<ProblemDetail>) => {
     if (error.response) {
       // Bắt lỗi 401 Unauthorized: token hết hạn hoặc không hợp lệ
-      if (error.response.status === 401) {
-        localStorage.removeItem("access_token");
-        // Có thể chuyển hướng về trang /login nếu đang ở trình duyệt
+      const session = readSession();
+      if (error.response.status === 401 && session &&
+          error.config?.headers?.Authorization === `Bearer ${session.accessToken}`) {
+        endSession();
       }
 
       const problem = error.response.data;
