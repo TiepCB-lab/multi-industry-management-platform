@@ -1,23 +1,74 @@
 package com.multiindustry.platform.modules.tenant.web;
 
+import com.multiindustry.platform.common.exception.ResourceNotFoundException;
+import com.multiindustry.platform.common.exception.TenantAccessDeniedException;
+import com.multiindustry.platform.common.security.TenantContext;
+import com.multiindustry.platform.common.security.TenantContextHolder;
+import com.multiindustry.platform.modules.tenant.domain.Branch;
+import com.multiindustry.platform.modules.tenant.dto.BranchRequest;
 import com.multiindustry.platform.modules.tenant.service.BranchService;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- * Controller cung cấp REST API quản lý Chi nhánh (Branch).
- */
 @RestController
 @RequestMapping("/api/v1/branches")
 public class BranchController {
+    private final BranchService branches;
 
-    private final BranchService branchService;
-
-    public BranchController(BranchService branchService) {
-        this.branchService = branchService;
+    public BranchController(BranchService branches) {
+        this.branches = branches;
     }
 
-    // TODO: Định nghĩa GET /api/v1/branches (ROLE_BUSINESS_OWNER, ROLE_BRANCH_MANAGER)
-    // TODO: Định nghĩa POST /api/v1/branches (ROLE_BUSINESS_OWNER)
-    // TODO: Định nghĩa PUT /api/v1/branches/{id} (ROLE_BUSINESS_OWNER)
+    @GetMapping
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
+    public List<Branch> list() {
+        TenantContext context = context();
+        List<Branch> result = branches.list(TenantContextHolder.getRequiredTenantId());
+        return isOwner(context) ? result : result.stream().filter(branch -> context.isBranchAccessible(branch.getId())).toList();
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
+    public Branch get(@PathVariable UUID id) {
+        TenantContext context = context();
+        if (!isOwner(context) && !context.isBranchAccessible(id)) {
+            throw new ResourceNotFoundException("Không tìm thấy chi nhánh");
+        }
+        return branches.get(TenantContextHolder.getRequiredTenantId(), id);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    public ResponseEntity<Branch> create(@Valid @RequestBody BranchRequest request) {
+        Branch branch = branches.create(TenantContextHolder.getRequiredTenantId(), request);
+        return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
+                .buildAndExpand(branch.getId()).toUri()).body(branch);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    public Branch update(@PathVariable UUID id, @Valid @RequestBody BranchRequest request) {
+        return branches.update(TenantContextHolder.getRequiredTenantId(), id, request);
+    }
+
+    private static TenantContext context() {
+        return TenantContextHolder.getContext()
+                .orElseThrow(() -> new TenantAccessDeniedException("Không xác định tenant"));
+    }
+
+    private static boolean isOwner(TenantContext context) {
+        return context.roles().stream()
+                .anyMatch(role -> role.equals("BUSINESS_OWNER") || role.equals("ROLE_BUSINESS_OWNER"));
+    }
 }
