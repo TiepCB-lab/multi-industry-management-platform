@@ -1,6 +1,7 @@
 package com.multiindustry.platform.modules.order.repository;
 
 import com.multiindustry.platform.modules.order.domain.Order;
+import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -9,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -20,6 +22,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     Optional<Order> findByIdAndTenantId(UUID id, UUID tenantId);
 
     Optional<Order> findBySessionId(UUID sessionId);
+
+    boolean existsByResourceId(UUID resourceId);
+
+    boolean existsByResourceIdAndStatusIn(UUID resourceId, Collection<OrderStatus> statuses);
 
     // Khóa bi quan khi thực hiện thanh toán
     @Lock(LockModeType.PESSIMISTIC_WRITE)

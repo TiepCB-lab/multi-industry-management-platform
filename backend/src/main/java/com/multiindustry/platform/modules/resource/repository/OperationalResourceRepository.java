@@ -22,6 +22,8 @@ public interface OperationalResourceRepository extends JpaRepository<Operational
 
     Optional<OperationalResource> findByIdAndTenantId(UUID id, UUID tenantId);
 
+    Optional<OperationalResource> findByTenantIdAndBranchIdAndCode(UUID tenantId, UUID branchId, String code);
+
     // Khóa bi quan chống Race Condition khi 2 thu ngân cùng bấm mở bàn
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM OperationalResource r WHERE r.id = :id AND r.tenantId = :tenantId")
