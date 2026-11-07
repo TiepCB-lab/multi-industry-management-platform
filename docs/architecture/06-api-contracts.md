@@ -272,3 +272,31 @@ Mọi phản hồi lỗi từ hệ thống đều được chuẩn hóa theo chu
   ]
 }
 ```
+
+
+### API tenant, chi nhánh và danh mục (triển khai hiện tại)
+
+| Phương thức và đường dẫn | Quyền | Mô tả |
+|---|---|---|
+| POST /api/v1/tenants | SYSTEM_ADMIN | Tạo tenant: code, name, industryType |
+| GET /api/v1/tenants/{id} | SYSTEM_ADMIN; BUSINESS_OWNER trong tenant | Xem tenant |
+| PUT /api/v1/tenants/{id}/status | SYSTEM_ADMIN | Đổi trạng thái bằng body `{"status":"ACTIVE"}` |
+| GET /api/v1/branches và /{id} | BUSINESS_OWNER, BRANCH_MANAGER | Manager chỉ xem chi nhánh được cấp trong JWT |
+| POST /api/v1/branches; PUT /api/v1/branches/{id} | BUSINESS_OWNER | Body code, name, address, phone, isActive; tenant lấy từ JWT |
+| GET /api/v1/catalog/items và /{id} | BUSINESS_OWNER, BRANCH_MANAGER, CASHIER, STAFF | Danh mục theo tenant trong JWT |
+| POST /api/v1/catalog/items; PUT /api/v1/catalog/items/{id} | BUSINESS_OWNER | Body code, name, category, unit, basePrice, itemType, isActive |
+| DELETE /api/v1/catalog/items/{id} | BUSINESS_OWNER | Ngừng bán, giữ bản ghi lịch sử; trả 204 |
+
+Mã được trim khoảng trắng và duy nhất theo tenant (tenant code duy nhất toàn hệ thống). Giá là số không âm, tối đa 13 chữ số nguyên và hai chữ số thập phân; loại là `PRODUCT` hoặc `SERVICE`. Mã trùng trả 409; ID không thuộc tenant trả 404. Các trường body bắt buộc phải có, ngoại trừ address và phone của chi nhánh. JWT và quyền được xác thực ở backend; không nhận tenantId do frontend tự cung cấp.
+
+Kiểm thử tích hợp PostgreSQL: `ManagementPostgresIntegrationTest` chỉ chạy khi đặt `MIMP_TEST_POSTGRES_URL`, `MIMP_TEST_POSTGRES_USER` và `MIMP_TEST_POSTGRES_PASSWORD`. Chỉ trỏ tới database kiểm thử riêng vì test áp dụng Flyway và tạo dữ liệu; không dùng database sản phẩm.
+
+
+### API bàn/phòng: phạm vi đã triển khai
+
+- `GET /api/v1/resources?branchId={id}`: lấy danh sách trong chi nhánh được JWT cấp quyền; hỗ trợ lọc `status` và `resourceType`. `GET /api/v1/resources/{id}` xem chi tiết.
+- `POST /api/v1/resources`: owner/manager tạo tài nguyên với `branchId`, `code`, `name`, `resourceType`, `capacity`, `status`. Chi nhánh phải thuộc tenant và được cấp trong JWT; trạng thái ban đầu phải là `AVAILABLE`.
+- `PUT /api/v1/resources/{id}`: owner/manager sửa cùng các trường trên, không chuyển chi nhánh hoặc đặt trực tiếp `OCCUPIED`. Trạng thái có thể chuyển qua lại giữa `AVAILABLE` và `MAINTENANCE` hoặc `RESERVED`.
+- `DELETE /api/v1/resources/{id}`: xóa khi không có phiên/đơn liên quan. Trả 409 nếu đang phục vụ hoặc đã có lịch sử, tránh mất liên kết lịch sử.
+
+Sửa/xóa bị từ chối khi có session `ACTIVE`, order `OPEN`/`PENDING_PAYMENT`, trạng thái `OCCUPIED` hoặc `currentSessionId`. Các thao tác ghi khóa hàng tài nguyên bằng `SELECT FOR UPDATE`. Module phiên hiện có dùng khóa tài nguyên khi mở phiên; cần tiếp tục kiểm thử đồng thời và kiểm tra tenant/chi nhánh theo JWT ở các endpoint phiên. Phản hồi hiện tại là entity bàn/phòng; ví dụ `pricingPolicy`/`currentSessionId` và các tích hợp ở phần trên mô tả mục tiêu, chưa phải tất cả đã thực hiện.
