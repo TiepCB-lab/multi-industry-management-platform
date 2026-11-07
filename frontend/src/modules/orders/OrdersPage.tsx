@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, Banknote, CakeSlice, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Coffee, CreditCard, Croissant, CupSoda, Download, GlassWater, LayoutGrid, List, Minus, Plus, ReceiptText, Sandwich, ShoppingBag, Trash2, Utensils, Wallet, X, type LucideIcon } from 'lucide-react';
 import { Badge, Button, EmptyState, Modal, PageHeader, SearchInput } from '@/shared/components/ui';
 import { duration, money, orderTotal, sessionCharge, shortTime, useWorkspace, type Order, type PaymentMethod } from '@/shared/store/workspace';
+import * as ordersApi from './ordersApi';
 
 const orderLabels = { OPEN: 'Đang phục vụ', PENDING_PAYMENT: 'Chờ thanh toán', COMPLETED: 'Đã thanh toán', CANCELLED: 'Đã hủy' };
 const orderTones = { OPEN: 'blue', PENDING_PAYMENT: 'amber', COMPLETED: 'green', CANCELLED: 'red' } as const;
@@ -70,6 +71,92 @@ export function OrdersPage() {
     link.href = url; link.download = `${order.code}.txt`; link.click(); URL.revokeObjectURL(url);
   }
 
+  async function handleCreateOrder(resId: string, cust: string) {
+    const trimmedCust = cust.trim() || undefined;
+    const localId = resId ? actions.startResource(resId, trimmedCust) : actions.createOrder(trimmedCust);
+    if (localId) {
+      setCreating(false);
+      chooseOrder(localId);
+    }
+    try {
+      await ordersApi.createOrder({
+        branchId: branch.id,
+        resourceId: resId || undefined,
+        customerName: cust.trim() || 'Khách lẻ',
+      });
+    } catch {
+      // Backend chưa chạy, tiếp tục với state local
+    }
+  }
+
+  async function handleAddItem(orderId: string, productId: string) {
+    actions.addItem(orderId, productId);
+    try {
+      await ordersApi.addItemToOrder(orderId, { catalogItemId: productId, quantity: 1 });
+    } catch {
+      // Giữ optimistic client state
+    }
+  }
+
+  async function handleQuantityChange(orderId: string, productId: string, nextQty: number) {
+    actions.changeQuantity(orderId, productId, nextQty);
+    try {
+      if (nextQty <= 0) {
+        await ordersApi.removeItemFromOrder(orderId, productId);
+      } else {
+        await ordersApi.updateItemQuantity(orderId, productId, nextQty);
+      }
+    } catch {
+      // Giữ optimistic client state
+    }
+  }
+
+  async function handleCheckout(orderId: string) {
+    if (actions.checkout(orderId)) {
+      setConfirmCheckout(false);
+      setPaymentMethod('CASH');
+      setCashReceived(String(total));
+      setPaying(true);
+    }
+    try {
+      await ordersApi.checkoutOrder(orderId);
+    } catch {
+      // Giữ optimistic client state
+    }
+  }
+
+  async function handlePaymentConfirm(orderId: string, method: PaymentMethod) {
+    const success = actions.payOrder(orderId, method);
+    if (success) {
+      setPaying(false);
+    }
+    try {
+      const idempotencyKey = `pay-${orderId}-${Date.now()}`;
+      await ordersApi.recordPayment(
+        orderId,
+        {
+          paymentMethod: method,
+          amountPaid: selected ? orderTotal(selected) : 0,
+        },
+        idempotencyKey
+      );
+    } catch {
+      // Tiếp tục mô phỏng thanh toán
+    }
+  }
+
+  async function handleCancelOrder(orderId: string, reason: string) {
+    const success = actions.cancelOrder(orderId, reason);
+    if (success) {
+      setCancelling(false);
+    }
+    try {
+      await ordersApi.cancelOrder(orderId, reason);
+    } catch {
+      // Tiếp tục xử lý local
+    }
+  }
+
   return <div className="stack">
     <PageHeader eyebrow="BÁN HÀNG & THANH TOÁN" title="Đơn hàng" description="Gọi món nhanh, phục vụ liền mạch, thanh toán rõ ràng." actions={<><div className="tabs rounded-xl border border-slate-200 bg-white p-1"><button className={`tab ${view === 'POS' ? 'active' : ''}`} onClick={() => setView('POS')}><LayoutGrid size={15} /> Bán hàng</button><button className={`tab ${view === 'LIST' ? 'active' : ''}`} onClick={() => setView('LIST')}><List size={16} /> Danh sách</button></div><Button onClick={() => { setCustomer(''); setResourceId(''); setCreating(true); }}><Plus size={17} /> Tạo đơn</Button></>} />
 
@@ -87,7 +174,7 @@ export function OrdersPage() {
           {filteredProducts.length === 0 ? <EmptyState title="Không tìm thấy món" description="Thử một từ khóa khác hoặc chọn danh mục khác." /> : <div className="product-grid px-5 pb-5">{filteredProducts.map(product => {
             const Icon = productIcons[product.icon] || Coffee;
             const quantity = selected?.items.find(item => item.productId === product.id)?.quantity ?? 0;
-            return <button key={product.id} className="product-card group text-left disabled:cursor-not-allowed disabled:opacity-60" disabled={!editable} onClick={() => selected && actions.addItem(selected.id, product.id)} aria-label={`Thêm ${product.name}, ${money(product.price)}`}>
+            return <button key={product.id} className="product-card group text-left disabled:cursor-not-allowed disabled:opacity-60" disabled={!editable} onClick={() => selected && handleAddItem(selected.id, product.id)} aria-label={`Thêm ${product.name}, ${money(product.price)}`}>
               <div className="product-art" style={{ backgroundColor: product.color }}><span className="absolute h-24 w-24 rounded-full bg-white/40" /><Icon size={44} strokeWidth={1.15} className="relative text-slate-700 transition-transform group-hover:-rotate-6 group-hover:scale-110" />{quantity > 0 && <span className="absolute right-3 top-3 flex h-6 min-w-6 items-center justify-center rounded-full bg-teal-700 px-1 text-[11px] font-bold text-white">{quantity}</span>}</div>
               <div className="p-3.5"><div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">{product.category}</div><h3 className="min-h-10 text-sm font-semibold leading-5 text-slate-800">{product.name}</h3><div className="mt-3 flex items-center justify-between"><span className="text-sm font-semibold text-teal-700">{money(product.price)}</span><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-teal-700 group-hover:text-white"><Plus size={14} /></span></div></div>
             </button>;
@@ -100,7 +187,7 @@ export function OrdersPage() {
             <div className="border-y border-slate-100 bg-slate-50/70 px-5 py-3"><div className="flex justify-between text-xs"><span className="font-semibold text-slate-600">{selected.code}</span><span className="text-slate-400">{shortTime(selected.createdAt)}</span></div><div className="mt-1.5 text-xs text-slate-500">{selected.customer || 'Khách lẻ'} · {itemCount} món</div></div>
             {activeSession && <div className="mx-5 mt-4 flex items-center justify-between rounded-lg bg-teal-50 px-3 py-2.5 text-xs text-teal-700"><span className="flex items-center gap-1.5"><Clock3 size={14} /> Phiên đang chạy</span><span className="font-mono font-semibold">{duration(activeSession.startedAt)}</span></div>}
             <div className="max-h-[420px] min-h-36 overflow-y-auto px-5 py-1">
-              {selected.items.length === 0 ? <div className="flex flex-col items-center justify-center gap-2 py-9 text-center"><ShoppingBag size={28} strokeWidth={1.3} className="text-slate-300" /><p className="text-sm text-slate-500">Chưa có món trong đơn</p><p className="text-xs text-slate-400">Chọn món từ thực đơn bên cạnh.</p></div> : selected.items.map(item => <div key={item.productId} className="cart-item"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-medium text-slate-700">{item.name}</h3><span className="text-xs text-slate-400">{money(item.price)} / món</span></div><strong className="whitespace-nowrap text-sm font-semibold">{money(item.price * item.quantity)}</strong></div><div className="mt-2.5 flex items-center justify-between">{editable ? <div className="qty-control"><button aria-label={`Giảm ${item.name}`} onClick={() => actions.changeQuantity(selected.id, item.productId, item.quantity - 1)}><Minus size={12} /></button><span>{item.quantity}</span><button aria-label={`Tăng ${item.name}`} onClick={() => actions.changeQuantity(selected.id, item.productId, item.quantity + 1)}><Plus size={12} /></button></div> : <span className="text-xs text-slate-500">Số lượng: {item.quantity}</span>}{editable && <button className="text-slate-300 hover:text-red-500" aria-label={`Xóa ${item.name}`} onClick={() => actions.changeQuantity(selected.id, item.productId, 0)}><Trash2 size={14} /></button>}</div></div>)}
+              {selected.items.length === 0 ? <div className="flex flex-col items-center justify-center gap-2 py-9 text-center"><ShoppingBag size={28} strokeWidth={1.3} className="text-slate-300" /><p className="text-sm text-slate-500">Chưa có món trong đơn</p><p className="text-xs text-slate-400">Chọn món từ thực đơn bên cạnh.</p></div> : selected.items.map(item => <div key={item.productId} className="cart-item"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-medium text-slate-700">{item.name}</h3><span className="text-xs text-slate-400">{money(item.price)} / món</span></div><strong className="whitespace-nowrap text-sm font-semibold">{money(item.price * item.quantity)}</strong></div><div className="mt-2.5 flex items-center justify-between">{editable ? <div className="qty-control"><button aria-label={`Giảm ${item.name}`} onClick={() => handleQuantityChange(selected.id, item.productId, item.quantity - 1)}><Minus size={12} /></button><span>{item.quantity}</span><button aria-label={`Tăng ${item.name}`} onClick={() => handleQuantityChange(selected.id, item.productId, item.quantity + 1)}><Plus size={12} /></button></div> : <span className="text-xs text-slate-500">Số lượng: {item.quantity}</span>}{editable && <button className="text-slate-300 hover:text-red-500" aria-label={`Xóa ${item.name}`} onClick={() => handleQuantityChange(selected.id, item.productId, 0)}><Trash2 size={14} /></button>}</div></div>)}
             </div>
             <div className="border-t border-dashed border-slate-200 p-5"><div className="summary-line"><span>Tiền món ({itemCount})</span><span>{money(itemSubtotal)}</span></div>{(timeCharge > 0 || activeSession) && <div className="summary-line"><span>Cước giờ {activeSession && '(tạm tính)'}</span><span>{money(timeCharge)}</span></div>}{(selected.taxRate ?? 0) > 0 && <div className="summary-line"><span>Thuế ({selected.taxRate}%)</span><span>{money(tax)}</span></div>}<div className="my-4 flex items-center justify-between border-t border-slate-100 pt-4"><span className="text-sm font-semibold">{activeSession ? 'Tạm tính' : 'Tổng thanh toán'}</span><strong className="text-2xl tracking-tight text-teal-700">{money(total)}</strong></div>
               {selected.status === 'OPEN' && <Button className="w-full" disabled={total <= 0} onClick={() => setConfirmCheckout(true)}><ReceiptText size={17} /> {activeSession ? 'Chốt phiên & thanh toán' : 'Chốt đơn & thanh toán'}</Button>}
@@ -118,9 +205,9 @@ export function OrdersPage() {
       {filteredOrders.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4"><span className="text-xs text-slate-500">Hiển thị {(currentPage - 1) * 12 + 1}–{Math.min(currentPage * 12, filteredOrders.length)} / {filteredOrders.length} đơn hàng</span><div className="flex items-center gap-3"><Button variant="secondary" size="sm" disabled={currentPage === 1} onClick={() => setOrderPage(currentPage - 1)} aria-label="Trang đơn hàng trước"><ChevronLeft size={15} /></Button><span className="text-xs text-slate-500">Trang {currentPage} / {pageCount}</span><Button variant="secondary" size="sm" disabled={currentPage === pageCount} onClick={() => setOrderPage(currentPage + 1)} aria-label="Trang đơn hàng tiếp theo"><ChevronRight size={15} /></Button></div></div>}
     </section>}
 
-    {creating && <Modal title="Tạo đơn hàng" description="Chọn hình thức phục vụ cho đơn hàng mới." onClose={() => setCreating(false)}><form className="stack" onSubmit={event => { event.preventDefault(); const id = resourceId ? actions.startResource(resourceId, customer.trim() || undefined) : actions.createOrder(customer.trim() || undefined); if (id) { setCreating(false); chooseOrder(id); } }}><label className="field"><span className="label">Không gian phục vụ</span><select className="select" value={resourceId} onChange={event => setResourceId(event.target.value)}><option value="">Đơn mang đi / không gắn bàn</option>{resources.filter(item => item.status === 'AVAILABLE' || item.status === 'RESERVED').map(item => <option key={item.id} value={item.id}>{item.name} · {item.zone}{item.type !== 'TABLE' ? ` · ${money(item.hourlyRate)}/giờ` : ''}</option>)}</select></label><label className="field"><span className="label">Tên khách hàng <span className="font-normal text-slate-400">(không bắt buộc)</span></span><input autoFocus className="input" value={customer} onChange={event => setCustomer(event.target.value)} placeholder="Khách lẻ" maxLength={100} /></label>{resourceId && resources.find(item => item.id === resourceId)?.type !== 'TABLE' && <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-700">Phiên tính giờ sẽ bắt đầu ngay khi tạo đơn cho bàn bi-a hoặc phòng karaoke này.</p>}<Button type="submit" className="w-full"><Plus size={16} /> Tạo đơn & gọi món</Button></form></Modal>}
-    {confirmCheckout && selected && <Modal title={activeSession ? 'Chốt phiên & đơn hàng' : 'Chốt đơn hàng'} description="Kiểm tra lần cuối trước khi chuyển sang thanh toán." onClose={() => setConfirmCheckout(false)}><div className="stack"><div className="rounded-xl bg-slate-50 p-5"><div className="flex justify-between text-sm"><span>{selected.code}</span><span>{resource?.name || 'Mang đi'}</span></div><div className="mt-5 flex justify-between"><span className="muted">Tổng tạm tính</span><strong className="text-xl text-teal-700">{money(total)}</strong></div></div><p className="text-sm leading-relaxed text-slate-500">Sau khi chốt, đơn không thể thêm hoặc sửa món.{activeSession && ' Đồng hồ của phiên sẽ dừng và cước giờ được tính tại thời điểm xác nhận.'} Bàn / phòng được trả trống khi thanh toán thành công.</p><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirmCheckout(false)}>Kiểm tra lại</Button><Button onClick={() => { if (actions.checkout(selected.id)) { setConfirmCheckout(false); setPaymentMethod('CASH'); setCashReceived(String(total)); setPaying(true); } }}><Check size={16} /> Xác nhận chốt</Button></div></div></Modal>}
-    {paying && selected?.status === 'PENDING_PAYMENT' && <Modal title="Thanh toán đơn hàng" description={`${selected.code} · ${resource?.name || 'Đơn mang đi'}`} onClose={() => setPaying(false)}><div className="stack"><div className="rounded-xl bg-teal-50 p-5 text-center"><p className="text-xs font-medium text-teal-700">TỔNG THANH TOÁN</p><p className="mt-2 text-3xl font-semibold tracking-tight text-teal-800">{money(orderTotal(selected))}</p></div><div className="grid grid-cols-3 gap-2">{(['CASH', 'TRANSFER', 'CARD'] as const).map(method => { const Icon = method === 'CASH' ? Banknote : method === 'CARD' ? CreditCard : Wallet; return <button key={method} className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-xs font-medium ${paymentMethod === method ? 'border-teal-600 bg-teal-50 text-teal-800' : 'border-slate-200 text-slate-500'}`} onClick={() => setPaymentMethod(method)}><Icon size={20} />{paymentLabels[method]}</button>; })}</div>{paymentMethod === 'CASH' && <><label className="field"><span className="label">Tiền khách đưa (₫)</span><input className="input" type="number" min={orderTotal(selected)} step={1000} value={cashReceived} onChange={event => setCashReceived(event.target.value)} /></label><div className="summary-line"><span>Tiền thừa trả khách</span><strong className="text-slate-800">{money(Math.max(0, Number(cashReceived) - orderTotal(selected)))}</strong></div>{Number(cashReceived) < orderTotal(selected) && <p className="text-xs text-amber-700">Số tiền khách đưa chưa đủ thanh toán.</p>}</>}<p className="rounded-lg border border-amber-100 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">Đây là thanh toán mô phỏng để trải nghiệm giao diện. Không phát sinh thu tiền, chuyển khoản hoặc giao dịch thẻ thực tế.</p><Button className="w-full" disabled={paymentMethod === 'CASH' && (!Number.isFinite(Number(cashReceived)) || Number(cashReceived) < orderTotal(selected))} onClick={() => { if (actions.payOrder(selected.id, paymentMethod)) setPaying(false); }}><CheckCheck size={17} /> Xác nhận thanh toán mẫu</Button></div></Modal>}
-    {cancelling && selected && <Modal title="Hủy đơn hàng" description="Thao tác quản lý trong bản demo. Lịch sử hủy được lưu lại." onClose={() => setCancelling(false)}><form className="stack" onSubmit={event => { event.preventDefault(); if (actions.cancelOrder(selected.id, cancelReason)) setCancelling(false); }}><p className="text-sm leading-relaxed text-slate-500">Hủy đơn {selected.code} sẽ dừng phiên đang chạy và trả bàn / phòng về trạng thái sẵn sàng. Đơn có món đã phục vụ cần được quản lý kiểm tra trước khi hủy trong hệ thống thực tế.</p><label className="field"><span className="label">Lý do hủy</span><textarea className="textarea" required rows={3} maxLength={500} value={cancelReason} onChange={event => setCancelReason(event.target.value)} placeholder="Ví dụ: Tạo nhầm đơn hàng" /></label><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setCancelling(false)}>Giữ đơn hàng</Button><Button variant="danger" type="submit" disabled={!cancelReason.trim()}><Trash2 size={15} /> Xác nhận hủy</Button></div></form></Modal>}
+    {creating && <Modal title="Tạo đơn hàng" description="Chọn hình thức phục vụ cho đơn hàng mới." onClose={() => setCreating(false)}><form className="stack" onSubmit={event => { event.preventDefault(); handleCreateOrder(resourceId, customer); }}><label className="field"><span className="label">Không gian phục vụ</span><select className="select" value={resourceId} onChange={event => setResourceId(event.target.value)}><option value="">Đơn mang đi / không gắn bàn</option>{resources.filter(item => item.status === 'AVAILABLE' || item.status === 'RESERVED').map(item => <option key={item.id} value={item.id}>{item.name} · {item.zone}{item.type !== 'TABLE' ? ` · ${money(item.hourlyRate)}/giờ` : ''}</option>)}</select></label><label className="field"><span className="label">Tên khách hàng <span className="font-normal text-slate-400">(không bắt buộc)</span></span><input autoFocus className="input" value={customer} onChange={event => setCustomer(event.target.value)} placeholder="Khách lẻ" maxLength={100} /></label>{resourceId && resources.find(item => item.id === resourceId)?.type !== 'TABLE' && <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-700">Phiên tính giờ sẽ bắt đầu ngay khi tạo đơn cho bàn bi-a hoặc phòng karaoke này.</p>}<Button type="submit" className="w-full"><Plus size={16} /> Tạo đơn & gọi món</Button></form></Modal>}
+    {confirmCheckout && selected && <Modal title={activeSession ? 'Chốt phiên & đơn hàng' : 'Chốt đơn hàng'} description="Kiểm tra lần cuối trước khi chuyển sang thanh toán." onClose={() => setConfirmCheckout(false)}><div className="stack"><div className="rounded-xl bg-slate-50 p-5"><div className="flex justify-between text-sm"><span>{selected.code}</span><span>{resource?.name || 'Mang đi'}</span></div><div className="mt-5 flex justify-between"><span className="muted">Tổng tạm tính</span><strong className="text-xl text-teal-700">{money(total)}</strong></div></div><p className="text-sm leading-relaxed text-slate-500">Sau khi chốt, đơn không thể thêm hoặc sửa món.{activeSession && ' Đồng hồ của phiên sẽ dừng và cước giờ được tính tại thời điểm xác nhận.'} Bàn / phòng được trả trống khi thanh toán thành công.</p><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirmCheckout(false)}>Kiểm tra lại</Button><Button onClick={() => handleCheckout(selected.id)}><Check size={16} /> Xác nhận chốt</Button></div></div></Modal>}
+    {paying && selected?.status === 'PENDING_PAYMENT' && <Modal title="Thanh toán đơn hàng" description={`${selected.code} · ${resource?.name || 'Đơn mang đi'}`} onClose={() => setPaying(false)}><div className="stack"><div className="rounded-xl bg-teal-50 p-5 text-center"><p className="text-xs font-medium text-teal-700">TỔNG THANH TOÁN</p><p className="mt-2 text-3xl font-semibold tracking-tight text-teal-800">{money(orderTotal(selected))}</p></div><div className="grid grid-cols-3 gap-2">{(['CASH', 'TRANSFER', 'CARD'] as const).map(method => { const Icon = method === 'CASH' ? Banknote : method === 'CARD' ? CreditCard : Wallet; return <button key={method} className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-xs font-medium ${paymentMethod === method ? 'border-teal-600 bg-teal-50 text-teal-800' : 'border-slate-200 text-slate-500'}`} onClick={() => setPaymentMethod(method)}><Icon size={20} />{paymentLabels[method]}</button>; })}</div>{paymentMethod === 'CASH' && <><label className="field"><span className="label">Tiền khách đưa (₫)</span><input className="input" type="number" min={orderTotal(selected)} step={1000} value={cashReceived} onChange={event => setCashReceived(event.target.value)} /></label><div className="summary-line"><span>Tiền thừa trả khách</span><strong className="text-slate-800">{money(Math.max(0, Number(cashReceived) - orderTotal(selected)))}</strong></div>{Number(cashReceived) < orderTotal(selected) && <p className="text-xs text-amber-700">Số tiền khách đưa chưa đủ thanh toán.</p>}</>}<p className="rounded-lg border border-amber-100 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">Đây là thanh toán mô phỏng để trải nghiệm giao diện. Không phát sinh thu tiền, chuyển khoản hoặc giao dịch thẻ thực tế.</p><Button className="w-full" disabled={paymentMethod === 'CASH' && (!Number.isFinite(Number(cashReceived)) || Number(cashReceived) < orderTotal(selected))} onClick={() => handlePaymentConfirm(selected.id, paymentMethod)}><CheckCheck size={17} /> Xác nhận thanh toán mẫu</Button></div></Modal>}
+    {cancelling && selected && <Modal title="Hủy đơn hàng" description="Thao tác quản lý trong bản demo. Lịch sử hủy được lưu lại." onClose={() => setCancelling(false)}><form className="stack" onSubmit={event => { event.preventDefault(); handleCancelOrder(selected.id, cancelReason); }}><p className="text-sm leading-relaxed text-slate-500">Hủy đơn {selected.code} sẽ dừng phiên đang chạy và trả bàn / phòng về trạng thái sẵn sàng. Đơn có món đã phục vụ cần được quản lý kiểm tra trước khi hủy trong hệ thống thực tế.</p><label className="field"><span className="label">Lý do hủy</span><textarea className="textarea" required rows={3} maxLength={500} value={cancelReason} onChange={event => setCancelReason(event.target.value)} placeholder="Ví dụ: Tạo nhầm đơn hàng" /></label><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setCancelling(false)}>Giữ đơn hàng</Button><Button variant="danger" type="submit" disabled={!cancelReason.trim()}><Trash2 size={15} /> Xác nhận hủy</Button></div></form></Modal>}
   </div>;
 }
