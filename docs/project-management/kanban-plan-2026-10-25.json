@@ -186,7 +186,7 @@
     "due": "2026-11-06",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99b32c9c54b7fe953768",
     "url": "https://trello.com/c/jL2qYTdj",
-    "done": false,
+    "done": true,
     "owner": "TV2",
     "week": false,
     "dependencies": [
@@ -700,7 +700,10 @@
       "Hoàn thiện báo cáo/demo"
     ],
     "label": "Testing",
-    "labels": ["Testing", "Documentation & Delivery"],
+    "labels": [
+      "Testing",
+      "Documentation & Delivery"
+    ],
     "start": "2026-12-14",
     "due": "2026-12-18",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add9d0ff8e3d70e73b24788",

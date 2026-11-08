@@ -76,3 +76,43 @@ Một chức năng hoặc module chỉ được xem là hoàn thành khi đáp �
 4. **Bảo mật & Phân quyền:** Có kiểm thử xác thực Tenant Isolation và RBAC tương ứng.
 5. **Cơ sở dữ liệu:** File di chuyển Flyway SQL chạy thành công trên PostgreSQL, có đủ các chỉ mục cần thiết.
 6. **Tài liệu hóa:** Được cập nhật vào OpenAPI/Swagger và tài liệu kiến trúc tương ứng.
+
+---
+
+## 4. Nghiệm Thu Hợp Đồng API & Fixtures Vận Hành (Card 2.4 — TV2)
+
+Nhiệm vụ 2.4 bảo đảm toàn bộ dòng dữ liệu từ UI -> API -> Database thống nhất với hợp đồng đặc tả, bao gồm dữ liệu thành công và dữ liệu lỗi theo chuẩn RFC 7807.
+
+### 4.1. Ma Trận Nghiệm Thu Endpoint & Mã Lỗi RFC 7807
+
+| Phân hệ / Thao tác | Điểm cuối (Endpoint) | Quyền hợp lệ | Hành vi kỳ vọng (Success) | Kịch bản lỗi & Mã HTTP RFC 7807 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Catalog - Danh sách** | `GET /api/v1/catalog/items` | Owner, Manager, Cashier, Staff | Trả về danh sách mặt hàng của Tenant (200 OK) | 401 Unauthorized khi thiếu/sai token |
+| **Catalog - Thêm mới** | `POST /api/v1/catalog/items` | `ROLE_BUSINESS_OWNER` | Tạo mới mặt hàng, trả header `Location` (201 Created) | 400 Bad Request (`basePrice` < 0, thiếu tên); 403 Forbidden (Staff/Cashier); 409 Conflict (`code` đã tồn tại) |
+| **Catalog - Vô hiệu hóa** | `DELETE /api/v1/catalog/items/{id}` | `ROLE_BUSINESS_OWNER` | Đổi `is_active = false` (204 No Content) | 404 Not Found (ID không thuộc Tenant) |
+| **Resource - Danh sách** | `GET /api/v1/resources` | Owner, Manager, Cashier, Staff | Trả về danh sách bàn/phòng của chi nhánh (200 OK) | 404 Not Found khi `branchId` không thuộc Tenant hoặc ngoài phạm vi được cấp quyền |
+| **Resource - Thêm mới** | `POST /api/v1/resources` | `ROLE_BUSINESS_OWNER`, `ROLE_BRANCH_MANAGER` | Tạo mới bàn/phòng trạng thái `AVAILABLE` (201 Created) | 400 Bad Request (thiếu `code`, `capacity` < 1); 403 Forbidden (`ROLE_STAFF`); 409 Conflict (trùng `code` trong chi nhánh hoặc trạng thái khác `AVAILABLE`) |
+| **Resource - Cập nhật** | `PUT /api/v1/resources/{id}` | `ROLE_BUSINESS_OWNER`, `ROLE_BRANCH_MANAGER` | Cập nhật thông tin bàn/phòng (200 OK) | 409 Conflict (chuyển trạng thái bất hợp pháp hoặc bàn đang có phiên/đơn hoạt động) |
+| **Resource - Xóa** | `DELETE /api/v1/resources/{id}` | `ROLE_BUSINESS_OWNER`, `ROLE_BRANCH_MANAGER` | Xóa bàn/phòng thành công (204 No Content) | 409 Conflict (bàn đã có lịch sử phiên hoặc đơn hàng) |
+
+### 4.2. Bộ Suite Kiểm Thử Tự Động Minh Chứng
+
+1. **Backend MockMvc Tests:**
+   - `backend/src/test/java/.../modules/management/ManagementApiTest.java`: Kiểm thử Tenant, Branch và Catalog API (CRUD, RBAC, ProblemDetail 400, 403, 404, 409).
+   - `backend/src/test/java/.../modules/resource/web/ResourceApiTest.java`: Kiểm thử Resource API (lọc branchId/status/resourceType, xác thực RBAC, 400 validation, 409 duplicate code & illegal transition, 404 not found).
+   - `backend/src/test/java/.../modules/management/ResourcePostgresIntegrationTest.java`: Kiểm thử tích hợp Resource trên PostgreSQL container.
+2. **Frontend Contract Tests (Node Test Runner):**
+   - `frontend/tests/catalog-resource-api.test.cjs`: Kiểm thử toàn bộ các adapter `catalogApi.ts` và `resourcesApi.ts` bảo đảm URL, tham số URL, payload JSON và mã lỗi.
+   - `frontend/tests/orders-api.test.cjs`: Kiểm thử POS Orders adapter bảo đảm CRUD, thanh toán kèm `Idempotency-Key`.
+   - `frontend/tests/session-storage.test.cjs`: Kiểm thử session đa chi nhánh và xử lý 401.
+
+### 4.3. Fixture Mẫu Nghiệp Vụ Đa Ngành
+
+Tập tin `backend/src/main/resources/db/migration/V6__seed_demo_data.sql` cung cấp đầy đủ dữ liệu demo:
+- 2 Tenant: F&B (`11111111-1111-1111-1111-111111111111`) & Entertainment (`22222222-2222-2222-2222-222222222222`).
+- 2 Chi nhánh: Hoàn Kiếm (`b1111111-...`) & Cầu Giấy (`b2222222-...`).
+- 2 Tài khoản demo: `admin` (Owner) & `cashier_billiards` (Cashier).
+- 2 Bảng giá giờ: Bi-a 60k/h (`p1111111-...`) & Karaoke VIP 180k/h (`p2222222-...`).
+- 7 Mặt hàng: Phở bò, Cà phê sữa, Trà đào, Nước suối (F&B); Redbull, Khoai tây chiên, Khăn lạnh (Giải trí).
+- 6 Bàn/phòng: 3 Bàn ăn F&B (`BAN-01`..`03`), 2 Bàn bi-a (`BIA-01`..`02`), 1 Phòng karaoke Sapphire (`KARA-VIP1`).
+
