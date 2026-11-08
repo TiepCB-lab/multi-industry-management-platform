@@ -12,7 +12,7 @@ export interface LoginResponse {
   branchIds: string[];
 }
 
-export async function login(username: string, password: string) {
+export async function login(username: string, password: string): Promise<LoginResponse> {
   const response = await apiClient.post<LoginResponse>('/auth/login', {
     username,
     password,
