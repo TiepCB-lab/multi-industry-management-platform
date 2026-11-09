@@ -1,0 +1,81 @@
+const { test, after } = require('node:test');
+const assert = require('node:assert/strict');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+
+let server;
+let modules;
+
+async function pages() {
+  if (!modules) {
+    const { createServer } = await import('vite');
+    server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+    const [auth, catalog, resources, query, router] = await Promise.all([
+      server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),
+      server.ssrLoadModule('/src/modules/catalog/CatalogPage.tsx'),
+      server.ssrLoadModule('/src/modules/resources/ResourcesPage.tsx'),
+      import('@tanstack/react-query'),
+      import('react-router-dom'),
+    ]);
+    modules = { ...auth, ...catalog, ...resources, ...query, ...router };
+  }
+  return modules;
+}
+
+after(async () => { if (server) await server.close(); delete global.localStorage; });
+
+async function renderPage(page, branchId, seed) {
+  const { AuthProvider, CatalogPage, ResourcesPage, QueryClient, QueryClientProvider, MemoryRouter } = await pages();
+  const session = { accessToken: 'test-token', expiresAt: Date.now() + 60_000, username: 'owner', fullName: 'Owner', tenantId: 'tenant-a', branchIds: ['branch-a', 'branch-b'], activeBranchId: branchId };
+  global.localStorage = { getItem: () => JSON.stringify(session) };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
+  if (seed) await seed(client);
+  const component = page === 'catalog' ? CatalogPage : ResourcesPage;
+  return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
+    React.createElement(AuthProvider, null,
+      React.createElement(MemoryRouter, null, React.createElement(component)))));
+}
+
+test('catalog and resources show loading and server empty states', async () => {
+  assert.match(await renderPage('catalog', 'branch-a'), /Đang tải danh mục/);
+  assert.match(await renderPage('resources', 'branch-a'), /Đang tải bàn\/phòng/);
+  assert.match(await renderPage('catalog', 'branch-a', client => client.setQueryData(['catalog', 'tenant-a'], [])), /Chưa có sản phẩm/);
+  assert.match(await renderPage('resources', 'branch-a', client => client.setQueryData(['resources', 'tenant-a', 'branch-a'], [])), /Chi nhánh chưa có bàn\/phòng/);
+});
+
+test('resource page reads only the currently selected branch cache', async () => {
+  const seed = client => {
+    client.setQueryData(['resources', 'tenant-a', 'branch-a'], [{ id: 'a', code: 'A', name: 'Bàn chi nhánh A', resourceType: 'TABLE_FNB', capacity: 4, status: 'AVAILABLE' }]);
+    client.setQueryData(['resources', 'tenant-a', 'branch-b'], [{ id: 'b', code: 'B', name: 'Bàn chi nhánh B', resourceType: 'TABLE_FNB', capacity: 4, status: 'AVAILABLE' }]);
+  };
+  const branchA = await renderPage('resources', 'branch-a', seed);
+  const branchB = await renderPage('resources', 'branch-b', seed);
+  assert.match(branchA, /Bàn chi nhánh A/);
+  assert.doesNotMatch(branchA, /Bàn chi nhánh B/);
+  assert.match(branchB, /Bàn chi nhánh B/);
+  assert.doesNotMatch(branchB, /Bàn chi nhánh A/);
+});
+
+test('both pages show a retryable error when the server request fails', async () => {
+  const fail = key => async client => {
+    await client.fetchQuery({ queryKey: key, queryFn: async () => { throw new Error('Máy chủ không khả dụng'); }, retry: false }).catch(() => {});
+  };
+  const catalog = await renderPage('catalog', 'branch-a', fail(['catalog', 'tenant-a']));
+  const resources = await renderPage('resources', 'branch-a', fail(['resources', 'tenant-a', 'branch-a']));
+  for (const html of [catalog, resources]) {
+    assert.match(html, /Máy chủ không khả dụng/);
+    assert.match(html, /Thử lại/);
+  }
+});
+
+test('a late branch A response cannot replace branch B cache', async () => {
+  const { QueryClient } = await pages();
+  const client = new QueryClient();
+  let resolveA;
+  const requestA = client.fetchQuery({ queryKey: ['resources', 'tenant-a', 'branch-a'], queryFn: () => new Promise(resolve => { resolveA = resolve; }) });
+  await client.fetchQuery({ queryKey: ['resources', 'tenant-a', 'branch-b'], queryFn: async () => ['branch-b'] });
+  resolveA(['branch-a']);
+  await requestA;
+  assert.deepEqual(client.getQueryData(['resources', 'tenant-a', 'branch-b']), ['branch-b']);
+  assert.deepEqual(client.getQueryData(['resources', 'tenant-a', 'branch-a']), ['branch-a']);
+});
