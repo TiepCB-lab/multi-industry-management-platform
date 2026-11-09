@@ -8,9 +8,12 @@ import java.util.Objects;
 
 /**
  * Value Object đại diện cho số tiền trong hệ thống.
- * Đảm bảo tính toán bất biến (Immutable), không dùng số thực, làm tròn theo chuẩn ngân hàng.
+ * Đảm bảo tính toán bất biến (Immutable), không dùng số thực, làm tròn theo
+ * chuẩn ngân hàng.
  */
 public record Money(BigDecimal amount, Currency currency) implements Serializable {
+
+    private static final String MONEY_NOT_NULL = "other money không được null";
 
     public static final Currency VND = Currency.getInstance("VND");
 
@@ -28,12 +31,12 @@ public record Money(BigDecimal amount, Currency currency) implements Serializabl
     }
 
     public Money plus(Money other) {
-        Objects.requireNonNull(other, "other money không được null");
+        Objects.requireNonNull(other, MONEY_NOT_NULL);
         return new Money(this.amount.add(other.amount), this.currency);
     }
 
     public Money minus(Money other) {
-        Objects.requireNonNull(other, "other money không được null");
+        Objects.requireNonNull(other, MONEY_NOT_NULL);
         return new Money(this.amount.subtract(other.amount), this.currency);
     }
 
@@ -43,7 +46,7 @@ public record Money(BigDecimal amount, Currency currency) implements Serializabl
     }
 
     public boolean isGreaterThanOrEqual(Money other) {
-        Objects.requireNonNull(other, "other money không được null");
+        Objects.requireNonNull(other, MONEY_NOT_NULL);
         return this.amount.compareTo(other.amount) >= 0;
     }
 }
