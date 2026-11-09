@@ -4,7 +4,6 @@ import com.multiindustry.platform.common.domain.Money;
 import com.multiindustry.platform.common.domain.TimeWindow;
 import com.multiindustry.platform.modules.configuration.domain.PricingPolicy;
 import com.multiindustry.platform.modules.configuration.domain.PricingStrategyType;
-import com.multiindustry.platform.modules.configuration.domain.RoundingModeType;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -23,31 +22,23 @@ public class TimeBasedPricingStrategy implements PricingStrategy {
 
     @Override
     public Money calculate(TimeWindow window, PricingPolicy policy) {
-        if (policy == null || policy.getRatePerUnit() == null) {
-            return Money.zero();
+        if (window == null || !window.isClosed()) {
+            throw new IllegalArgumentException("Khoảng thời gian tính cước phải có điểm kết thúc");
+        }
+        if (policy == null || policy.getRatePerUnit() == null || policy.getRatePerUnit().signum() < 0
+                || policy.getUnitDurationMinutes() <= 0 || policy.getMinimumDurationMinutes() < 0
+                || policy.getRoundingMode() == null || policy.getStrategyType() != PricingStrategyType.TIME_BASED) {
+            throw new IllegalArgumentException("Chính sách giá theo thời gian không hợp lệ");
         }
 
-        long actualMinutes = window.calculateDurationMinutes();
-        int minimumDurationMinutes = Math.max(1, policy.getMinimumDurationMinutes());
-        long billedMinutes = Math.max(actualMinutes, minimumDurationMinutes);
-
-        int unitDurationMinutes = policy.getUnitDurationMinutes() > 0 ? policy.getUnitDurationMinutes() : 60;
-        BigDecimal ratePerUnit = policy.getRatePerUnit();
-
-        RoundingModeType roundingModeType = policy.getRoundingMode() != null ? policy.getRoundingMode() : RoundingModeType.CEILING;
-        RoundingMode mathRoundingMode;
-        switch (roundingModeType) {
-            case FLOOR -> mathRoundingMode = RoundingMode.FLOOR;
-            case HALF_UP -> mathRoundingMode = RoundingMode.HALF_UP;
-            case CEILING -> mathRoundingMode = RoundingMode.CEILING;
-            default -> mathRoundingMode = RoundingMode.CEILING;
-        }
-
-        // Tỷ lệ thời gian = billedMinutes / unitDurationMinutes
-        BigDecimal ratio = BigDecimal.valueOf(billedMinutes)
-                .divide(BigDecimal.valueOf(unitDurationMinutes), 6, RoundingMode.HALF_UP);
-
-        BigDecimal finalAmount = ratePerUnit.multiply(ratio).setScale(2, mathRoundingMode);
-        return Money.of(finalAmount);
+        long billedMinutes = Math.max(window.calculateDurationMinutes(), policy.getMinimumDurationMinutes());
+        RoundingMode rounding = switch (policy.getRoundingMode()) {
+            case FLOOR -> RoundingMode.FLOOR;
+            case HALF_UP -> RoundingMode.HALF_UP;
+            case CEILING -> RoundingMode.CEILING;
+        };
+        BigDecimal billedBlocks = BigDecimal.valueOf(billedMinutes)
+                .divide(BigDecimal.valueOf(policy.getUnitDurationMinutes()), 0, rounding);
+        return Money.of(billedBlocks.multiply(policy.getRatePerUnit()));
     }
 }
