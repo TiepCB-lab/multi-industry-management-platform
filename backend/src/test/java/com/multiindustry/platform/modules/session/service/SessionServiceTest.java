@@ -174,6 +174,34 @@ class SessionServiceTest {
     }
 
     @Test
+    @DisplayName("Kết thúc phiên áp dụng làm tròn block từ bảng giá")
+    void endSessionCalculatesWholeBlocksFromPolicy() {
+        UUID sessionId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID policyId = UUID.randomUUID();
+        Session session = new Session();
+        session.setId(sessionId);
+        session.setTenantId(tenantId);
+        session.setOrderId(orderId);
+        session.setPricingPolicyId(policyId);
+        session.setStatus(SessionStatus.ACTIVE);
+        session.setStartTime(OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(61));
+
+        PricingPolicy policy = new PricingPolicy(tenantId, "Giá bi-a", PricingStrategyType.TIME_BASED,
+                new BigDecimal("60000.00"));
+        policy.setUnitDurationMinutes(60);
+        policy.setMinimumDurationMinutes(15);
+        policy.setRoundingMode(RoundingModeType.CEILING);
+        when(sessionRepository.findByIdAndTenantId(sessionId, tenantId)).thenReturn(Optional.of(session));
+        when(pricingPolicyRepository.findByIdAndTenantId(policyId, tenantId)).thenReturn(Optional.of(policy));
+        when(sessionRepository.save(any(Session.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(pricingStrategy.calculate(any(TimeWindow.class), eq(policy))).thenCallRealMethod();
+
+        assertEquals(new BigDecimal("120000.00"), sessionService.endSession(sessionId, tenantId).getTimeCharge());
+        verify(orderService).updateTimeCharge(orderId, new BigDecimal("120000.00"), tenantId);
+    }
+
+    @Test
     @DisplayName("cancelSession thành công: Đổi CANCELLED, cước 0đ, giải phóng tài nguyên về AVAILABLE và hủy Order")
     void testCancelSession_Success() {
         UUID sessionId = UUID.randomUUID();

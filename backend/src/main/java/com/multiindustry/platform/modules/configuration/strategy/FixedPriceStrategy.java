@@ -19,7 +19,10 @@ public class FixedPriceStrategy implements PricingStrategy {
 
     @Override
     public Money calculate(TimeWindow window, PricingPolicy policy) {
-        // TODO: Trả về đơn giá cố định từ PricingPolicy
-        return null;
+        if (policy == null || policy.getStrategyType() != PricingStrategyType.FIXED_PRICE
+                || policy.getRatePerUnit() == null || policy.getRatePerUnit().signum() < 0) {
+            throw new IllegalArgumentException("Chính sách giá cố định không hợp lệ");
+        }
+        return Money.of(policy.getRatePerUnit());
     }
 }
