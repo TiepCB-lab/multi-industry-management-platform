@@ -16,8 +16,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Thành phần chịu trách nhiệm tạo, phân tích và xác thực JSON Web Token (JJWT 0.12.x).
- * Đính kèm thông tin cách ly đa người thuê (tenant_id) và phân quyền (roles, branch_ids) vào payload.
+ * Thành phần chịu trách nhiệm tạo, phân tích và xác thực JSON Web Token (JJWT
+ * 0.12.x).
+ * Đính kèm thông tin cách ly đa người thuê (tenant_id) và phân quyền (roles,
+ * branch_ids) vào payload.
  */
 @Component
 public class JwtTokenProvider {
@@ -82,7 +84,7 @@ public class JwtTokenProvider {
         try {
             Claims claims = extractAllClaims(token);
             return claims.getExpiration().after(new Date());
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (JwtException | IllegalArgumentException _) {
             return false;
         }
     }
