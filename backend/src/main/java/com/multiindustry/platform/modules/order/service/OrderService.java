@@ -1,35 +1,51 @@
 package com.multiindustry.platform.modules.order.service;
 
 import com.multiindustry.platform.modules.catalog.service.CatalogService;
+import com.multiindustry.platform.modules.catalog.domain.CatalogItem;
+import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
+import com.multiindustry.platform.common.exception.ResourceNotFoundException;
+import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.modules.order.domain.Order;
+import com.multiindustry.platform.modules.order.domain.OrderItem;
 import com.multiindustry.platform.modules.order.domain.OrderStatus;
-import com.multiindustry.platform.modules.order.repository.OrderItemRepository;
 import com.multiindustry.platform.modules.order.repository.OrderRepository;
+import com.multiindustry.platform.modules.resource.domain.OperationalResource;
+import com.multiindustry.platform.modules.resource.domain.ResourceType;
+import com.multiindustry.platform.modules.resource.repository.OperationalResourceRepository;
+import com.multiindustry.platform.modules.tenant.repository.BranchRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.List;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import org.hibernate.Hibernate;
 
 /**
- * Service quản lý đơn hàng, thêm món kèm snapshot giá và tính toán tổng tiền authoritative.
+ * Service quản lý đơn hàng, thêm món kèm snapshot giá và tính toán tổng tiền
+ * authoritative.
  */
 @Service
 @Transactional
 public class OrderService {
 
     private final OrderRepository orderRepository;
-    private final OrderItemRepository orderItemRepository;
     private final CatalogService catalogService;
+    private final OperationalResourceRepository resources;
+    private final BranchRepository branches;
 
-    public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository, CatalogService catalogService) {
+    public OrderService(OrderRepository orderRepository, CatalogService catalogService,
+            OperationalResourceRepository resources, BranchRepository branches) {
         this.orderRepository = orderRepository;
-        this.orderItemRepository = orderItemRepository;
         this.catalogService = catalogService;
+        this.resources = resources;
+        this.branches = branches;
     }
 
     public Order createOrder(UUID tenantId, UUID branchId, UUID resourceId, UUID sessionId) {
-        String orderNumber = "ORD-" + System.currentTimeMillis() + "-" + (int)(Math.random() * 1000);
+        String orderNumber = "ORD-" + UUID.randomUUID();
         Order order = new Order(tenantId, branchId, orderNumber);
         order.setResourceId(resourceId);
         order.setSessionId(sessionId);
@@ -43,34 +59,126 @@ public class OrderService {
     }
 
     public Order updateTimeCharge(UUID orderId, BigDecimal timeCharge, UUID tenantId) {
-        Order order = orderRepository.findByIdAndTenantId(orderId, tenantId)
-                .orElseThrow(() -> new com.multiindustry.platform.common.exception.ResourceNotFoundException("Đơn hàng không tồn tại: " + orderId));
+        Order order = orderRepository.findByIdAndTenantIdForUpdate(orderId, tenantId)
+                .orElseThrow(() -> new com.multiindustry.platform.common.exception.ResourceNotFoundException(
+                        "Đơn hàng không tồn tại: " + orderId));
         order.setTimeCharge(timeCharge != null ? timeCharge : BigDecimal.ZERO);
         BigDecimal subtotal = order.getSubtotal() != null ? order.getSubtotal() : BigDecimal.ZERO;
         BigDecimal tax = order.getTaxAmount() != null ? order.getTaxAmount() : BigDecimal.ZERO;
         BigDecimal discount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
         order.setTotalAmount(subtotal.add(order.getTimeCharge()).add(tax).subtract(discount));
         order.setStatus(OrderStatus.PENDING_PAYMENT);
-        order.setUpdatedAt(java.time.OffsetDateTime.now());
+        order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         return orderRepository.save(order);
     }
 
     public void cancelOrderForSession(UUID orderId, UUID tenantId) {
-        orderRepository.findByIdAndTenantId(orderId, tenantId).ifPresent(order -> {
+        orderRepository.findByIdAndTenantIdForUpdate(orderId, tenantId).ifPresent(order -> {
             if (order.getStatus() == OrderStatus.OPEN || order.getStatus() == OrderStatus.PENDING_PAYMENT) {
                 order.setStatus(OrderStatus.CANCELLED);
-                order.setUpdatedAt(java.time.OffsetDateTime.now());
+                order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
                 orderRepository.save(order);
             }
         });
     }
 
-    // TODO: Triển khai addItemToOrder(UUID orderId, UUID catalogItemId, int quantity, UUID tenantId)
-    //       1. Kiểm tra trạng thái đơn hàng == OPEN
-    //       2. Lấy thông tin snapshot mặt hàng từ catalogService
-    //       3. Tạo OrderItem kèm giá snapshot
-    //       4. Tính lại subtotal và totalAmount authoritative trên máy chủ
-    // TODO: Triển khai updateItemQuantity(UUID orderId, UUID itemId, int quantity, UUID tenantId)
-    // TODO: Triển khai removeItem(UUID orderId, UUID itemId, UUID tenantId)
-    // TODO: Triển khai completeOrder(UUID orderId, UUID tenantId)
+    public Order createSale(TenantContext context, UUID branchId, UUID resourceId) {
+        requireBranch(context, branchId);
+        if (branches.findByIdAndTenantId(branchId, context.tenantId()).isEmpty())
+            throw notFound();
+        if (resourceId != null) {
+            OperationalResource resource = resources.findByIdAndTenantIdForUpdate(resourceId, context.tenantId())
+                    .orElseThrow(OrderService::notFound);
+            if (!branchId.equals(resource.getBranchId()))
+                throw notFound();
+            if (resource.getResourceType() != ResourceType.TABLE_FNB || !resource.isAvailable()
+                    || orderRepository.existsByResourceIdAndStatusIn(resourceId,
+                            List.of(OrderStatus.OPEN, OrderStatus.PENDING_PAYMENT))) {
+                throw new IllegalStateTransitionException("Bàn không sẵn sàng tạo đơn");
+            }
+            resource.occupy(null);
+            resources.save(resource);
+        }
+        return createOrder(context.tenantId(), branchId, resourceId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Order get(TenantContext context, UUID orderId) {
+        Order order = orderRepository.findByIdAndTenantId(orderId, context.tenantId())
+                .orElseThrow(OrderService::notFound);
+        requireBranch(context, order.getBranchId());
+        Hibernate.initialize(order.getItems());
+        return order;
+    }
+
+    public Order addItem(TenantContext context, UUID orderId, UUID catalogItemId, int quantity) {
+        requireQuantity(quantity);
+        Order order = lockedOpen(context, orderId);
+        CatalogItem product = catalogService.get(context.tenantId(), catalogItemId);
+        if (!Boolean.TRUE.equals(product.getIsActive()))
+            throw new IllegalStateTransitionException("Mặt hàng đã ngừng bán");
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setCatalogItemId(product.getId());
+        item.setItemCodeSnapshot(product.getCode());
+        item.setItemNameSnapshot(product.getName());
+        item.setUnitPriceSnapshot(product.getBasePrice());
+        item.setQuantity(quantity);
+        item.setTotalPrice(product.getBasePrice().multiply(BigDecimal.valueOf(quantity)));
+        order.getItems().add(item);
+        return saveTotal(order);
+    }
+
+    public Order updateItem(TenantContext context, UUID orderId, UUID itemId, int quantity) {
+        requireQuantity(quantity);
+        Order order = lockedOpen(context, orderId);
+        OrderItem item = findItem(order, itemId);
+        item.setQuantity(quantity);
+        item.setTotalPrice(item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(quantity)));
+        return saveTotal(order);
+    }
+
+    public Order removeItem(TenantContext context, UUID orderId, UUID itemId) {
+        Order order = lockedOpen(context, orderId);
+        order.getItems().remove(findItem(order, itemId));
+        return saveTotal(order);
+    }
+
+    private Order lockedOpen(TenantContext context, UUID orderId) {
+        Order order = orderRepository.findByIdAndTenantIdForUpdate(orderId, context.tenantId())
+                .orElseThrow(OrderService::notFound);
+        requireBranch(context, order.getBranchId());
+        if (order.getStatus() != OrderStatus.OPEN)
+            throw new IllegalStateTransitionException("Chỉ được sửa món trong đơn đang mở");
+        return order;
+    }
+
+    private Order saveTotal(Order order) {
+        BigDecimal subtotal = order.getItems().stream().map(OrderItem::getTotalPrice).reduce(BigDecimal.ZERO,
+                BigDecimal::add);
+        order.setSubtotal(subtotal);
+        order.setTotalAmount(
+                subtotal.add(order.getTimeCharge()).add(order.getTaxAmount()).subtract(order.getDiscountAmount()));
+        order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        return orderRepository.save(order);
+    }
+
+    private static OrderItem findItem(Order order, UUID itemId) {
+        return order.getItems().stream().filter(item -> itemId.equals(item.getId())).findFirst()
+                .orElseThrow(OrderService::notFound);
+    }
+
+    private static void requireQuantity(int quantity) {
+        if (quantity <= 0)
+            throw new IllegalStateTransitionException("Số lượng phải lớn hơn 0");
+    }
+
+    private static void requireBranch(TenantContext context, UUID branchId) {
+        if (context == null || context.tenantId() == null || !context.isBranchAccessible(branchId))
+            throw notFound();
+    }
+
+    private static ResourceNotFoundException notFound() {
+        return new ResourceNotFoundException("Không tìm thấy đơn hàng, chi nhánh hoặc bàn");
+    }
 }

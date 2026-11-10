@@ -1,27 +1,78 @@
 package com.multiindustry.platform.modules.order.web;
 
+import com.multiindustry.platform.common.exception.TenantAccessDeniedException;
+import com.multiindustry.platform.common.security.TenantContext;
+import com.multiindustry.platform.common.security.TenantContextHolder;
+import com.multiindustry.platform.modules.order.domain.Order;
+import com.multiindustry.platform.modules.order.domain.OrderItem;
+import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import com.multiindustry.platform.modules.order.service.OrderService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.UUID;
-
-/**
- * Controller cung cấp REST API tạo đơn hàng, gọi món, cập nhật số lượng món.
- */
 @RestController
 @RequestMapping("/api/v1/orders")
+@PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER','CASHIER','STAFF')")
 public class OrderController {
+    private final OrderService orders;
 
-    private final OrderService orderService;
+    public OrderController(OrderService orders) { this.orders = orders; }
 
-    public OrderController(OrderService orderService) {
-        this.orderService = orderService;
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderResponse create(@Valid @RequestBody CreateOrder request) {
+        TenantContext context = context();
+        UUID branch = request.branchId() != null ? request.branchId() : context.currentBranchId();
+        return response(orders.createSale(context, branch, request.resourceId()));
     }
 
-    // TODO: Định nghĩa POST /api/v1/orders (Tạo đơn hàng F&B)
-    // TODO: Định nghĩa GET /api/v1/orders/{id} (Xem chi tiết đơn hàng)
-    // TODO: Định nghĩa POST /api/v1/orders/{id}/items (Thêm món vào đơn)
-    // TODO: Định nghĩa PUT /api/v1/orders/{id}/items/{itemId} (Cập nhật số lượng)
-    // TODO: Định nghĩa DELETE /api/v1/orders/{id}/items/{itemId} (Hủy món)
+    @GetMapping("/{id}")
+    public OrderResponse get(@PathVariable UUID id) { return response(orders.get(context(), id)); }
+
+    @PostMapping("/{id}/items")
+    public OrderResponse add(@PathVariable UUID id, @Valid @RequestBody AddItem request) {
+        return response(orders.addItem(context(), id, request.catalogItemId(), request.quantity()));
+    }
+
+    @PutMapping("/{id}/items/{itemId}")
+    public OrderResponse update(@PathVariable UUID id, @PathVariable UUID itemId, @Valid @RequestBody Quantity request) {
+        return response(orders.updateItem(context(), id, itemId, request.quantity()));
+    }
+
+    @DeleteMapping("/{id}/items/{itemId}")
+    public OrderResponse remove(@PathVariable UUID id, @PathVariable UUID itemId) {
+        return response(orders.removeItem(context(), id, itemId));
+    }
+
+    private static TenantContext context() {
+        return TenantContextHolder.getContext().filter(value -> value.tenantId() != null)
+                .orElseThrow(() -> new TenantAccessDeniedException("Không xác định tenant"));
+    }
+
+    private static OrderResponse response(Order o) {
+        return new OrderResponse(o.getId(), o.getOrderNumber(), o.getTenantId(), o.getBranchId(), o.getResourceId(),
+                o.getSessionId(), o.getStatus(), o.getItems().stream().map(ItemResponse::from).toList(), o.getSubtotal(),
+                o.getTimeCharge(), o.getTaxAmount(), o.getDiscountAmount(), o.getTotalAmount(), o.getCreatedAt(), o.getUpdatedAt());
+    }
+
+    public record CreateOrder(UUID branchId, UUID resourceId) { }
+    public record AddItem(@NotNull UUID catalogItemId, @Positive int quantity) { }
+    public record Quantity(@Positive int quantity) { }
+    public record ItemResponse(UUID id, UUID catalogItemId, String itemName, BigDecimal unitPrice, int quantity, BigDecimal totalPrice) {
+        static ItemResponse from(OrderItem item) {
+            return new ItemResponse(item.getId(), item.getCatalogItemId(), item.getItemNameSnapshot(),
+                    item.getUnitPriceSnapshot(), item.getQuantity(), item.getTotalPrice());
+        }
+    }
+    public record OrderResponse(UUID id, String orderNumber, UUID tenantId, UUID branchId, UUID resourceId, UUID sessionId,
+            OrderStatus status, List<ItemResponse> items, BigDecimal subtotal, BigDecimal timeCharge, BigDecimal taxAmount,
+            BigDecimal discountAmount, BigDecimal totalAmount, OffsetDateTime createdAt, OffsetDateTime updatedAt) { }
 }
