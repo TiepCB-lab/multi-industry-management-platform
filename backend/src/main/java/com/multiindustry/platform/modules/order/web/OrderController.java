@@ -37,6 +37,9 @@ public class OrderController {
     @GetMapping("/{id}")
     public OrderResponse get(@PathVariable UUID id) { return response(orders.get(context(), id)); }
 
+    @PostMapping("/{id}/checkout")
+    public OrderResponse checkout(@PathVariable UUID id) { return response(orders.checkout(context(), id)); }
+
     @PostMapping("/{id}/items")
     public OrderResponse add(@PathVariable UUID id, @Valid @RequestBody AddItem request) {
         return response(orders.addItem(context(), id, request.catalogItemId(), request.quantity()));
