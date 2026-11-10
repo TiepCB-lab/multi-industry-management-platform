@@ -62,6 +62,9 @@ public class OrderService {
         Order order = orderRepository.findByIdAndTenantIdForUpdate(orderId, tenantId)
                 .orElseThrow(() -> new com.multiindustry.platform.common.exception.ResourceNotFoundException(
                         "Đơn hàng không tồn tại: " + orderId));
+        if (order.getStatus() != OrderStatus.OPEN) {
+            throw new IllegalStateTransitionException("Chỉ chốt cước cho đơn đang mở");
+        }
         order.setTimeCharge(timeCharge != null ? timeCharge : BigDecimal.ZERO);
         BigDecimal subtotal = order.getSubtotal() != null ? order.getSubtotal() : BigDecimal.ZERO;
         BigDecimal tax = order.getTaxAmount() != null ? order.getTaxAmount() : BigDecimal.ZERO;
@@ -127,6 +130,19 @@ public class OrderService {
         item.setTotalPrice(product.getBasePrice().multiply(BigDecimal.valueOf(quantity)));
         order.getItems().add(item);
         return saveTotal(order);
+    }
+
+    public Order checkout(TenantContext context, UUID orderId) {
+        Order order = lockedOpen(context, orderId);
+        if (order.getSessionId() != null) {
+            throw new IllegalStateTransitionException("Phải kết thúc phiên trước khi thanh toán");
+        }
+        if (order.getItems().isEmpty() && order.getTimeCharge().signum() <= 0) {
+            throw new IllegalStateTransitionException("Không thể thanh toán đơn trống");
+        }
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        return orderRepository.save(order);
     }
 
     public Order updateItem(TenantContext context, UUID orderId, UUID itemId, int quantity) {
