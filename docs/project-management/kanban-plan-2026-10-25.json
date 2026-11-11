@@ -235,7 +235,7 @@
     "due": "2026-11-11",
     "oldId": "ari:cloud:trello::card/workspace/6a9fd2caa8514503e84a114c/6add99b8f312950ffe7742b9",
     "url": "https://trello.com/c/M4R3ssfO",
-    "done": false,
+    "done": true,
     "owner": "TV2",
     "week": false,
     "dependencies": []
