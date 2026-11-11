@@ -91,6 +91,94 @@ test('recordPayment attaches Idempotency-Key header', async () => {
   assert.equal(result.resourceReleased, true);
 });
 
+test('getOrder sends GET to /orders/:id', async () => {
+  let requestedUrl = '';
+  const mockClient = {
+    get: async (url) => {
+      requestedUrl = url;
+      return { data: { id: 'ord-101', orderNumber: 'ORD-101', status: 'OPEN', totalAmount: 85000 } };
+    },
+  };
+
+  const api = await loadOrdersApi(mockClient);
+  const result = await api.getOrder('ord-101');
+
+  assert.equal(requestedUrl, '/orders/ord-101');
+  assert.equal(result.id, 'ord-101');
+  assert.equal(result.totalAmount, 85000);
+});
+
+test('listOrders sends GET to /orders with branchId and status params', async () => {
+  let requestedUrl = '';
+  let requestedConfig = null;
+  const mockClient = {
+    get: async (url, config) => {
+      requestedUrl = url;
+      requestedConfig = config;
+      return { data: [{ id: 'ord-1' }, { id: 'ord-2' }] };
+    },
+  };
+
+  const api = await loadOrdersApi(mockClient);
+  const result = await api.listOrders('b-central', 'OPEN');
+
+  assert.equal(requestedUrl, '/orders');
+  assert.equal(requestedConfig?.params?.branchId, 'b-central');
+  assert.equal(requestedConfig?.params?.status, 'OPEN');
+  assert.equal(result.length, 2);
+});
+
+test('updateItemQuantity sends PUT to /orders/:id/items/:itemId', async () => {
+  let requestedUrl = '';
+  let requestedBody = null;
+  const mockClient = {
+    put: async (url, body) => {
+      requestedUrl = url;
+      requestedBody = body;
+      return { data: { id: 'ord-1', subtotal: 90000, totalAmount: 99000 } };
+    },
+  };
+
+  const api = await loadOrdersApi(mockClient);
+  const result = await api.updateItemQuantity('ord-1', 'item-456', 5);
+
+  assert.equal(requestedUrl, '/orders/ord-1/items/item-456');
+  assert.equal(requestedBody.quantity, 5);
+  assert.equal(result.totalAmount, 99000);
+});
+
+test('removeItemFromOrder sends DELETE to /orders/:id/items/:itemId', async () => {
+  let requestedUrl = '';
+  const mockClient = {
+    delete: async (url) => {
+      requestedUrl = url;
+      return { data: { id: 'ord-1', items: [] } };
+    },
+  };
+
+  const api = await loadOrdersApi(mockClient);
+  const result = await api.removeItemFromOrder('ord-1', 'item-456');
+
+  assert.equal(requestedUrl, '/orders/ord-1/items/item-456');
+  assert.equal(result.id, 'ord-1');
+});
+
+test('checkoutOrder sends POST to /orders/:id/checkout', async () => {
+  let requestedUrl = '';
+  const mockClient = {
+    post: async (url) => {
+      requestedUrl = url;
+      return { data: { id: 'ord-1', status: 'PENDING_PAYMENT' } };
+    },
+  };
+
+  const api = await loadOrdersApi(mockClient);
+  const result = await api.checkoutOrder('ord-1');
+
+  assert.equal(requestedUrl, '/orders/ord-1/checkout');
+  assert.equal(result.status, 'PENDING_PAYMENT');
+});
+
 test('cancelOrder sends POST to /orders/:id/cancel with reason', async () => {
   let requestedUrl = '';
   let requestedBody = null;
