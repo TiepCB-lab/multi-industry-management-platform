@@ -1,0 +1,115 @@
+package com.multiindustry.platform.modules.session;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.multiindustry.platform.common.security.JwtTokenProvider;
+import com.multiindustry.platform.modules.identity.domain.User;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "MIMP_TEST_POSTGRES_URL", matches = ".+")
+class SessionPostgresIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired JwtTokenProvider tokens;
+    @Autowired JdbcTemplate db;
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry props) {
+        props.add("spring.datasource.url", () -> System.getenv("MIMP_TEST_POSTGRES_URL"));
+        props.add("spring.datasource.username", () -> System.getenv("MIMP_TEST_POSTGRES_USER"));
+        props.add("spring.datasource.password", () -> System.getenv("MIMP_TEST_POSTGRES_PASSWORD"));
+        props.add("spring.flyway.locations", () -> System.getenv().getOrDefault("MIMP_TEST_FLYWAY_LOCATIONS", "classpath:db/migration"));
+    }
+
+    private String token(UUID tenant, Set<UUID> branches) {
+        User user = User.builder().tenantId(tenant).username("test").fullName("Test").status("ACTIVE")
+                .roles(Set.of("ROLE_BUSINESS_OWNER")).branchIds(branches).build();
+        user.setId(UUID.randomUUID());
+        return "Bearer " + tokens.generateToken(user);
+    }
+
+    @Test
+    void opensAtomicallyUsesSnapshotAndSerializesEndAndCancel() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), resource = UUID.randomUUID(), policy = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "T" + tenant, "Test", "ENTERTAINMENT_BILLIARDS", "ACTIVE");
+        db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", branch, tenant, "HQ", "HQ");
+        db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,15,60000,'CEILING',true)", policy, tenant, "Giá \"cuối tuần\"");
+        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'TABLE_BILLIARDS',4,'AVAILABLE',0,?)", resource, tenant, branch, "B1", "Bàn", policy);
+        String auth = token(tenant, Set.of(branch));
+        String startBody = "{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\"}";
+
+        db.execute("alter table orders add constraint test_session_rollback check (tenant_id <> '" + tenant + "'::uuid or order_number not like 'ORD-%')");
+        mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(startBody))
+                .andExpect(status().isInternalServerError());
+        assertEquals(0, db.queryForObject("select count(*) from sessions where resource_id=?", Integer.class, resource));
+        assertEquals("AVAILABLE", db.queryForObject("select status from operational_resources where id=?", String.class, resource));
+        db.execute("alter table orders drop constraint test_session_rollback");
+
+        String created = mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(startBody))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE")).andReturn().getResponse().getContentAsString();
+        String sessionId = json.readTree(created).get("id").asText();
+        String orderId = json.readTree(created).get("orderId").asText();
+        assertEquals(1, db.queryForObject("select count(*) from orders where id=? and session_id=?", Integer.class, UUID.fromString(orderId), UUID.fromString(sessionId)));
+        mvc.perform(get("/api/v1/sessions/" + sessionId).header("Authorization", token(tenant, Set.of()))) .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/sessions/" + sessionId).header("Authorization", token(UUID.randomUUID(), Set.of(branch)))
+                .header("X-Tenant-Id", tenant.toString())).andExpect(status().isNotFound());
+        db.update("update sessions set start_time=current_timestamp - interval '61 minutes' where id=?", UUID.fromString(sessionId));
+        db.update("update pricing_policies set rate_per_unit=99000 where id=?", policy);
+
+        CountDownLatch ready = new CountDownLatch(2), start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var task = (java.util.concurrent.Callable<Integer>) () -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("timeout");
+                return mvc.perform(post("/api/v1/sessions/" + sessionId + "/end").header("Authorization", auth))
+                        .andReturn().getResponse().getStatus();
+            };
+            var a = executor.submit(task); var b = executor.submit(task);
+            assertTrue(ready.await(10, TimeUnit.SECONDS)); start.countDown();
+            assertEquals(Set.of(200, 409), Set.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS)));
+        }
+        assertEquals(0, new java.math.BigDecimal("120000.00").compareTo(db.queryForObject("select time_charge from orders where id=?", java.math.BigDecimal.class, UUID.fromString(orderId))));
+        assertEquals("PENDING_PAYMENT", db.queryForObject("select status from orders where id=?", String.class, UUID.fromString(orderId)));
+        mvc.perform(post("/api/v1/sessions/" + sessionId + "/cancel").header("Authorization", auth)).andExpect(status().isConflict());
+
+        UUID secondResource = UUID.randomUUID();
+        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'ROOM_KARAOKE',4,'AVAILABLE',0,?)", secondResource, tenant, branch, "K1", "Phòng", policy);
+        String second = mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resourceId\":\"" + secondResource + "\",\"branchId\":\"" + branch + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String secondSession = json.readTree(second).get("id").asText();
+        String secondOrder = json.readTree(second).get("orderId").asText();
+        UUID product = UUID.randomUUID();
+        db.update("insert into catalog_items(id,tenant_id,code,name,category,unit,base_price,item_type,is_active) values (?,?,?,?,?,?,?,'PRODUCT',true)", product, tenant, "C1", "Nước", "Drink", "cup", 25000);
+        String added = mvc.perform(post("/api/v1/orders/" + secondOrder + "/items").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"catalogItemId\":\"" + product + "\",\"quantity\":1}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String itemId = json.readTree(added).get("items").get(0).get("id").asText();
+        mvc.perform(post("/api/v1/sessions/" + secondSession + "/cancel").header("Authorization", auth)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/v1/orders/" + secondOrder + "/items/" + itemId).header("Authorization", auth)).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/sessions/" + secondSession + "/cancel").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertEquals("CANCELLED", db.queryForObject("select status from orders where id=?", String.class, UUID.fromString(secondOrder)));
+        assertEquals("AVAILABLE", db.queryForObject("select status from operational_resources where id=?", String.class, secondResource));
+        mvc.perform(post("/api/v1/sessions/" + secondSession + "/end").header("Authorization", auth)).andExpect(status().isConflict());
+    }
+}

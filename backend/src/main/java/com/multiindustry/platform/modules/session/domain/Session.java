@@ -3,7 +3,10 @@ package com.multiindustry.platform.modules.session.domain;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Thực thể Phiên chơi (Session) - Quản lý thời gian chiếm dụng tài nguyên Bi-a/Karaoke.
@@ -33,6 +36,7 @@ public class Session {
     private UUID pricingPolicyId;
 
     @Column(name = "pricing_snapshot", columnDefinition = "jsonb", nullable = false)
+    @JdbcTypeCode(SqlTypes.JSON)
     private String pricingSnapshot;
 
     @Column(name = "start_time", nullable = false)
@@ -52,12 +56,13 @@ public class Session {
     private SessionStatus status = SessionStatus.ACTIVE;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt = OffsetDateTime.now();
+    private OffsetDateTime createdAt = OffsetDateTime.now(ZoneOffset.UTC);
 
     @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt = OffsetDateTime.now();
+    private OffsetDateTime updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
 
     public Session() {
+        // Required by JPA.
     }
 
     public UUID getId() {

@@ -1,95 +1,56 @@
 package com.multiindustry.platform.modules.session.web;
 
+import com.multiindustry.platform.common.exception.TenantAccessDeniedException;
 import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.common.security.TenantContextHolder;
-import com.multiindustry.platform.modules.session.domain.Session;
 import com.multiindustry.platform.modules.session.service.SessionService;
 import com.multiindustry.platform.modules.session.web.dto.SessionResponseDto;
 import com.multiindustry.platform.modules.session.web.dto.StartSessionRequest;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
-
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Controller xử lý các yêu cầu phiên sử dụng bàn bi-a, phòng karaoke.
- */
 @RestController
 @RequestMapping("/api/v1/sessions")
 public class SessionController {
+    private final SessionService sessions;
+    public SessionController(SessionService sessions) { this.sessions = sessions; }
 
-    private static final UUID DEMO_TENANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
-
-    private final SessionService sessionService;
-
-    public SessionController(SessionService sessionService) {
-        this.sessionService = sessionService;
-    }
-
-    /**
-     * Mở phiên chơi mới và gắn đơn hàng tự động.
-     * Quyền: ROLE_CASHIER, ROLE_STAFF, ROLE_BRANCH_MANAGER, ROLE_BUSINESS_OWNER
-     */
     @PostMapping("/start")
-    @PreAuthorize("hasAnyRole('CASHIER', 'STAFF', 'BRANCH_MANAGER', 'BUSINESS_OWNER', 'SYSTEM_ADMIN')")
-    public ResponseEntity<SessionResponseDto> startSession(
-            @Valid @RequestBody StartSessionRequest request,
-            @RequestHeader(value = "X-Tenant-Id", required = false) UUID headerTenantId) {
-        UUID tenantId = resolveTenantId(headerTenantId);
-        Session session = sessionService.startSession(request.resourceId(), tenantId, request.branchId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(SessionResponseDto.fromEntity(session));
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
+    public SessionResponseDto startSession(@Valid @RequestBody StartSessionRequest request) {
+        return SessionResponseDto.fromEntity(sessions.startSession(request.resourceId(), context(), request.branchId()));
     }
 
-    /**
-     * Kết thúc phiên chơi, tính cước giờ theo máy chủ UTC và chốt đơn chờ thanh toán.
-     * Quyền: ROLE_CASHIER, ROLE_STAFF, ROLE_BRANCH_MANAGER, ROLE_BUSINESS_OWNER
-     */
     @PostMapping("/{id}/end")
-    @PreAuthorize("hasAnyRole('CASHIER', 'STAFF', 'BRANCH_MANAGER', 'BUSINESS_OWNER', 'SYSTEM_ADMIN')")
-    public ResponseEntity<SessionResponseDto> endSession(
-            @PathVariable("id") UUID id,
-            @RequestHeader(value = "X-Tenant-Id", required = false) UUID headerTenantId) {
-        UUID tenantId = resolveTenantId(headerTenantId);
-        Session session = sessionService.endSession(id, tenantId);
-        return ResponseEntity.ok(SessionResponseDto.fromEntity(session));
+    @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
+    public SessionResponseDto endSession(@PathVariable UUID id) {
+        return SessionResponseDto.fromEntity(sessions.endSession(id, context()));
     }
 
-    /**
-     * Hủy phiên chơi (cho cấp quản lý).
-     * Quyền: ROLE_BRANCH_MANAGER, ROLE_BUSINESS_OWNER, ROLE_SYSTEM_ADMIN
-     */
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('BRANCH_MANAGER', 'BUSINESS_OWNER', 'SYSTEM_ADMIN')")
-    public ResponseEntity<SessionResponseDto> cancelSession(
-            @PathVariable("id") UUID id,
-            @RequestHeader(value = "X-Tenant-Id", required = false) UUID headerTenantId) {
-        UUID tenantId = resolveTenantId(headerTenantId);
-        Session session = sessionService.cancelSession(id, tenantId);
-        return ResponseEntity.ok(SessionResponseDto.fromEntity(session));
+    @PreAuthorize("hasAnyRole('BRANCH_MANAGER','BUSINESS_OWNER')")
+    public SessionResponseDto cancelSession(@PathVariable UUID id) {
+        return SessionResponseDto.fromEntity(sessions.cancelSession(id, context()));
     }
 
-    /**
-     * Xem thông tin chi tiết một phiên chơi.
-     */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('CASHIER', 'STAFF', 'BRANCH_MANAGER', 'BUSINESS_OWNER', 'SYSTEM_ADMIN')")
-    public ResponseEntity<SessionResponseDto> getSession(
-            @PathVariable("id") UUID id,
-            @RequestHeader(value = "X-Tenant-Id", required = false) UUID headerTenantId) {
-        UUID tenantId = resolveTenantId(headerTenantId);
-        Session session = sessionService.getSessionById(id, tenantId);
-        return ResponseEntity.ok(SessionResponseDto.fromEntity(session));
+    @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
+    public SessionResponseDto getSession(@PathVariable UUID id) {
+        return SessionResponseDto.fromEntity(sessions.getSessionById(id, context()));
     }
 
-    private UUID resolveTenantId(UUID headerTenantId) {
-        if (headerTenantId != null) {
-            return headerTenantId;
-        }
-        return TenantContextHolder.getContext()
-                .map(TenantContext::tenantId)
-                .orElse(DEMO_TENANT_ID);
+    private static TenantContext context() {
+        return TenantContextHolder.getContext().filter(value -> value.tenantId() != null)
+                .orElseThrow(() -> new TenantAccessDeniedException("Không xác định tenant"));
     }
 }
