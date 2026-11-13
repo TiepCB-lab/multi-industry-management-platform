@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
-import { Pencil, Plus } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Clock3, Pencil, Plus } from 'lucide-react';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { Badge, Button, EmptyState, Modal, PageHeader, SearchInput } from '@/shared/components/ui';
 import { createResource, listResources, updateResource, type OperationalResourceDto, type ResourceRequest } from './resourcesApi';
@@ -19,6 +19,7 @@ export function ResourcesPage() {
 }
 
 function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branchId: string; tenantId: string; initialSearch: string }>) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const key = ['resources', tenantId, branchId];
   const query = useQuery({ queryKey: key, queryFn: () => listResources(branchId) });
@@ -55,7 +56,16 @@ function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branc
           <tbody>{visible.map(item => <tr key={item.id}>
             <td>{item.code}</td><td>{item.name}</td><td>{types[item.resourceType]}</td><td>{item.capacity}</td>
             <td><Badge tone={statusTones[item.status]}>{statuses[item.status]}</Badge></td>
-            <td><Button variant="ghost" size="sm" onClick={() => open(item)} disabled={item.status === 'OCCUPIED'}><Pencil size={14} /> Sửa</Button></td>
+            <td>
+              <div className="flex items-center gap-1.5">
+                <Button variant="ghost" size="sm" onClick={() => open(item)} disabled={item.status === 'OCCUPIED'}><Pencil size={14} /> Sửa</Button>
+                {item.status === 'OCCUPIED' && item.resourceType !== 'TABLE_FNB' && (
+                  <Button variant="secondary" size="sm" onClick={() => navigate(item.currentSessionId ? `/sessions?session=${item.currentSessionId}` : '/sessions')}>
+                    <Clock3 size={14} /> Xem phiên
+                  </Button>
+                )}
+              </div>
+            </td>
           </tr>)}</tbody>
         </table></div>)}
     </section>
