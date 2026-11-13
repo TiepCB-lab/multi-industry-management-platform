@@ -1,0 +1,79 @@
+package com.multiindustry.platform.modules.analytics;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.multiindustry.platform.common.security.JwtTokenProvider;
+import com.multiindustry.platform.modules.identity.domain.User;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "MIMP_TEST_POSTGRES_URL", matches = ".+")
+class ManagementDashboardPostgresTest {
+    @Autowired MockMvc mvc;
+    @Autowired JwtTokenProvider tokens;
+    @Autowired JdbcTemplate db;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry props) {
+        props.add("spring.datasource.url", () -> System.getenv("MIMP_TEST_POSTGRES_URL"));
+        props.add("spring.datasource.username", () -> System.getenv("MIMP_TEST_POSTGRES_USER"));
+        props.add("spring.datasource.password", () -> System.getenv("MIMP_TEST_POSTGRES_PASSWORD"));
+        props.add("spring.flyway.locations", () -> System.getenv().getOrDefault("MIMP_TEST_FLYWAY_LOCATIONS", "classpath:db/migration"));
+    }
+
+    @Test
+    void realBranchKpisAndRoleRestrictions() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), other = UUID.randomUUID(), order = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "T" + tenant, "Test", "FNB", "ACTIVE");
+        db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", branch, tenant, "B1", "One");
+        db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", other, tenant, "B2", "Two");
+        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version) values (?,?,?,?,?,'TABLE_FNB',4,'OCCUPIED',0)", UUID.randomUUID(), tenant, branch, "T1", "Table");
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,total_amount,version) values (?,?,?,?,?,?,0)", order, tenant, branch, "O1", "COMPLETED", 45000);
+        db.update("insert into payment_records(id,tenant_id,order_id,idempotency_key,payment_method,amount_paid,payment_status,transaction_reference,recorded_at) values (?,?,?,?,?,?, 'SUCCESS',?, current_timestamp)", UUID.randomUUID(), tenant, order, "key1", "CASH", 45000, "tx1");
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,total_amount,version) values (?,?,?,?,?,?,0)", UUID.randomUUID(), tenant, branch, "O2", "PENDING_PAYMENT", 10000);
+        String owner = token(tenant, branch, "ROLE_BUSINESS_OWNER"), manager = token(tenant, branch, "ROLE_BRANCH_MANAGER"), staff = token(tenant, branch, "ROLE_STAFF");
+        mvc.perform(get("/api/v1/analytics/dashboard").param("branchId", branch.toString()).header("Authorization", owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").value(45000)).andExpect(jsonPath("$.completed").value(1))
+                .andExpect(jsonPath("$.occupied").value(1)).andExpect(jsonPath("$.resources").value(1)).andExpect(jsonPath("$.pending").value(1))
+                .andExpect(jsonPath("$.fetchedAt").isNotEmpty());
+        mvc.perform(get("/api/v1/analytics/dashboard").param("branchId", branch.toString()).header("Authorization", manager)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/analytics/dashboard").param("branchId", branch.toString()).header("Authorization", staff)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/analytics/dashboard").param("branchId", other.toString()).header("Authorization", owner)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/configurations/pricing-policies").header("Authorization", manager)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/configurations/pricing-policies").header("Authorization", staff)).andExpect(status().isForbidden());
+        String draft = "{\"version\":\"v1.0\",\"schemaData\":{\"enabledModules\":{\"moduleSessions\":false},\"resourceTypes\":[{\"code\":\"TABLE_FNB\",\"supportsSession\":false}],\"fsmRules\":[]}}";
+        mvc.perform(post("/api/v1/configurations/drafts").header("Authorization", manager).contentType(MediaType.APPLICATION_JSON).content(draft)).andExpect(status().isForbidden());
+        String first = mvc.perform(post("/api/v1/configurations/drafts").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(draft))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DRAFT")).andReturn().getResponse().getContentAsString();
+        String second = mvc.perform(post("/api/v1/configurations/drafts").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(draft.replace("v1.0", "v2.0")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var json = JsonMapper.builder().build();
+        String firstId = json.readTree(first).get("id").asText(), secondId = json.readTree(second).get("id").asText();
+        mvc.perform(post("/api/v1/configurations/" + firstId + "/activate").header("Authorization", owner)
+                .header("X-Expected-Configuration", "none")).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/configurations/" + secondId + "/activate").header("Authorization", owner)
+                .header("X-Expected-Configuration", "none")).andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/configurations/active").header("Authorization", owner)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(firstId));
+    }
+
+    private String token(UUID tenant, UUID branch, String role) {
+        User user = User.builder().tenantId(tenant).username("test").fullName("Test").status("ACTIVE").roles(Set.of(role)).branchIds(Set.of(branch)).build();
+        user.setId(UUID.randomUUID());
+        return "Bearer " + tokens.generateToken(user);
+    }
+}

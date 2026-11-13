@@ -55,8 +55,15 @@ public class ConfigurationService {
         return configRepository.save(config);
     }
 
-    public TenantConfiguration activateConfiguration(UUID tenantId, UUID configId, String username) {
+    public TenantConfiguration activateConfiguration(UUID tenantId, UUID configId, String username, String expectedActiveId) {
         lockTenant(tenantId);
+        if (expectedActiveId != null) {
+            String actual = configRepository.findByTenantIdAndStatus(tenantId, ACTIVE)
+                    .map(current -> current.getId().toString()).orElse("none");
+            if (!actual.equals(expectedActiveId)) {
+                throw new IllegalStateTransitionException("Cấu hình đã thay đổi; hãy tải lại trước khi kích hoạt");
+            }
+        }
         TenantConfiguration config = configRepository.findByIdAndTenantId(configId, tenantId).orElseThrow(ConfigurationService::notFound);
         if (!"DRAFT".equals(config.getStatus())) throw new IllegalStateTransitionException("Chỉ kích hoạt bản nháp");
         return activate(tenantId, config, username);

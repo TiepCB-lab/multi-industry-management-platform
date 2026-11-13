@@ -43,4 +43,6 @@ Khi khai báo nhóm đơn, phải có `MODIFY_ITEMS`, `CHECKOUT_REQUEST`, `PAYME
 
 `POST /api/v1/configurations/{id}/activate` kích hoạt bản DRAFT; `POST /api/v1/configurations/rollback/{version}` khôi phục bản ARCHIVED. `GET /api/v1/configurations/active` đọc bản ACTIVE. Không có API sửa nội dung bản đã tạo: tạo phiên bản mới để thay đổi.
 
+Khi kích hoạt, client có thể gửi header `X-Expected-Configuration` bằng ID của bản ACTIVE đã đọc, hoặc `none` nếu chưa có bản ACTIVE. Server đối chiếu sau khi khóa tenant và trả `409 Conflict` nếu cấu hình đã thay đổi; client cần tải lại trước khi quyết định áp dụng. Bản DRAFT đã tạo vẫn còn khi kích hoạt thất bại. Header là tùy chọn để tương thích client cũ; nếu bỏ qua, server không phát hiện việc client ghi dựa trên dữ liệu cũ.
+
 Khi có cấu hình ACTIVE, chỉ loại tài nguyên được bật mới mở được phiên; phiên và đơn liên kết dùng cùng snapshot quy tắc tại thời điểm mở. Đơn bán lẻ độc lập cũng lưu cấu hình khi tạo; thanh toán và trả bàn dùng snapshot của đơn. Đổi trạng thái bàn rảnh dùng cấu hình ACTIVE hiện tại. Bảng giá thực tế lấy từ tài nguyên và được snapshot riêng. Với tenant chưa có cấu hình ACTIVE, hoặc giao dịch đã tồn tại trước migration, hệ thống tiếp tục dùng hành vi cũ. Những chuyển đổi chưa có luồng nghiệp vụ trong backend, như mở lại đơn, chưa được nhận trong allowlist.

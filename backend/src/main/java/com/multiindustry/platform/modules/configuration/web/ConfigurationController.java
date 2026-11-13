@@ -38,9 +38,9 @@ public class ConfigurationController {
 
     @PostMapping("/{id}/activate")
     @PreAuthorize("hasRole('BUSINESS_OWNER')")
-    public TenantConfiguration activate(@PathVariable UUID id) {
+    public TenantConfiguration activate(@PathVariable UUID id, @RequestHeader(value = "X-Expected-Configuration", required = false) String expectedActiveId) {
         TenantContext context = context();
-        return configurationService.activateConfiguration(context.tenantId(), id, context.username());
+        return configurationService.activateConfiguration(context.tenantId(), id, context.username(), expectedActiveId);
     }
 
     @PostMapping("/rollback/{version}")
