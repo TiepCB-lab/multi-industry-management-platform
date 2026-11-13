@@ -1,0 +1,31 @@
+import { apiClient } from './apiClient';
+
+export interface Profile { roles: string[] }
+export interface DashboardSummary { revenue: number; completed: number; occupied: number; resources: number; pending: number; fetchedAt: string }
+export interface PricingPolicy { id: string; name: string }
+export interface FsmRule { from: string; event: string; to: string }
+export interface ConfigurationData {
+  enabledModules: Record<string, boolean>;
+  resourceTypes: Array<{ code: string; supportsSession: boolean; defaultPricingPolicyId?: string }>;
+  fsmRules: FsmRule[];
+  [key: string]: unknown;
+}
+export interface Configuration { id: string; version: string; activatedAt: string | null; schemaData: string }
+
+export const getProfile = async () => (await apiClient.get<Profile>('/auth/me')).data;
+export const getDashboard = async (branchId: string) => (await apiClient.get<DashboardSummary>('/analytics/dashboard', { params: { branchId } })).data;
+export const getPolicies = async () => (await apiClient.get<PricingPolicy[]>('/configurations/pricing-policies')).data;
+export async function getActiveConfiguration(): Promise<Configuration | null> {
+  try { return (await apiClient.get<Configuration>('/configurations/active')).data; }
+  catch (error) {
+    if (error instanceof Error && (error.cause as { status?: number } | undefined)?.status === 404) return null;
+    throw error;
+  }
+}
+export async function activateTemplate(schemaData: ConfigurationData, expectedActiveId: string | null) {
+  const version = `v${Date.now()}.0`;
+  const draft = await apiClient.post<Configuration>('/configurations/drafts', { version, schemaData });
+  try { return (await apiClient.post<Configuration>(`/configurations/${draft.data.id}/activate`, null,
+    { headers: { 'X-Expected-Configuration': expectedActiveId ?? 'none' } })).data; }
+  catch (error) { throw new Error(`Đã tạo bản nháp ${version}, nhưng kích hoạt thất bại: ${error instanceof Error ? error.message : 'lỗi không xác định'}`); }
+}

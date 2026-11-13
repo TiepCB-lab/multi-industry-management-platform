@@ -1,43 +1,37 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, Coffee, LayoutGrid, Plus, ReceiptText, Sparkles, Timer, TrendingUp, Wallet } from 'lucide-react';
-import { Badge, Button, PageHeader, StatCard } from '@/shared/components/ui';
-import { useWorkspace, money, orderTotal, sessionCharge, shortTime } from '@/shared/store/workspace';
+import { useQuery } from '@tanstack/react-query';
+import { LayoutGrid, ReceiptText, Timer, Wallet } from 'lucide-react';
+import { useAuth } from '@/modules/auth/AuthContext';
+import { getDashboard, getProfile } from '@/shared/api/managementApi';
+import { Button, PageHeader, StatCard } from '@/shared/components/ui';
+import { money } from '@/shared/store/workspace';
 
-const sameDay = (value: string, date: Date) => new Date(value).toDateString() === date.toDateString();
 export function DashboardPage() {
-  const { resources, orders, sessions, actions } = useWorkspace();
-  const navigate = useNavigate();
-  const [, setTick] = useState(0);
-  useEffect(() => { const timer = window.setInterval(() => setTick((tick) => tick + 1), 30_000); return () => window.clearInterval(timer); }, []);
-  const now = new Date(); const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
-  const completed = orders.filter((o) => o.status === 'COMPLETED' && o.paidAt);
-  const todayOrders = completed.filter((o) => sameDay(o.paidAt!, now));
-  const yesterdayOrders = completed.filter((o) => sameDay(o.paidAt!, yesterday));
-  const revenue = todayOrders.reduce((sum, o) => sum + orderTotal(o), 0);
-  const prevRevenue = yesterdayOrders.reduce((sum, o) => sum + orderTotal(o), 0);
-  const change = prevRevenue ? Math.round((revenue / prevRevenue - 1) * 100) : 0;
-  const available = resources.filter((r) => r.status === 'AVAILABLE').length;
-  const occupied = resources.filter((r) => r.status === 'OCCUPIED').length;
-  const pending = orders.filter((o) => o.status === 'PENDING_PAYMENT');
-  const active = sessions.filter((s) => s.status === 'ACTIVE');
-  const [selectedDay, setSelectedDay] = useState(6);
-  const days = Array.from({ length: 7 }, (_, i) => { const date = new Date(now); date.setDate(now.getDate() - 6 + i); const previous = new Date(date); previous.setDate(date.getDate() - 7); return { date, value: completed.filter((o) => sameDay(o.paidAt!, date)).reduce((s, o) => s + orderTotal(o), 0), previous: completed.filter((o) => sameDay(o.paidAt!, previous)).reduce((s, o) => s + orderTotal(o), 0) }; });
-  const max = Math.max(1000000, ...days.flatMap((day) => [day.value, day.previous])) * 1.15;
-  const points = days.map((day, i) => [55 + i * 89, 184 - day.value / max * 155]);
-  const line = points.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ');
-  const priorLine = days.map((day, i) => `${i ? 'L' : 'M'} ${55 + i * 89} ${184 - day.previous / max * 155}`).join(' ');
-  const recent = [...orders].sort((a, b) => +new Date(b.paidAt ?? b.createdAt) - +new Date(a.paidAt ?? a.createdAt)).slice(0, 5);
-  const topProducts = Object.values(todayOrders.flatMap((o) => o.items).reduce<Record<string, { name: string; quantity: number; total: number }>>((all, item) => { const p = all[item.productId] ?? { name: item.name, quantity: 0, total: 0 }; p.quantity += item.quantity; p.total += item.quantity * item.price; all[item.productId] = p; return all; }, {})).sort((a, b) => b.total - a.total).slice(0, 5);
-  const startOrder = () => { const id = actions.createOrder(); if (id) navigate(`/orders?order=${id}`); };
-  const visibleTotal = (order: typeof orders[number]) => { const session = active.find((s) => s.orderId === order.id); return orderTotal(session ? { ...order, timeCharge: sessionCharge(session) } : order); };
-  const status = { OPEN: ['Đang phục vụ', 'blue'], PENDING_PAYMENT: ['Chờ thanh toán', 'amber'], COMPLETED: ['Hoàn tất', 'green'], CANCELLED: ['Đã hủy', 'neutral'] } as const;
-  return <div className="dashboard-page">
-    <PageHeader title="Tổng quan kinh doanh" description={`${pending.length} đơn chờ thanh toán · ${active.length} phiên đang hoạt động tại chi nhánh.`} actions={<><div className="date-pill"><CalendarDays size={16} />{now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}</div><Button onClick={startOrder}><Plus size={17} />Tạo đơn hàng</Button></>} />
-    <div className="overview-banner"><div className="overview-spark"><Sparkles size={21} /></div><p><strong>Sẵn sàng cho một ngày hiệu quả</strong><span>{available} bàn/phòng sẵn sàng phục vụ · {active.length} phiên đang hoạt động</span></p><Link to="/resources">Đến sơ đồ bàn <ArrowRight size={16} /></Link><div className="banner-decoration" aria-hidden="true"><span /><span /><span /></div></div>
-    <div className="metric-grid dashboard-metrics"><StatCard label="Doanh thu hôm nay" value={money(revenue)} icon={Wallet} detail={<><span className={`trend ${!prevRevenue || change === 0 ? 'trend-neutral' : change < 0 ? 'trend-down' : ''}`}>{change < 0 ? <ArrowDownLeft size={13} /> : <ArrowUpRight size={13} />}{prevRevenue ? `${Math.abs(change)}%` : '—'}</span><span> so với cả ngày hôm qua</span></>} /><StatCard label="Đơn hàng hoàn tất" value={<>{todayOrders.length}<small>đơn hàng</small></>} icon={ReceiptText} tone="blue" detail={<span>Giá trị TB: <strong>{money(todayOrders.length ? revenue / todayOrders.length : 0)}</strong></span>} /><StatCard label="Bàn / phòng đang sử dụng" value={<>{occupied}<small>/ {resources.length} tài nguyên</small></>} icon={LayoutGrid} tone="amber" detail={<><span className="tiny-dot" /><span>{available} bàn/phòng còn trống</span></>} /><StatCard label="Chờ thanh toán" value={<>{pending.length}<small>đơn hàng</small></>} icon={Timer} tone="purple" detail={<Link to="/orders">Tổng {money(pending.reduce((sum, o) => sum + orderTotal(o), 0))}<ArrowUpRight size={13} /></Link>} /></div>
-    <div className="dashboard-middle"><section className="panel revenue-panel"><div className="panel-header"><div><h2 className="panel-title">Nhịp kinh doanh</h2><p className="muted">Doanh thu thanh toán trong 7 ngày gần nhất</p></div><Link to="/reports" className="text-link">Chi tiết<ArrowUpRight size={15} /></Link></div><div className="chart-summary"><div><strong>{money(days.reduce((sum, d) => sum + d.value, 0))}</strong><span>Tổng doanh thu tuần</span></div><div className="chart-legend"><span><i />7 ngày này</span><span><i />7 ngày trước</span></div></div><div className="revenue-chart"><svg viewBox="0 0 630 224" role="img" aria-label="Doanh thu 7 ngày so với 7 ngày trước"><defs><linearGradient id="revenue-fill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#14a382" stopOpacity=".18" /><stop offset="1" stopColor="#14a382" stopOpacity="0" /></linearGradient></defs>{[0, 1, 2, 3].map((v) => <g key={v}><line x1="50" y1={184 - v * 51.66} x2="602" y2={184 - v * 51.66} stroke="#e9eeec" strokeDasharray="3 4" /><text x="0" y={188 - v * 51.66} fill="#8a9691" fontSize="11">{(max / 3 * v / 1000000).toFixed(1)}tr</text></g>)}<path d={`${line} L589 184 L55 184 Z`} fill="url(#revenue-fill)" /><path d={priorLine} fill="none" stroke="#bdccc7" strokeWidth="2" strokeDasharray="5 5" strokeLinejoin="round" /><path d={line} fill="none" stroke="#169b79" strokeWidth="3" strokeLinejoin="round" />{days.map((day, i) => <g key={i}><text x={55 + i * 89} y="211" textAnchor="middle" fontSize="11" fill={i === selectedDay ? '#0d8566' : '#8a9691'}>{day.date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}</text><circle cx={points[i][0]} cy={points[i][1]} r={i === selectedDay ? 5 : 3} fill="#159b78" stroke="white" strokeWidth="2" /><rect x={28 + i * 89} y="15" width="55" height="180" fill="transparent" tabIndex={0} role="button" aria-label={`${day.date.toLocaleDateString('vi-VN')}: ${money(day.value)}`} onMouseEnter={() => setSelectedDay(i)} onFocus={() => setSelectedDay(i)} onClick={() => setSelectedDay(i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedDay(i); } }} /></g>)}</svg></div><div className="chart-caption"><span><span className="tiny-dot" />{days[selectedDay].date.toLocaleDateString('vi-VN')}: <strong>{money(days[selectedDay].value)}</strong></span><span>Dữ liệu từ đơn đã hoàn tất</span></div></section>
-    <section className="panel resource-overview"><div className="panel-header"><div><h2 className="panel-title">Không gian phục vụ</h2><p className="muted">Trạng thái bàn & phòng hiện tại</p></div><span className="live-label"><i />Hiện tại</span></div><div className="mini-resources">{resources.slice(0, 18).map((r) => { const order = orders.find((o) => o.resourceId === r.id && ['OPEN', 'PENDING_PAYMENT'].includes(o.status)); return <button className={`mini-resource mini-resource-${r.status.toLowerCase()}`} key={r.id} title={`${r.name}: ${r.status === 'AVAILABLE' ? 'Sẵn sàng' : r.status === 'OCCUPIED' ? 'Đang sử dụng' : r.status === 'RESERVED' ? 'Đặt trước' : 'Bảo trì'}`} onClick={() => navigate(order ? `/orders?order=${order.id}` : `/resources?q=${encodeURIComponent(r.name)}`)}><LayoutGrid size={19} strokeWidth={1.5} /><span>{r.name.replace('Phòng ', 'P. ')}</span></button>; })}</div>{!resources.length && <p className="muted p-5">Chưa có bàn/phòng. Thêm tài nguyên để bắt đầu phục vụ.</p>}<div className="resource-key"><span><i className="key-free" />Trống ({available})</span><span><i className="key-busy" />Sử dụng ({occupied})</span><span><i className="key-other" />Khác ({resources.length - available - occupied})</span></div><Link to="/resources" className="panel-bottom-link">Mở sơ đồ bàn & phòng <ArrowRight size={16} /></Link></section></div>
-    <div className="dashboard-bottom"><section className="panel"><div className="panel-header"><div><h2 className="panel-title">Đơn hàng gần đây</h2><p className="muted">Theo dõi những giao dịch mới nhất</p></div><Link to="/orders" className="text-link">Xem tất cả <ArrowRight size={15} /></Link></div><div className="table-wrap"><table className="data-table"><thead><tr><th>Đơn hàng</th><th>Khu vực</th><th>Trạng thái</th><th className="text-right">Tổng tiền</th><th /></tr></thead><tbody>{recent.map((order) => <tr key={order.id}><td><button className="order-link" onClick={() => navigate(`/orders?order=${order.id}`)}>{order.code}</button><span className="cell-sub">{shortTime(order.paidAt ?? order.createdAt)} · {order.customer}</span></td><td>{resources.find((r) => r.id === order.resourceId)?.name ?? 'Mang đi'}</td><td><Badge tone={status[order.status][1]}>{status[order.status][0]}</Badge></td><td className="text-right font-semibold">{money(visibleTotal(order))}</td><td><button className="icon-button" aria-label={`Xem đơn ${order.code}`} onClick={() => navigate(`/orders?order=${order.id}`)}><ArrowUpRight size={16} /></button></td></tr>)}</tbody></table>{!recent.length && <p className="muted p-6">Chưa có đơn hàng tại chi nhánh này.</p>}</div></section><section className="panel bestsellers"><div className="panel-header"><div><h2 className="panel-title">Được yêu thích hôm nay</h2><p className="muted">Top sản phẩm theo doanh thu</p></div><TrendingUp size={20} className="text-emerald-600" /></div><div className="bestseller-list">{topProducts.map((p, i) => <div className="bestseller" key={p.name}><span className={`bestseller-art art-${i}`}><Coffee size={23} strokeWidth={1.6} /></span><div><strong>{p.name}</strong><small>Đã bán {p.quantity} sản phẩm</small></div><span>{money(p.total)}</span></div>)}{!topProducts.length && <p className="muted p-6">Sản phẩm bán chạy sẽ xuất hiện sau đơn thanh toán đầu tiên.</p>}</div><Link to="/reports" className="panel-bottom-link">Khám phá báo cáo sản phẩm <ArrowRight size={16} /></Link></section></div>
+  const { session } = useAuth();
+  const profile = useQuery({ queryKey: ['profile', session?.tenantId, session?.username], queryFn: getProfile, enabled: !!session });
+  const canView = profile.data?.roles?.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role)) ?? false;
+  const branchId = session?.activeBranchId;
+  const summary = useQuery({ queryKey: ['dashboard', session?.tenantId, branchId], queryFn: () => getDashboard(branchId!), enabled: !!branchId && canView });
+
+  return <div className="stack">
+    <PageHeader title="Tổng quan kinh doanh" description="Số liệu của chi nhánh đang chọn." />
+    {profile.isPending && <output className="panel block p-6">Đang kiểm tra quyền truy cập…</output>}
+    {profile.isError && <div role="alert" className="panel p-6">Không thể kiểm tra quyền: {profile.error.message} <Button variant="secondary" onClick={() => { void profile.refetch(); }}>Thử lại</Button></div>}
+    {profile.isSuccess && !canView && <p className="panel p-6">Tổng quan doanh thu chỉ dành cho chủ doanh nghiệp và quản lý chi nhánh.</p>}
+    {canView && !branchId && <p className="panel p-6">Tài khoản chưa được cấp quyền cho chi nhánh nào.</p>}
+    {canView && branchId && summary.isPending && <output className="panel block p-6">Đang tải số liệu…</output>}
+    {canView && summary.isError && <div role="alert" className="panel p-6">Không thể tải tổng quan: {summary.error.message} <Button variant="secondary" onClick={() => { void summary.refetch(); }}>Thử lại</Button></div>}
+    {canView && summary.data && <>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
+        <span>Cập nhật lúc {new Date(summary.data.fetchedAt).toLocaleString('vi-VN')} · Doanh thu tính theo giờ Việt Nam.</span>
+        <Button variant="secondary" size="sm" disabled={summary.isFetching} onClick={() => { void summary.refetch(); }}>{summary.isFetching ? 'Đang cập nhật…' : 'Làm mới'}</Button>
+      </div>
+      <div className="metric-grid dashboard-metrics">
+        <StatCard label="Doanh thu hôm nay" value={money(Number(summary.data.revenue))} icon={Wallet} detail={<span>Thanh toán thành công</span>} />
+        <StatCard label="Đơn hoàn tất hôm nay" value={summary.data.completed} icon={ReceiptText} tone="blue" detail={<span>Đơn có thanh toán thành công</span>} />
+        <StatCard label="Bàn / phòng đang sử dụng" value={`${summary.data.occupied} / ${summary.data.resources}`} icon={LayoutGrid} tone="amber" detail={<span>Tài nguyên tại chi nhánh</span>} />
+        <StatCard label="Chờ thanh toán" value={summary.data.pending} icon={Timer} tone="purple" detail={<span>Đơn đang chờ thanh toán</span>} />
+      </div>
+      {summary.data.completed === 0 && summary.data.resources === 0 && summary.data.pending === 0 && <p className="panel p-6">Chi nhánh chưa có dữ liệu vận hành. Số liệu sẽ xuất hiện khi có bàn/phòng và giao dịch.</p>}
+    </>}
   </div>;
 }
