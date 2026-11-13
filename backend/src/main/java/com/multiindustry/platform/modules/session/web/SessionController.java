@@ -3,10 +3,12 @@ package com.multiindustry.platform.modules.session.web;
 import com.multiindustry.platform.common.exception.TenantAccessDeniedException;
 import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.common.security.TenantContextHolder;
+import com.multiindustry.platform.modules.session.domain.SessionStatus;
 import com.multiindustry.platform.modules.session.service.SessionService;
 import com.multiindustry.platform.modules.session.web.dto.SessionResponseDto;
 import com.multiindustry.platform.modules.session.web.dto.StartSessionRequest;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,6 +44,16 @@ public class SessionController {
     @PreAuthorize("hasAnyRole('BRANCH_MANAGER','BUSINESS_OWNER')")
     public SessionResponseDto cancelSession(@PathVariable UUID id) {
         return SessionResponseDto.fromEntity(sessions.cancelSession(id, context()));
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
+    public List<SessionResponseDto> listSessions(
+            @RequestParam UUID branchId,
+            @RequestParam(required = false) SessionStatus status) {
+        return sessions.listSessions(branchId, status, context()).stream()
+                .map(SessionResponseDto::fromEntity)
+                .toList();
     }
 
     @GetMapping("/{id}")

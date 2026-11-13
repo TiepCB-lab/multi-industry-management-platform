@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,4 +32,8 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
     boolean existsByResourceId(UUID resourceId);
 
     boolean existsByResourceIdAndStatus(UUID resourceId, SessionStatus status);
+
+    List<Session> findByTenantIdAndBranchIdOrderByStartTimeDesc(UUID tenantId, UUID branchId);
+
+    List<Session> findByTenantIdAndBranchIdAndStatusOrderByStartTimeDesc(UUID tenantId, UUID branchId, SessionStatus status);
 }

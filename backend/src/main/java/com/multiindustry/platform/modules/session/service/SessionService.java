@@ -26,6 +26,7 @@ import com.multiindustry.platform.modules.session.domain.SessionStatus;
 import com.multiindustry.platform.modules.session.repository.SessionRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -161,6 +162,16 @@ public class SessionService {
         Session session = sessions.findByIdAndTenantId(id, tenant(context)).orElseThrow(SessionService::notFound);
         requireAccess(context, session.getBranchId());
         return session;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Session> listSessions(UUID branchId, SessionStatus status, TenantContext context) {
+        UUID tenantId = tenant(context);
+        requireAccess(context, branchId);
+        if (status != null) {
+            return sessions.findByTenantIdAndBranchIdAndStatusOrderByStartTimeDesc(tenantId, branchId, status);
+        }
+        return sessions.findByTenantIdAndBranchIdOrderByStartTimeDesc(tenantId, branchId);
     }
 
     private Session activeLocked(UUID id, TenantContext context) {
