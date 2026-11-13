@@ -47,3 +47,8 @@ build/
 *.lof
 *.out
 *.synctex.gz
+
+# Graphify knowledge graph & agent configurations
+graphify-out/
+.agents/
+
