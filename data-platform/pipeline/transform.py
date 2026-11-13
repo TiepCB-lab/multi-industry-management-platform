@@ -136,18 +136,26 @@ def transform_product_sales(order_items_df, orders_df):
     if order_items_df.empty or orders_df.empty:
         return pd.DataFrame()
 
+    # Đổi tên cột created_at của orders trước khi merge để tránh suffix _x/_y
+    # (order_items cũng có created_at riêng cho thời điểm thêm món).
+    orders_slim = orders_df[["order_id", "tenant_id", "branch_id", "status", "created_at"]].copy()
+    orders_slim = orders_slim.rename(columns={"created_at": "order_created_at"})
+
     merged = pd.merge(
         order_items_df,
-        orders_df[["order_id", "tenant_id", "branch_id", "status", "created_at"]],
-        on="order_id"
+        orders_slim,
+        on="order_id",
+        how="inner",
+        validate="many_to_one",
     )
     # Chỉ tính cho các đơn hàng COMPLETED
     merged = merged[merged["status"] == "COMPLETED"]
     if merged.empty:
         return pd.DataFrame()
 
-    merged["created_at"] = pd.to_datetime(merged["created_at"])
-    merged["date_key"] = merged["created_at"].dt.strftime("%Y%m%d").astype(int)
+    # Dùng ngày tạo đơn hàng (order_created_at) làm date_key — nhất quán với fact_daily_revenue
+    merged["order_created_at"] = pd.to_datetime(merged["order_created_at"])
+    merged["date_key"] = merged["order_created_at"].dt.strftime("%Y%m%d").astype(int)
     merged["quantity"] = pd.to_numeric(merged["quantity"], errors="coerce").fillna(0)
     merged["total_price"] = pd.to_numeric(merged["total_price"], errors="coerce").fillna(0.0)
 
