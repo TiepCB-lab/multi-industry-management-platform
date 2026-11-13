@@ -6,6 +6,8 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Thực thể Đơn hàng (Order) - Giao dịch thương mại chính của hệ thống.
@@ -29,6 +31,13 @@ public class Order {
 
     @Column(name = "session_id")
     private UUID sessionId;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "configuration_snapshot", columnDefinition = "jsonb")
+    private String configurationSnapshot;
+
+    public String getConfigurationSnapshot() { return configurationSnapshot; }
+    public void setConfigurationSnapshot(String configurationSnapshot) { this.configurationSnapshot = configurationSnapshot; }
 
     @Column(name = "order_number", nullable = false, length = 100)
     private String orderNumber;

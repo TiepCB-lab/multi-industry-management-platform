@@ -4,6 +4,8 @@ import com.multiindustry.platform.common.exception.DuplicateCodeException;
 import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContext;
+import com.multiindustry.platform.modules.configuration.repository.TenantConfigurationRepository;
+import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import com.multiindustry.platform.modules.order.repository.OrderRepository;
 import com.multiindustry.platform.modules.resource.domain.OperationalResource;
@@ -26,13 +28,18 @@ public class ResourceService {
     private final BranchRepository branches;
     private final SessionRepository sessions;
     private final OrderRepository orders;
+    private final TenantConfigurationRepository configurations;
+    private final ConfigurationValidator validator;
 
     public ResourceService(OperationalResourceRepository resources, BranchRepository branches,
-                           SessionRepository sessions, OrderRepository orders) {
+                           SessionRepository sessions, OrderRepository orders, TenantConfigurationRepository configurations,
+                           ConfigurationValidator validator) {
         this.resources = resources;
         this.branches = branches;
         this.sessions = sessions;
         this.orders = orders;
+        this.configurations = configurations;
+        this.validator = validator;
     }
 
     @Transactional(readOnly = true)
@@ -68,6 +75,14 @@ public class ResourceService {
         }
         requireIdle(resource);
         validateTransition(resource.getStatus(), request.status());
+        if (resource.getStatus() != request.status()) {
+            String event = resource.getStatus() == ResourceStatus.MAINTENANCE ? "SET_AVAILABLE"
+                    : resource.getStatus() == ResourceStatus.RESERVED ? "CANCEL_RESERVATION"
+                    : request.status() == ResourceStatus.MAINTENANCE ? "SET_MAINTENANCE" : "RESERVE_RESOURCE";
+            String snapshot = configurations.findByTenantIdAndStatus(context.tenantId(), "ACTIVE")
+                    .map(config -> config.getSchemaData()).orElse(null);
+            if (!validator.permits(snapshot, event)) throw new IllegalStateTransitionException("Quy tắc bàn/phòng không cho phép thao tác");
+        }
         checkCode(context.tenantId(), resource.getBranchId(), request.code().trim(), id);
         resource.setCode(request.code().trim());
         resource.setName(request.name().trim());
