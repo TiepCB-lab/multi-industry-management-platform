@@ -8,6 +8,7 @@ import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContext;
+import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.order.domain.Order;
 import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import com.multiindustry.platform.modules.order.repository.OrderRepository;
@@ -27,7 +28,7 @@ class PaymentServiceTest {
     private final OrderRepository orders = mock(OrderRepository.class);
     private final PaymentRecordRepository payments = mock(PaymentRecordRepository.class);
     private final OperationalResourceRepository resources = mock(OperationalResourceRepository.class);
-    private final PaymentService service = new PaymentService(payments, orders, resources);
+    private final PaymentService service = new PaymentService(payments, orders, resources, new ConfigurationValidator());
     private final UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), orderId = UUID.randomUUID();
     private final TenantContext context = new TenantContext(tenant, List.of(branch), branch, UUID.randomUUID(), "cashier", List.of());
     private final BigDecimal amount = new BigDecimal("25000.00");

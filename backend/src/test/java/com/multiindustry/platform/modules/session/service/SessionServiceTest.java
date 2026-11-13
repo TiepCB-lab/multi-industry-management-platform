@@ -9,6 +9,8 @@ import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.common.util.ClockProvider;
 import com.multiindustry.platform.modules.configuration.domain.*;
 import com.multiindustry.platform.modules.configuration.repository.PricingPolicyRepository;
+import com.multiindustry.platform.modules.configuration.repository.TenantConfigurationRepository;
+import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.configuration.strategy.TimeBasedPricingStrategy;
 import com.multiindustry.platform.modules.order.domain.Order;
 import com.multiindustry.platform.modules.order.repository.OrderRepository;
@@ -33,8 +35,9 @@ class SessionServiceTest {
     private final OrderRepository orderRepository = mock(OrderRepository.class);
     private final PricingPolicyRepository policies = mock(PricingPolicyRepository.class);
     private final ClockProvider clock = mock(ClockProvider.class);
+    private final TenantConfigurationRepository configurations = mock(TenantConfigurationRepository.class);
     private final SessionService service = new SessionService(sessions, resources, orders, orderRepository, policies,
-            new TimeBasedPricingStrategy(), clock);
+            new TimeBasedPricingStrategy(), clock, configurations, new ConfigurationValidator());
     private final UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), resourceId = UUID.randomUUID();
     private final TenantContext context = new TenantContext(tenant, List.of(branch), branch, UUID.randomUUID(), "staff", List.of());
     private final OffsetDateTime now = OffsetDateTime.of(2026, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC);
@@ -58,7 +61,7 @@ class SessionServiceTest {
         when(sessions.saveAndFlush(any())).thenAnswer(inv -> { Session s = inv.getArgument(0); s.setId(sessionId); return s; });
         when(sessions.save(any())).thenAnswer(inv -> inv.getArgument(0));
         Order order = new Order(tenant, branch, "ORD"); order.setId(orderId);
-        when(orders.createOrder(tenant, branch, resourceId, sessionId)).thenReturn(order);
+        when(orders.createOrder(tenant, branch, resourceId, sessionId, null)).thenReturn(order);
         Session result = service.startSession(resourceId, context, branch);
         assertEquals(orderId, result.getOrderId());
         assertEquals(now, result.getStartTime());

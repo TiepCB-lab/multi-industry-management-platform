@@ -4,6 +4,7 @@ import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContext;
+import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.order.domain.Order;
 import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import com.multiindustry.platform.modules.order.repository.OrderRepository;
@@ -28,11 +29,14 @@ public class PaymentService {
     private final PaymentRecordRepository payments;
     private final OrderRepository orders;
     private final OperationalResourceRepository resources;
+    private final ConfigurationValidator validator;
 
-    public PaymentService(PaymentRecordRepository payments, OrderRepository orders, OperationalResourceRepository resources) {
+    public PaymentService(PaymentRecordRepository payments, OrderRepository orders, OperationalResourceRepository resources,
+                          ConfigurationValidator validator) {
         this.payments = payments;
         this.orders = orders;
         this.resources = resources;
+        this.validator = validator;
     }
 
     public PaymentResult processPayment(TenantContext context, UUID orderId, String key,
@@ -57,11 +61,17 @@ public class PaymentService {
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
             throw new IllegalStateTransitionException("Đơn hàng không ở trạng thái chờ thanh toán");
         }
+        if (!validator.permits(order.getConfigurationSnapshot(), "PAYMENT_SUCCESS")) {
+            throw new IllegalStateTransitionException("Quy tắc đơn hàng không cho phép thanh toán");
+        }
         if (amount.compareTo(order.getTotalAmount()) != 0) {
             throw new BusinessRuleException("Số tiền thanh toán phải bằng tổng tiền đơn hàng");
         }
 
         if (order.getResourceId() != null) {
+            if (!validator.permits(order.getConfigurationSnapshot(), "RELEASE_RESOURCE")) {
+                throw new IllegalStateTransitionException("Quy tắc bàn/phòng không cho phép trả bàn");
+            }
             OperationalResource resource = resources.findByIdAndTenantIdForUpdate(order.getResourceId(), context.tenantId())
                     .orElseThrow(PaymentService::notFound);
             if (!order.getBranchId().equals(resource.getBranchId()) || resource.getStatus() != ResourceStatus.OCCUPIED

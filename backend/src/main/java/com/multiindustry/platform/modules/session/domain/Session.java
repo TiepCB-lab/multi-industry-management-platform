@@ -39,6 +39,13 @@ public class Session {
     @JdbcTypeCode(SqlTypes.JSON)
     private String pricingSnapshot;
 
+    @Column(name = "configuration_snapshot", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String configurationSnapshot;
+
+    public String getConfigurationSnapshot() { return configurationSnapshot; }
+    public void setConfigurationSnapshot(String configurationSnapshot) { this.configurationSnapshot = configurationSnapshot; }
+
     @Column(name = "start_time", nullable = false)
     private OffsetDateTime startTime;
 

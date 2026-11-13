@@ -10,6 +10,8 @@ import com.multiindustry.platform.modules.configuration.domain.PricingPolicy;
 import com.multiindustry.platform.modules.configuration.domain.PricingStrategyType;
 import com.multiindustry.platform.modules.configuration.domain.RoundingModeType;
 import com.multiindustry.platform.modules.configuration.repository.PricingPolicyRepository;
+import com.multiindustry.platform.modules.configuration.repository.TenantConfigurationRepository;
+import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.configuration.strategy.TimeBasedPricingStrategy;
 import com.multiindustry.platform.modules.order.domain.Order;
 import com.multiindustry.platform.modules.order.domain.OrderStatus;
@@ -39,10 +41,13 @@ public class SessionService {
     private final PricingPolicyRepository policies;
     private final TimeBasedPricingStrategy pricing;
     private final ClockProvider clock;
+    private final TenantConfigurationRepository configurations;
+    private final ConfigurationValidator configurationValidator;
     private final JsonMapper json = JsonMapper.builder().build();
 
     public SessionService(SessionRepository sessions, OperationalResourceRepository resources, OrderService orders,
-            OrderRepository orderRepository, PricingPolicyRepository policies, TimeBasedPricingStrategy pricing, ClockProvider clock) {
+            OrderRepository orderRepository, PricingPolicyRepository policies, TimeBasedPricingStrategy pricing, ClockProvider clock,
+            TenantConfigurationRepository configurations, ConfigurationValidator configurationValidator) {
         this.sessions = sessions;
         this.resources = resources;
         this.orders = orders;
@@ -50,6 +55,8 @@ public class SessionService {
         this.policies = policies;
         this.pricing = pricing;
         this.clock = clock;
+        this.configurations = configurations;
+        this.configurationValidator = configurationValidator;
     }
 
     public Session startSession(UUID resourceId, TenantContext context, UUID branchId) {
@@ -70,6 +77,21 @@ public class SessionService {
             throw new BusinessRuleException("Bảng giá theo thời gian không hợp lệ");
         }
         Session session = new Session();
+        var activeConfig = configurations.findByTenantIdAndStatus(tenantId, "ACTIVE");
+        if (activeConfig.isPresent()) {
+            var config = activeConfig.get();
+            var data = json.readTree(config.getSchemaData());
+            boolean allowed = data.path("enabledModules").path("moduleSessions").asBoolean();
+            boolean resourceAllowed = false;
+            for (var type : data.path("resourceTypes")) {
+                if (resource.getResourceType().name().equals(type.path("code").asText()) && type.path("supportsSession").asBoolean()) resourceAllowed = true;
+            }
+            if (!allowed || !resourceAllowed) throw new IllegalStateTransitionException("Cấu hình không cho phép mở phiên cho bàn/phòng này");
+            session.setConfigurationSnapshot(config.getSchemaData());
+        }
+        if (!configurationValidator.permits(session.getConfigurationSnapshot(), "START_SESSION")) {
+            throw new IllegalStateTransitionException("Quy tắc bàn/phòng không cho phép mở phiên");
+        }
         session.setTenantId(tenantId);
         session.setBranchId(resource.getBranchId());
         session.setResourceId(resourceId);
@@ -78,7 +100,7 @@ public class SessionService {
                 policy.getRatePerUnit(), policy.getUnitDurationMinutes(), policy.getMinimumDurationMinutes(), policy.getRoundingMode())));
         session.setStartTime(clock.now());
         session = sessions.saveAndFlush(session);
-        Order order = orders.createOrder(tenantId, resource.getBranchId(), resourceId, session.getId());
+        Order order = orders.createOrder(tenantId, resource.getBranchId(), resourceId, session.getId(), session.getConfigurationSnapshot());
         session.setOrderId(order.getId());
         resource.occupy(session.getId());
         resources.save(resource);
@@ -87,6 +109,7 @@ public class SessionService {
 
     public Session endSession(UUID id, TenantContext context) {
         Session session = activeLocked(id, context);
+        requireConfiguredTransition(session, "END_SESSION");
         OffsetDateTime now = clock.now();
         TimeWindow window = new TimeWindow(session.getStartTime(), now);
         PriceSnapshot snapshot = json.readValue(session.getPricingSnapshot(), PriceSnapshot.class);
@@ -109,6 +132,7 @@ public class SessionService {
 
     public Session cancelSession(UUID id, TenantContext context) {
         Session session = activeLocked(id, context);
+        requireConfiguredTransition(session, "CANCEL_SESSION");
         if (session.getOrderId() == null) throw new IllegalStateTransitionException("Phiên chưa có đơn hàng");
         Order order = orderRepository.findByIdAndTenantIdForUpdate(session.getOrderId(), context.tenantId()).orElseThrow(SessionService::notFound);
         if (order.getStatus() != OrderStatus.OPEN || !order.getItems().isEmpty()) {
@@ -117,6 +141,9 @@ public class SessionService {
         OperationalResource resource = resources.findByIdAndTenantIdForUpdate(session.getResourceId(), context.tenantId()).orElseThrow(SessionService::notFound);
         if (resource.getStatus() != ResourceStatus.OCCUPIED || !id.equals(resource.getCurrentSessionId())) {
             throw new IllegalStateTransitionException("Bàn/phòng không còn thuộc phiên này");
+        }
+        if (!configurationValidator.permits(session.getConfigurationSnapshot(), "RELEASE_RESOURCE")) {
+            throw new IllegalStateTransitionException("Quy tắc bàn/phòng không cho phép trả bàn");
         }
         orders.cancelOrderForSession(order.getId(), context.tenantId());
         resource.release();
@@ -146,6 +173,12 @@ public class SessionService {
     private static UUID tenant(TenantContext context) {
         if (context == null || context.tenantId() == null) throw notFound();
         return context.tenantId();
+    }
+
+    private void requireConfiguredTransition(Session session, String event) {
+        if (session.getConfigurationSnapshot() != null && !configurationValidator.permits(session.getConfigurationSnapshot(), event)) {
+            throw new IllegalStateTransitionException("Quy tắc phiên không cho phép thao tác này");
+        }
     }
 
     private static void requireAccess(TenantContext context, UUID branchId) {

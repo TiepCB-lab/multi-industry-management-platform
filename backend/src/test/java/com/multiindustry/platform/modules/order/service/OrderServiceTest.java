@@ -9,6 +9,8 @@ import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.modules.catalog.domain.CatalogItem;
 import com.multiindustry.platform.modules.catalog.service.CatalogService;
+import com.multiindustry.platform.modules.configuration.repository.TenantConfigurationRepository;
+import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.order.domain.*;
 import com.multiindustry.platform.modules.order.repository.*;
 import com.multiindustry.platform.modules.resource.domain.*;
@@ -26,7 +28,8 @@ class OrderServiceTest {
     private final CatalogService catalog = mock(CatalogService.class);
     private final OperationalResourceRepository resources = mock(OperationalResourceRepository.class);
     private final BranchRepository branches = mock(BranchRepository.class);
-    private final OrderService service = new OrderService(orders, catalog, resources, branches);
+    private final OrderService service = new OrderService(orders, catalog, resources, branches,
+            mock(TenantConfigurationRepository.class), new ConfigurationValidator());
     private final UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), orderId = UUID.randomUUID();
     private final TenantContext context = new TenantContext(tenant, List.of(branch), branch, UUID.randomUUID(), "staff", List.of());
     private Order order;
