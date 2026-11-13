@@ -1,0 +1,46 @@
+# Configuration API: phiên và FSM
+
+Các endpoint dùng JWT; tạo nháp, kích hoạt và rollback yêu cầu `ROLE_BUSINESS_OWNER`. Đọc cấu hình ACTIVE cho phép owner và branch manager. Tenant được lấy từ JWT.
+
+`POST /api/v1/configurations/drafts` nhận ví dụ:
+
+```json
+{
+  "version": "v1.0",
+  "schemaData": {
+    "enabledModules": { "moduleSessions": true },
+    "resourceTypes": [
+      {
+        "code": "TABLE_BILLIARDS",
+        "supportsSession": true,
+        "defaultPricingPolicyId": "00000000-0000-0000-0000-000000000001"
+      }
+    ],
+    "fsmRules": [
+      { "from": "ACTIVE", "event": "END_SESSION", "to": "COMPLETED" },
+      { "from": "ACTIVE", "event": "CANCEL_SESSION", "to": "CANCELLED" }
+    ]
+  }
+}
+```
+
+Thay UUID ví dụ bằng bảng giá `TIME_BASED` đang hoạt động, thuộc cùng tenant. `END_SESSION` bắt buộc khi bật phiên; `CANCEL_SESSION` là tùy chọn. `TABLE_BILLIARDS`, `ROOM_KARAOKE` hỗ trợ phiên; `TABLE_FNB` không hỗ trợ phiên. Mỗi rule chỉ gồm `from`, `event`, `to`. Nghiệp vụ thực thi guard và tác động phụ trong code, không nhận script hoặc action tùy ý.
+
+Ngoài hai sự kiện phiên trong ví dụ, cấu hình có thể khai báo các sự kiện sau:
+
+| Nhóm | Event | From → To |
+| --- | --- | --- |
+| Đơn | `MODIFY_ITEMS` | `OPEN` → `OPEN` |
+| Đơn | `CHECKOUT_REQUEST` | `OPEN` → `PENDING_PAYMENT` |
+| Đơn | `PAYMENT_SUCCESS` | `PENDING_PAYMENT` → `COMPLETED` |
+| Đơn | `CANCEL_ORDER` | `OPEN` → `CANCELLED` |
+| Bàn/phòng | `START_SESSION`, `ASSIGN_ORDER` | `AVAILABLE` → `OCCUPIED` |
+| Bàn/phòng | `RELEASE_RESOURCE` | `OCCUPIED` → `AVAILABLE` |
+| Bàn/phòng | `SET_MAINTENANCE` / `SET_AVAILABLE` | `AVAILABLE` → `MAINTENANCE` / `MAINTENANCE` → `AVAILABLE` |
+| Bàn/phòng | `RESERVE_RESOURCE` / `CANCEL_RESERVATION` | `AVAILABLE` → `RESERVED` / `RESERVED` → `AVAILABLE` |
+
+Khi khai báo nhóm đơn, phải có `MODIFY_ITEMS`, `CHECKOUT_REQUEST`, `PAYMENT_SUCCESS`; nếu cho hủy phiên thì cũng phải có `CANCEL_ORDER`. Khi khai báo nhóm bàn/phòng, phải có `START_SESSION`, `ASSIGN_ORDER`, `RELEASE_RESOURCE`, `SET_AVAILABLE`, `CANCEL_RESERVATION`; `SET_MAINTENANCE` và `RESERVE_RESOURCE` là tùy chọn. Các đường thoát bắt buộc giúp tránh cấu hình làm kẹt giao dịch hoặc bàn. Nếu cấu hình cũ không có rule nào của một nhóm đơn hoặc bàn/phòng, nhóm đó tiếp tục dùng hành vi cũ trong code.
+
+`POST /api/v1/configurations/{id}/activate` kích hoạt bản DRAFT; `POST /api/v1/configurations/rollback/{version}` khôi phục bản ARCHIVED. `GET /api/v1/configurations/active` đọc bản ACTIVE. Không có API sửa nội dung bản đã tạo: tạo phiên bản mới để thay đổi.
+
+Khi có cấu hình ACTIVE, chỉ loại tài nguyên được bật mới mở được phiên; phiên và đơn liên kết dùng cùng snapshot quy tắc tại thời điểm mở. Đơn bán lẻ độc lập cũng lưu cấu hình khi tạo; thanh toán và trả bàn dùng snapshot của đơn. Đổi trạng thái bàn rảnh dùng cấu hình ACTIVE hiện tại. Bảng giá thực tế lấy từ tài nguyên và được snapshot riêng. Với tenant chưa có cấu hình ACTIVE, hoặc giao dịch đã tồn tại trước migration, hệ thống tiếp tục dùng hành vi cũ. Những chuyển đổi chưa có luồng nghiệp vụ trong backend, như mở lại đơn, chưa được nhận trong allowlist.
