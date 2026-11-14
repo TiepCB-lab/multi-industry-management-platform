@@ -32,21 +32,44 @@ def generate_dim_dates(start_date=None, end_date=None):
         })
     return pd.DataFrame(records)
 
-def transform_daily_revenue(orders_df):
+def transform_daily_revenue(orders_df, tz="Asia/Ho_Chi_Minh"):
     """
     Biến đổi và tổng hợp doanh thu hàng ngày theo chi nhánh (fact_daily_revenue).
+    - Chỉ tổng hợp các đơn hàng hoàn tất COMPLETED (bỏ qua OPEN/PENDING_PAYMENT/DRAFT).
+    - Thống kê đơn hủy CANCELLED trong cancelled_orders_count nhưng không tính vào doanh thu.
+    - Tách biệt rõ ràng product_revenue (món ăn/uống) và time_service_revenue (cước giờ).
+    - Thống nhất xử lý thuế (tax_amount) và giảm giá (discount_amount).
+    - Chuẩn hóa ngày theo múi giờ tz (mặc định Asia/Ho_Chi_Minh) để tránh lệch ngày do UTC.
     """
     if orders_df.empty:
         logger.info("Không có dữ liệu đơn hàng để biến đổi doanh thu.")
         return pd.DataFrame()
 
     df = orders_df.copy()
-    df["created_at"] = pd.to_datetime(df["created_at"])
-    df["date_key"] = df["created_at"].dt.strftime("%Y%m%d").astype(int)
+
+    # Chuẩn hóa múi giờ và sinh date_key
+    created_at = pd.to_datetime(df["created_at"])
+    if tz:
+        if created_at.dt.tz is None:
+            created_at = created_at.dt.tz_localize("UTC").dt.tz_convert(tz)
+        else:
+            created_at = created_at.dt.tz_convert(tz)
+    df["date_key"] = created_at.dt.strftime("%Y%m%d").astype(int)
 
     # Đảm bảo các cột số học có kiểu float chuẩn
     for col in ["subtotal", "time_charge", "tax_amount", "discount_amount", "total_amount"]:
-        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        else:
+            df[col] = 0.0
+
+    # Lọc chỉ các trạng thái đơn có ý nghĩa thống kê (COMPLETED hoặc CANCELLED)
+    # Bỏ qua OPEN, PENDING_PAYMENT chưa hoàn thành
+    if "status" in df.columns:
+        df = df[df["status"].isin(["COMPLETED", "CANCELLED"])]
+        if df.empty:
+            logger.info("Không có đơn hàng COMPLETED hoặc CANCELLED để biến đổi.")
+            return pd.DataFrame()
 
     # Nhóm theo tenant_id, branch_id, date_key
     grouped = df.groupby(["tenant_id", "branch_id", "date_key"])
@@ -56,27 +79,39 @@ def transform_daily_revenue(orders_df):
         completed = group[group["status"] == "COMPLETED"]
         cancelled = group[group["status"] == "CANCELLED"]
 
-        total_rev = completed["total_amount"].sum()
-        prod_rev = completed["subtotal"].sum()
-        time_rev = completed["time_charge"].sum()
         completed_count = len(completed)
         cancelled_count = len(cancelled)
-        avg_order = (total_rev / completed_count) if completed_count > 0 else 0.0
+
+        if completed_count == 0 and cancelled_count == 0:
+            continue
+
+        prod_rev = float(completed["subtotal"].sum())
+        time_rev = float(completed["time_charge"].sum())
+        tax_total = float(completed["tax_amount"].sum())
+        disc_total = float(completed["discount_amount"].sum())
+
+        # Thống nhất tổng doanh thu: ưu tiên total_amount từ đơn; nếu 0 thì tính từ subtotal + time + tax - disc
+        if "total_amount" in completed.columns and (completed["total_amount"] != 0).any():
+            total_rev = float(completed["total_amount"].sum())
+        else:
+            total_rev = prod_rev + time_rev + tax_total - disc_total
 
         # Data Quality Check: Không chấp nhận doanh thu âm
         if total_rev < 0:
             logger.warning("Cảnh báo Data Quality: Doanh thu âm phát hiện tại chi nhánh %s ngày %s", branch_id, date_key)
             total_rev = 0.0
 
+        avg_order = (total_rev / completed_count) if completed_count > 0 else 0.0
+
         results.append({
-            "date_key": date_key,
+            "date_key": int(date_key),
             "tenant_id": tenant_id,
             "branch_id": branch_id,
             "total_revenue": round(total_rev, 2),
             "product_revenue": round(prod_rev, 2),
             "time_service_revenue": round(time_rev, 2),
-            "completed_orders_count": completed_count,
-            "cancelled_orders_count": cancelled_count,
+            "completed_orders_count": int(completed_count),
+            "cancelled_orders_count": int(cancelled_count),
             "average_order_value": round(avg_order, 2),
             "updated_at": datetime.now()
         })
@@ -85,11 +120,13 @@ def transform_daily_revenue(orders_df):
     logger.info("Đã biến đổi %d bản ghi fact_daily_revenue", len(revenue_fact_df))
     return revenue_fact_df
 
-def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
+def transform_resource_utilization(sessions_df, available_hours_per_day=16.0, tz="Asia/Ho_Chi_Minh"):
     """
     Tính toán tỷ lệ lấp đầy bàn/phòng trong ngày (fact_resource_utilization).
-    Hỗ trợ chia nhỏ phiên sử dụng qua đêm/qua ngày (cross-midnight split).
-    Chỉ tổng hợp các phiên hợp lệ đã hoàn thành (COMPLETED).
+    - Chuẩn hóa thời gian bắt đầu và kết thúc theo múi giờ tz (mặc định Asia/Ho_Chi_Minh).
+    - Chia nhỏ phiên sử dụng qua đêm/qua ngày (cross-midnight split) theo nửa đêm giờ địa phương.
+    - Chỉ tổng hợp các phiên hợp lệ đã hoàn thành (COMPLETED).
+    - Tránh đếm trùng session_count và chặn trần occupancy_rate ở mức 100%.
     """
     if sessions_df.empty:
         logger.info("Không có dữ liệu phiên sử dụng để biến đổi.")
@@ -107,12 +144,24 @@ def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
     # Xử lý từng phiên: tách lát cắt theo ngày (cross-midnight handling)
     slices = []
     for _, row in df.iterrows():
-        start_ts = pd.to_datetime(row["start_time"])
-        if pd.isna(start_ts):
+        start_raw = row["start_time"]
+        if pd.isna(start_raw):
             continue
+
+        start_ts = pd.to_datetime(start_raw)
+        if tz:
+            if start_ts.tzinfo is None:
+                start_ts = start_ts.tz_localize("UTC").tz_convert(tz)
+            else:
+                start_ts = start_ts.tz_convert(tz)
 
         if "end_time" in row and pd.notna(row["end_time"]):
             end_ts = pd.to_datetime(row["end_time"])
+            if tz:
+                if end_ts.tzinfo is None:
+                    end_ts = end_ts.tz_localize("UTC").tz_convert(tz)
+                else:
+                    end_ts = end_ts.tz_convert(tz)
         else:
             dur = float(row.get("duration_minutes", 0))
             end_ts = start_ts + pd.Timedelta(minutes=dur)
@@ -177,7 +226,7 @@ def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
     logger.info("Đã biến đổi %d bản ghi fact_resource_utilization", len(util_fact_df))
     return util_fact_df
 
-def transform_product_sales(order_items_df, orders_df):
+def transform_product_sales(order_items_df, orders_df, tz="Asia/Ho_Chi_Minh"):
     """
     Tính toán lượng bán và doanh thu theo từng mặt hàng (fact_product_sales_daily).
     """
@@ -201,9 +250,14 @@ def transform_product_sales(order_items_df, orders_df):
     if merged.empty:
         return pd.DataFrame()
 
-    # Dùng ngày tạo đơn hàng (order_created_at) làm date_key — nhất quán với fact_daily_revenue
-    merged["order_created_at"] = pd.to_datetime(merged["order_created_at"])
-    merged["date_key"] = merged["order_created_at"].dt.strftime("%Y%m%d").astype(int)
+    # Dùng ngày tạo đơn hàng (order_created_at) làm date_key theo múi giờ tz
+    order_created_at = pd.to_datetime(merged["order_created_at"])
+    if tz:
+        if order_created_at.dt.tz is None:
+            order_created_at = order_created_at.dt.tz_localize("UTC").dt.tz_convert(tz)
+        else:
+            order_created_at = order_created_at.dt.tz_convert(tz)
+    merged["date_key"] = order_created_at.dt.strftime("%Y%m%d").astype(int)
     merged["quantity"] = pd.to_numeric(merged["quantity"], errors="coerce").fillna(0)
     merged["total_price"] = pd.to_numeric(merged["total_price"], errors="coerce").fillna(0.0)
 
@@ -216,7 +270,7 @@ def transform_product_sales(order_items_df, orders_df):
         total_sales = round(float(group["total_price"].sum()), 2)
 
         results.append({
-            "date_key": date_key,
+            "date_key": int(date_key),
             "tenant_id": tenant_id,
             "branch_id": branch_id,
             "catalog_item_id": catalog_item_id,

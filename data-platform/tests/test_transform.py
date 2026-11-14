@@ -35,6 +35,7 @@ except ImportError:
 
 import pandas as pd
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 
 def make_orders(**overrides):
@@ -174,6 +175,52 @@ class TestDailyRevenue(unittest.TestCase):
         result = transform_daily_revenue(orders)
         self.assertEqual(result.iloc[0]["date_key"], 20261112)
 
+    def test_tax_and_discount_unification(self):
+        # Đơn hàng có subtotal=100.000, time_charge=50.000, tax=15.000, discount=10.000 -> total=155.000
+        orders = make_orders(
+            subtotal=[100000.0],
+            time_charge=[50000.0],
+            tax_amount=[15000.0],
+            discount_amount=[10000.0],
+            total_amount=[155000.0],
+            status=["COMPLETED"]
+        )
+        result = transform_daily_revenue(orders)
+        self.assertEqual(len(result), 1)
+        row = result.iloc[0]
+        self.assertEqual(row["product_revenue"], 100000.0)
+        self.assertEqual(row["time_service_revenue"], 50000.0)
+        self.assertEqual(row["total_revenue"], 155000.0)
+        self.assertEqual(row["average_order_value"], 155000.0)
+
+    def test_open_and_pending_orders_excluded(self):
+        # Chỉ COMPLETED và CANCELLED được xử lý; OPEN/PENDING_PAYMENT không được tính
+        orders = pd.concat([
+            make_orders(order_id=["ord-001"], status=["OPEN"], total_amount=[50000.0]),
+            make_orders(order_id=["ord-002"], status=["PENDING_PAYMENT"], total_amount=[80000.0]),
+        ], ignore_index=True)
+        result = transform_daily_revenue(orders)
+        self.assertTrue(result.empty)
+
+    def test_vietnam_timezone_date_key_conversion(self):
+        # 17:30 UTC ngày 13/11 = 00:30 ngày 14/11 giờ VN -> date_key phải là 20261114
+        order_late = make_orders(
+            order_id=["ord-late"],
+            created_at=[datetime(2026, 11, 13, 17, 30, 0, tzinfo=timezone.utc)],
+            total_amount=[120000.0]
+        )
+        result_late = transform_daily_revenue(order_late)
+        self.assertEqual(result_late.iloc[0]["date_key"], 20261114)
+
+        # 16:30 UTC ngày 13/11 = 23:30 ngày 13/11 giờ VN -> date_key phải là 20261113
+        order_early = make_orders(
+            order_id=["ord-early"],
+            created_at=[datetime(2026, 11, 13, 16, 30, 0, tzinfo=timezone.utc)],
+            total_amount=[120000.0]
+        )
+        result_early = transform_daily_revenue(order_early)
+        self.assertEqual(result_early.iloc[0]["date_key"], 20261113)
+
 
 class TestProductSales(unittest.TestCase):
 
@@ -260,12 +307,30 @@ class TestResourceUtilization(unittest.TestCase):
         self.assertEqual(result.iloc[0]["session_count"], 1)
 
     def test_cross_midnight_session_split(self):
-        # Phiên qua ngày: từ 22:30 ngày 13 đến 01:30 ngày 14 (tổng 180 phút = 3 giờ)
+        # Phiên qua ngày theo giờ Việt Nam: từ 22:30 ngày 13 đến 01:30 ngày 14 (tổng 180 phút = 3 giờ)
         # Tách thành: ngày 13 = 90 phút (1.5h), ngày 14 = 90 phút (1.5h)
         sessions = make_sessions(
             session_id=["ses-midnight"],
-            start_time=[datetime(2026, 11, 13, 22, 30, 0, tzinfo=timezone.utc)],
-            end_time=[datetime(2026, 11, 14, 1, 30, 0, tzinfo=timezone.utc)],
+            start_time=[datetime(2026, 11, 13, 22, 30, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))],
+            end_time=[datetime(2026, 11, 14, 1, 30, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))],
+            duration_minutes=[180]
+        )
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 2)
+        row13 = result[result["date_key"] == 20261113].iloc[0]
+        row14 = result[result["date_key"] == 20261114].iloc[0]
+        self.assertEqual(row13["total_occupied_hours"], 1.5)
+        self.assertEqual(row14["total_occupied_hours"], 1.5)
+        self.assertEqual(row13["session_count"], 1)
+        self.assertEqual(row14["session_count"], 1)
+
+    def test_vietnam_timezone_cross_midnight_from_utc(self):
+        # Timestamps từ DB Postgres lưu UTC: 15:30 UTC (= 22:30 VN) đến 18:30 UTC (= 01:30 VN hôm sau)
+        # Tại UTC vẫn là ngày 13, nhưng khi chuyển múi giờ Asia/Ho_Chi_Minh phải tách đúng 2 ngày
+        sessions = make_sessions(
+            session_id=["ses-utc-db"],
+            start_time=[datetime(2026, 11, 13, 15, 30, 0, tzinfo=timezone.utc)],
+            end_time=[datetime(2026, 11, 13, 18, 30, 0, tzinfo=timezone.utc)],
             duration_minutes=[180]
         )
         result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
@@ -278,15 +343,32 @@ class TestResourceUtilization(unittest.TestCase):
         self.assertEqual(row14["session_count"], 1)
 
     def test_occupancy_rate_clamped_at_100(self):
-        # Nếu tổng số giờ sử dụng vượt quá available_hours, tỷ lệ lấp đầy tối đa 100%
+        # Nếu tổng số giờ sử dụng vượt quá available_hours trong cùng ngày, tỷ lệ lấp đầy tối đa 100%
+        # Chơi 18 giờ (1080 phút) từ 05:00 đến 23:00 cùng ngày trong giờ địa phương
         sessions = make_sessions(
-            duration_minutes=[1200],  # 20 giờ
-            start_time=[datetime(2026, 11, 13, 0, 0, 0, tzinfo=timezone.utc)],
-            end_time=[datetime(2026, 11, 13, 20, 0, 0, tzinfo=timezone.utc)],
+            duration_minutes=[1080],
+            start_time=[datetime(2026, 11, 13, 5, 0, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))],
+            end_time=[datetime(2026, 11, 13, 23, 0, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))],
         )
         result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
         self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["total_occupied_hours"], 18.0)
         self.assertEqual(result.iloc[0]["occupancy_rate_percentage"], 100.0)
+
+    def test_no_duplicate_sessions_in_occupancy(self):
+        # Cùng 1 session với 2 bản ghi hoặc 2 lát cắt trong cùng 1 ngày không được nhân đôi session_count
+        sessions = pd.concat([
+            make_sessions(session_id=["ses-same"], duration_minutes=[30],
+                          start_time=[datetime(2026, 11, 13, 8, 0, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))],
+                          end_time=[datetime(2026, 11, 13, 8, 30, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))]),
+            make_sessions(session_id=["ses-same"], duration_minutes=[45],
+                          start_time=[datetime(2026, 11, 13, 9, 0, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))],
+                          end_time=[datetime(2026, 11, 13, 9, 45, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))]),
+        ], ignore_index=True)
+        result = transform_resource_utilization(sessions)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["session_count"], 1)
+        self.assertEqual(result.iloc[0]["total_occupied_hours"], 1.25)
 
     def test_multiple_resources_separate_grain(self):
         # Hai bàn khác nhau trong cùng một ngày tạo ra 2 bản ghi riêng
