@@ -88,40 +88,88 @@ def transform_daily_revenue(orders_df):
 def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
     """
     Tính toán tỷ lệ lấp đầy bàn/phòng trong ngày (fact_resource_utilization).
+    Hỗ trợ chia nhỏ phiên sử dụng qua đêm/qua ngày (cross-midnight split).
+    Chỉ tổng hợp các phiên hợp lệ đã hoàn thành (COMPLETED).
     """
     if sessions_df.empty:
         logger.info("Không có dữ liệu phiên sử dụng để biến đổi.")
         return pd.DataFrame()
 
     df = sessions_df.copy()
-    df["start_time"] = pd.to_datetime(df["start_time"])
-    df["date_key"] = df["start_time"].dt.strftime("%Y%m%d").astype(int)
-    df["duration_minutes"] = pd.to_numeric(df["duration_minutes"], errors="coerce").fillna(0)
 
-    grouped = df.groupby(["resource_id", "date_key"])
+    # Lọc các phiên đã hoàn tất COMPLETED (bỏ qua CANCELLED / ACTIVE)
+    if "status" in df.columns:
+        df = df[df["status"] == "COMPLETED"]
+        if df.empty:
+            logger.info("Không có phiên COMPLETED nào để tổng hợp utilization.")
+            return pd.DataFrame()
+
+    # Xử lý từng phiên: tách lát cắt theo ngày (cross-midnight handling)
+    slices = []
+    for _, row in df.iterrows():
+        start_ts = pd.to_datetime(row["start_time"])
+        if pd.isna(start_ts):
+            continue
+
+        if "end_time" in row and pd.notna(row["end_time"]):
+            end_ts = pd.to_datetime(row["end_time"])
+        else:
+            dur = float(row.get("duration_minutes", 0))
+            end_ts = start_ts + pd.Timedelta(minutes=dur)
+
+        if end_ts <= start_ts:
+            continue
+
+        session_id = row.get("session_id", row.get("id"))
+        tenant_id = row["tenant_id"]
+        branch_id = row["branch_id"]
+        resource_id = row["resource_id"]
+
+        cur = start_ts
+        while cur < end_ts:
+            next_midnight = cur.normalize() + pd.Timedelta(days=1)
+            slice_end = min(end_ts, next_midnight)
+            slice_minutes = (slice_end - cur).total_seconds() / 60.0
+            date_key = int(cur.strftime("%Y%m%d"))
+
+            slices.append({
+                "tenant_id": tenant_id,
+                "branch_id": branch_id,
+                "resource_id": resource_id,
+                "session_id": session_id,
+                "date_key": date_key,
+                "occupied_minutes": slice_minutes
+            })
+            cur = slice_end
+
+    if not slices:
+        return pd.DataFrame()
+
+    slices_df = pd.DataFrame(slices)
+    grouped = slices_df.groupby(["tenant_id", "branch_id", "resource_id", "date_key"])
     results = []
 
-    for (resource_id, date_key), group in grouped:
-        tenant_id = group["tenant_id"].iloc[0]
-        branch_id = group["branch_id"].iloc[0]
-        session_count = len(group)
-        total_minutes = group["duration_minutes"].sum()
+    for (tenant_id, branch_id, resource_id, date_key), group in grouped:
+        total_minutes = group["occupied_minutes"].sum()
         occupied_hours = round(total_minutes / 60.0, 2)
+        session_count = group["session_id"].nunique() if group["session_id"].notna().any() else len(group)
 
         # Tính tỷ lệ phần trăm lấp đầy
-        occupancy_rate = round((occupied_hours / available_hours_per_day) * 100.0, 2)
-        if occupancy_rate > 100.0:
-            occupancy_rate = 100.0
+        if available_hours_per_day > 0:
+            occupancy_rate = round((occupied_hours / available_hours_per_day) * 100.0, 2)
+            occupancy_rate = max(0.0, min(100.0, occupancy_rate))
+        else:
+            occupancy_rate = 0.0
 
         results.append({
-            "date_key": date_key,
+            "date_key": int(date_key),
             "tenant_id": tenant_id,
             "branch_id": branch_id,
             "resource_id": resource_id,
-            "total_available_hours": available_hours_per_day,
-            "total_occupied_hours": occupied_hours,
-            "occupancy_rate_percentage": occupancy_rate,
-            "session_count": session_count,
+            "total_available_hours": float(available_hours_per_day),
+            "total_occupied_hours": float(occupied_hours),
+            "occupancy_rate_percentage": float(occupancy_rate),
+            "session_count": int(session_count),
             "updated_at": datetime.now()
         })
 
