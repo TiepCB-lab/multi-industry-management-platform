@@ -7,7 +7,7 @@ Thư mục chứa toàn bộ kiểm thử đơn vị và kiểm thử tích hợ
 ```
 data-platform/tests/
 ├── __init__.py
-├── test_transform.py      # Kiểm tra logic biến đổi doanh thu (fact_daily_revenue) và mặt hàng (fact_product_sales_daily)
+├── test_transform.py      # Kiểm tra logic biến đổi doanh thu (fact_daily_revenue), hiệu suất khai thác tài nguyên (fact_resource_utilization) và mặt hàng (fact_product_sales_daily)
 └── README.md
 ```
 

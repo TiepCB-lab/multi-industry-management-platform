@@ -21,12 +21,14 @@ for p in (DATA_PLATFORM_DIR, PIPELINE_DIR):
 try:
     from pipeline.transform import (  # type: ignore[import-not-found]
         transform_daily_revenue,
+        transform_resource_utilization,
         transform_product_sales,
         generate_dim_dates,
     )
 except ImportError:
     from transform import (  # type: ignore[import-not-found]
         transform_daily_revenue,
+        transform_resource_utilization,
         transform_product_sales,
         generate_dim_dates,
     )
@@ -64,6 +66,26 @@ def make_items(**overrides):
         "quantity":           [2],
         "total_price":        [170000.0],
         "created_at":         [datetime(2026, 11, 13, 10, 0, 0, tzinfo=timezone.utc)],
+    }
+    defaults.update(overrides)
+    return pd.DataFrame(defaults)
+
+
+def make_sessions(**overrides):
+    defaults = {
+        "session_id":        ["ses-001"],
+        "tenant_id":         ["tenant-A"],
+        "branch_id":         ["branch-01"],
+        "resource_id":       ["res-bida-01"],
+        "order_id":          ["ord-001"],
+        "pricing_policy_id": ["pol-001"],
+        "start_time":        [datetime(2026, 11, 13, 14, 0, 0, tzinfo=timezone.utc)],
+        "end_time":          [datetime(2026, 11, 13, 15, 15, 0, tzinfo=timezone.utc)],
+        "duration_minutes":  [75],
+        "time_charge":       [75000.0],
+        "status":            ["COMPLETED"],
+        "created_at":        [datetime(2026, 11, 13, 14, 0, 0, tzinfo=timezone.utc)],
+        "updated_at":        [datetime(2026, 11, 13, 15, 15, 0, tzinfo=timezone.utc)],
     }
     defaults.update(overrides)
     return pd.DataFrame(defaults)
@@ -208,6 +230,75 @@ class TestProductSales(unittest.TestCase):
     def test_empty_inputs_return_empty(self):
         self.assertTrue(transform_product_sales(pd.DataFrame(), make_orders()).empty)
         self.assertTrue(transform_product_sales(make_items(), pd.DataFrame()).empty)
+
+
+class TestResourceUtilization(unittest.TestCase):
+
+    def test_basic_entertainment_ac02_grain(self):
+        # AC-02: Chơi 1 giờ 15 phút = 75 phút = 1.25 giờ trên bàn Bida 01
+        sessions = make_sessions()
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 1)
+        row = result.iloc[0]
+        self.assertEqual(row["date_key"], 20261113)
+        self.assertEqual(row["resource_id"], "res-bida-01")
+        self.assertEqual(row["total_occupied_hours"], 1.25)
+        self.assertEqual(row["total_available_hours"], 16.0)
+        # 1.25 / 16.0 * 100 = 7.8125 -> 7.81%
+        self.assertAlmostEqual(row["occupancy_rate_percentage"], 7.81, places=2)
+        self.assertEqual(row["session_count"], 1)
+
+    def test_cancelled_sessions_excluded(self):
+        # Phiên CANCELLED không được tính vào occupied hours
+        sessions = pd.concat([
+            make_sessions(session_id=["ses-001"], status=["COMPLETED"], duration_minutes=[75]),
+            make_sessions(session_id=["ses-002"], status=["CANCELLED"], duration_minutes=[30]),
+        ], ignore_index=True)
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["total_occupied_hours"], 1.25)
+        self.assertEqual(result.iloc[0]["session_count"], 1)
+
+    def test_cross_midnight_session_split(self):
+        # Phiên qua ngày: từ 22:30 ngày 13 đến 01:30 ngày 14 (tổng 180 phút = 3 giờ)
+        # Tách thành: ngày 13 = 90 phút (1.5h), ngày 14 = 90 phút (1.5h)
+        sessions = make_sessions(
+            session_id=["ses-midnight"],
+            start_time=[datetime(2026, 11, 13, 22, 30, 0, tzinfo=timezone.utc)],
+            end_time=[datetime(2026, 11, 14, 1, 30, 0, tzinfo=timezone.utc)],
+            duration_minutes=[180]
+        )
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 2)
+        row13 = result[result["date_key"] == 20261113].iloc[0]
+        row14 = result[result["date_key"] == 20261114].iloc[0]
+        self.assertEqual(row13["total_occupied_hours"], 1.5)
+        self.assertEqual(row14["total_occupied_hours"], 1.5)
+        self.assertEqual(row13["session_count"], 1)
+        self.assertEqual(row14["session_count"], 1)
+
+    def test_occupancy_rate_clamped_at_100(self):
+        # Nếu tổng số giờ sử dụng vượt quá available_hours, tỷ lệ lấp đầy tối đa 100%
+        sessions = make_sessions(
+            duration_minutes=[1200],  # 20 giờ
+            start_time=[datetime(2026, 11, 13, 0, 0, 0, tzinfo=timezone.utc)],
+            end_time=[datetime(2026, 11, 13, 20, 0, 0, tzinfo=timezone.utc)],
+        )
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["occupancy_rate_percentage"], 100.0)
+
+    def test_multiple_resources_separate_grain(self):
+        # Hai bàn khác nhau trong cùng một ngày tạo ra 2 bản ghi riêng
+        sessions = pd.concat([
+            make_sessions(session_id=["ses-001"], resource_id=["res-bida-01"]),
+            make_sessions(session_id=["ses-002"], resource_id=["res-bida-02"]),
+        ], ignore_index=True)
+        result = transform_resource_utilization(sessions)
+        self.assertEqual(len(result), 2)
+
+    def test_empty_sessions_returns_empty(self):
+        self.assertTrue(transform_resource_utilization(pd.DataFrame()).empty)
 
 
 class TestGenerateDimDates(unittest.TestCase):
