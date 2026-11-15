@@ -19,6 +19,8 @@
 | **Pricing Policy** | Chính sách giá | Tập hợp quy tắc xác định cách tính tiền cho sản phẩm hoặc tài nguyên theo thời gian (đơn vị block, giờ cao điểm, làm tròn). |
 | **Industry Template** | Mẫu cấu hình ngành | Bộ cấu hình chuẩn cho từng ngành nghề (F&B, Bi-a, Karaoke) chứa các module bật sẵn, danh sách tài nguyên và quy trình chuẩn. |
 
+**Quy tắc phạm vi đã chốt:** một tenant thí điểm thuộc một trong ba loại hình: `FNB_RESTAURANT` → `TABLE_FNB`, `ENTERTAINMENT_BILLIARDS` → `TABLE_BILLIARDS`, `ENTERTAINMENT_KARAOKE` → `ROOM_KARAOKE`. Danh mục đồ ăn, thức uống dùng chung giữa các loại hình. Khách sạn chưa thuộc phạm vi. Ràng buộc này là yêu cầu cần triển khai và kiểm thử; không suy ra backend hiện tại đã từ chối mọi cấu hình hoặc tài nguyên sai ngành. Tham chiếu [phạm vi và yêu cầu](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026).
+
 ---
 
 ## 2. Phân Định Ranh Giới Ngữ Cảnh (Bounded Contexts)

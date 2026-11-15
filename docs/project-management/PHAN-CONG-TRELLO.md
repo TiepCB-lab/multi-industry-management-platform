@@ -4,7 +4,7 @@ Board: https://trello.com/b/VUG52uno
 
 TV1: Bảo Tiệp Cù (@botipcu). TV2: Âu Nguyễn (@aunguyn3). Dùng Members trên từng thẻ; mỗi thẻ một người chịu trách nhiệm chính. Các ngày bên dưới thuộc năm 2026, là lịch dự kiến.
 
-## Bảo Tiệp Cù — 24 thẻ
+## Bảo Tiệp Cù — 26 thẻ
 
 | Thẻ | Bắt đầu | Hạn | Gán trên Trello |
 |---|---|---|---|
@@ -23,6 +23,8 @@ TV1: Bảo Tiệp Cù (@botipcu). TV2: Âu Nguyễn (@aunguyn3). Dùng Members t
 | [Chặn hai người mở cùng một bàn](https://trello.com/c/9puUPMJO) | 18/11 | 19/11 | Cần gán |
 | [Kích hoạt cấu hình và kiểm tra FSM](https://trello.com/c/amRGDL1w) | 20/11 | 23/11 | Cần gán |
 | [Kết nối cấu hình và dashboard quản trị](https://trello.com/c/0zTu0rj0) | 24/11 | 25/11 | Cần gán |
+| [Chặn bàn/phòng sai ngành](https://trello.com/c/7KGnh1j0) | 16/11 | 19/11 | Đã gán · Bổ sung sau rà soát ngành |
+| [Hiển thị bàn/phòng theo ngành](https://trello.com/c/BZLEJxhX) | 20/11 | 23/11 | Đã gán · Sau backend theo ngành |
 | [Đối soát doanh thu OLTP và analytics](https://trello.com/c/LAP5fa3p) | 26/11 | 27/11 | Cần gán |
 | [Kiểm tra quyền và dashboard sau tích hợp](https://trello.com/c/qjQksiKH) | 30/11 | 01/12 | Cần gán |
 | [Chạy kiểm thử A–N và đo hiệu năng](https://trello.com/c/jlZZBCTN) | 02/12 | 03/12 | Cần gán |
@@ -33,7 +35,7 @@ TV1: Bảo Tiệp Cù (@botipcu). TV2: Âu Nguyễn (@aunguyn3). Dùng Members t
 | [Chuyển phiên sang bàn khác](https://trello.com/c/vgnidu9y) | — | — | Cần gán · Mở rộng, chưa cam kết |
 | [Quản lý nhân sự bằng API](https://trello.com/c/EUNXI2Cb) | — | — | Cần gán · Mở rộng, chưa cam kết |
 
-## Âu Nguyễn — 16 thẻ
+## Âu Nguyễn — 17 thẻ
 
 | Thẻ | Bắt đầu | Hạn | Gán trên Trello |
 |---|---|---|---|
@@ -48,6 +50,7 @@ TV1: Bảo Tiệp Cù (@botipcu). TV2: Âu Nguyễn (@aunguyn3). Dùng Members t
 | [Kiểm thử bi-a/karaoke và dữ liệu sử dụng](https://trello.com/c/mnSvKx90) | 18/11 | 19/11 | Cần gán |
 | [Tính doanh thu và hiệu suất trong ETL](https://trello.com/c/FAGC2qUe) | 20/11 | 23/11 | Cần gán |
 | [Trích xuất tăng dần và kiểm tra dữ liệu](https://trello.com/c/F8QVbHRf) | 24/11 | 25/11 | Cần gán |
+| [Kiểm thử dữ liệu theo ngành](https://trello.com/c/siY8pvRD) | 24/11 | 26/11 | Đã gán · Phối hợp review backend |
 | [Chạy ETL lặp lại không nhân số liệu](https://trello.com/c/fYxvbZsN) | 26/11 | 27/11 | Cần gán |
 | [Cung cấp API báo cáo và nối ReportsPage](https://trello.com/c/X9ZRgCRE) | 30/11 | 01/12 | Cần gán |
 | [Nghiệm thu F&B, bi-a và karaoke](https://trello.com/c/iaKdcy6K) | 02/12 | 03/12 | Cần gán |

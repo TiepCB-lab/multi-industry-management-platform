@@ -2,6 +2,8 @@
 
 Các endpoint dùng JWT; tạo nháp, kích hoạt và rollback yêu cầu `ROLE_BUSINESS_OWNER`. Đọc cấu hình ACTIVE cho phép owner và branch manager. Tenant được lấy từ JWT.
 
+**Khoảng trống nghiệp vụ đang xử lý:** mỗi tenant thí điểm chỉ dùng loại tài nguyên thuộc ngành của mình: F&B → `TABLE_FNB`, bi-a → `TABLE_BILLIARDS`, karaoke → `ROOM_KARAOKE`. Validator hiện tại kiểm tra tập mã và quy tắc phiên, nhưng chưa áp dụng đầy đủ ràng buộc ngành này. Xem [phạm vi](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026); không coi ràng buộc đó là tính năng đã hoàn thành.
+
 `POST /api/v1/configurations/drafts` nhận ví dụ:
 
 ```json
