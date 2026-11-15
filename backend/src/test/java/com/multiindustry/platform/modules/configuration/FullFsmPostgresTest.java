@@ -40,13 +40,12 @@ class FullFsmPostgresTest {
     @Test
     void snapshotsOrderAndSessionRulesAndKeepsTransactionsClosable() throws Exception {
         UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), policy = UUID.randomUUID();
-        UUID fnb = UUID.randomUUID(), billiards = UUID.randomUUID(), newTable = UUID.randomUUID(), product = UUID.randomUUID();
+        UUID billiards = UUID.randomUUID(), newTable = UUID.randomUUID(), product = UUID.randomUUID();
         db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "T" + tenant, "Test", "ENTERTAINMENT_BILLIARDS", "ACTIVE");
         db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", branch, tenant, "HQ", "HQ");
         db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,15,60000,'CEILING',true)", policy, tenant, "Gia");
-        insertResource(fnb, tenant, branch, "F1", "TABLE_FNB", null);
         insertResource(billiards, tenant, branch, "B1", "TABLE_BILLIARDS", policy);
-        insertResource(newTable, tenant, branch, "F2", "TABLE_FNB", null);
+        insertResource(newTable, tenant, branch, "B2", "TABLE_BILLIARDS", policy);
         db.update("insert into catalog_items(id,tenant_id,code,name,category,unit,base_price,item_type,is_active) values (?,?,?,?,?,?,?,'PRODUCT',true)", product, tenant, "P1", "Nuoc", "Drink", "cup", 25000);
         User user = User.builder().tenantId(tenant).username("owner").fullName("Owner").status("ACTIVE")
                 .roles(Set.of("ROLE_BUSINESS_OWNER")).branchIds(Set.of(branch)).build();
@@ -58,16 +57,16 @@ class FullFsmPostgresTest {
         String v1 = draft(auth, "v1.0", full, 200);
         mvc.perform(post("/api/v1/configurations/" + v1 + "/activate").header("Authorization", auth)).andExpect(status().isOk());
         String sale = responseId(mvc.perform(post("/api/v1/orders").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + fnb + "\"}"))
+                .content("{\"branchId\":\"" + branch + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         String session = responseId(mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + billiards + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
-        assertTrue(Boolean.TRUE.equals(db.queryForObject("select s.configuration_snapshot=o.configuration_snapshot from sessions s join orders o on o.id=s.order_id where s.id=?", Boolean.class, UUID.fromString(session))));
+        assertEquals(Boolean.TRUE, db.queryForObject("select s.configuration_snapshot=o.configuration_snapshot from sessions s join orders o on o.id=s.order_id where s.id=?", Boolean.class, UUID.fromString(session)));
         String v2 = draft(auth, "v2.0", schema(policy, false), 200);
         mvc.perform(post("/api/v1/configurations/" + v2 + "/activate").header("Authorization", auth)).andExpect(status().isOk());
         mvc.perform(put("/api/v1/resources/" + newTable).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"branchId\":\"" + branch + "\",\"code\":\"F2\",\"name\":\"Ban\",\"resourceType\":\"TABLE_FNB\",\"capacity\":4,\"status\":\"MAINTENANCE\"}"))
+                .content("{\"branchId\":\"" + branch + "\",\"code\":\"B2\",\"name\":\"Ban\",\"resourceType\":\"TABLE_BILLIARDS\",\"capacity\":4,\"status\":\"MAINTENANCE\"}"))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/v1/sessions/" + session + "/cancel").header("Authorization", auth)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/orders/" + sale + "/items").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
@@ -75,7 +74,6 @@ class FullFsmPostgresTest {
         mvc.perform(post("/api/v1/orders/" + sale + "/checkout").header("Authorization", auth)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/orders/" + sale + "/payments").header("Authorization", auth).header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"paymentMethod\":\"CASH\",\"amountPaid\":25000}")).andExpect(status().isOk());
-        assertEquals("AVAILABLE", db.queryForObject("select status from operational_resources where id=?", String.class, fnb));
         assertTrue(db.queryForObject("select configuration_snapshot::text from orders where id=?", String.class, UUID.fromString(sale)).contains("SET_MAINTENANCE"));
     }
 
@@ -98,8 +96,7 @@ class FullFsmPostgresTest {
                 rule("CANCEL_RESERVATION", "RESERVED", "AVAILABLE") };
         String extras = optional ? "," + rule("CANCEL_SESSION", "ACTIVE", "CANCELLED") + "," + rule("CANCEL_ORDER", "OPEN", "CANCELLED")
                 + "," + rule("SET_MAINTENANCE", "AVAILABLE", "MAINTENANCE") : "";
-        return "{\"enabledModules\":{\"moduleSessions\":true},\"resourceTypes\":[{\"code\":\"TABLE_FNB\",\"supportsSession\":false},"
-                + "{\"code\":\"TABLE_BILLIARDS\",\"supportsSession\":true,\"defaultPricingPolicyId\":\"" + policy
+        return "{\"enabledModules\":{\"moduleSessions\":true},\"resourceTypes\":[{\"code\":\"TABLE_BILLIARDS\",\"supportsSession\":true,\"defaultPricingPolicyId\":\"" + policy
                 + "\"}],\"fsmRules\":[" + String.join(",", required) + extras + "]}";
     }
 }

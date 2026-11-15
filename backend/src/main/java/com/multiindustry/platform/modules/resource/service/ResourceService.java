@@ -16,6 +16,7 @@ import com.multiindustry.platform.modules.session.domain.SessionStatus;
 import com.multiindustry.platform.modules.session.repository.SessionRepository;
 import com.multiindustry.platform.modules.tenant.repository.BranchRepository;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -30,16 +31,18 @@ public class ResourceService {
     private final OrderRepository orders;
     private final TenantConfigurationRepository configurations;
     private final ConfigurationValidator validator;
+    private final IndustryResourcePolicy industryPolicy;
 
     public ResourceService(OperationalResourceRepository resources, BranchRepository branches,
                            SessionRepository sessions, OrderRepository orders, TenantConfigurationRepository configurations,
-                           ConfigurationValidator validator) {
+                           ConfigurationValidator validator, IndustryResourcePolicy industryPolicy) {
         this.resources = resources;
         this.branches = branches;
         this.sessions = sessions;
         this.orders = orders;
         this.configurations = configurations;
         this.validator = validator;
+        this.industryPolicy = industryPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -58,6 +61,7 @@ public class ResourceService {
 
     public OperationalResource create(TenantContext context, ResourceRequest request) {
         requireBranch(context, request.branchId());
+        industryPolicy.requireAllowed(context.tenantId(), request.resourceType());
         if (request.status() != ResourceStatus.AVAILABLE) {
             throw new IllegalStateTransitionException("Bàn/phòng mới phải có trạng thái AVAILABLE");
         }
@@ -74,11 +78,19 @@ public class ResourceService {
             throw new IllegalStateTransitionException("Không thể chuyển bàn/phòng sang chi nhánh khác");
         }
         requireIdle(resource);
+        industryPolicy.requireAllowed(context.tenantId(), request.resourceType());
         validateTransition(resource.getStatus(), request.status());
         if (resource.getStatus() != request.status()) {
-            String event = resource.getStatus() == ResourceStatus.MAINTENANCE ? "SET_AVAILABLE"
-                    : resource.getStatus() == ResourceStatus.RESERVED ? "CANCEL_RESERVATION"
-                    : request.status() == ResourceStatus.MAINTENANCE ? "SET_MAINTENANCE" : "RESERVE_RESOURCE";
+            String event;
+            if (resource.getStatus() == ResourceStatus.MAINTENANCE) {
+                event = "SET_AVAILABLE";
+            } else if (resource.getStatus() == ResourceStatus.RESERVED) {
+                event = "CANCEL_RESERVATION";
+            } else if (request.status() == ResourceStatus.MAINTENANCE) {
+                event = "SET_MAINTENANCE";
+            } else {
+                event = "RESERVE_RESOURCE";
+            }
             String snapshot = configurations.findByTenantIdAndStatus(context.tenantId(), "ACTIVE")
                     .map(config -> config.getSchemaData()).orElse(null);
             if (!validator.permits(snapshot, event)) throw new IllegalStateTransitionException("Quy tắc bàn/phòng không cho phép thao tác");
@@ -89,7 +101,7 @@ public class ResourceService {
         resource.setResourceType(request.resourceType());
         resource.setCapacity(request.capacity());
         resource.setStatus(request.status());
-        resource.setUpdatedAt(OffsetDateTime.now());
+        resource.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         return resources.saveAndFlush(resource);
     }
 

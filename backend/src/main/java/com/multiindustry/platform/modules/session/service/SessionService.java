@@ -21,6 +21,7 @@ import com.multiindustry.platform.modules.resource.domain.OperationalResource;
 import com.multiindustry.platform.modules.resource.domain.ResourceStatus;
 import com.multiindustry.platform.modules.resource.domain.ResourceType;
 import com.multiindustry.platform.modules.resource.repository.OperationalResourceRepository;
+import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
 import com.multiindustry.platform.modules.session.domain.Session;
 import com.multiindustry.platform.modules.session.domain.SessionStatus;
 import com.multiindustry.platform.modules.session.repository.SessionRepository;
@@ -44,11 +45,12 @@ public class SessionService {
     private final ClockProvider clock;
     private final TenantConfigurationRepository configurations;
     private final ConfigurationValidator configurationValidator;
+    private final IndustryResourcePolicy industryPolicy;
     private final JsonMapper json = JsonMapper.builder().build();
 
     public SessionService(SessionRepository sessions, OperationalResourceRepository resources, OrderService orders,
             OrderRepository orderRepository, PricingPolicyRepository policies, TimeBasedPricingStrategy pricing, ClockProvider clock,
-            TenantConfigurationRepository configurations, ConfigurationValidator configurationValidator) {
+            TenantConfigurationRepository configurations, ConfigurationValidator configurationValidator, IndustryResourcePolicy industryPolicy) {
         this.sessions = sessions;
         this.resources = resources;
         this.orders = orders;
@@ -58,6 +60,7 @@ public class SessionService {
         this.clock = clock;
         this.configurations = configurations;
         this.configurationValidator = configurationValidator;
+        this.industryPolicy = industryPolicy;
     }
 
     public Session startSession(UUID resourceId, TenantContext context, UUID branchId) {
@@ -65,6 +68,7 @@ public class SessionService {
         OperationalResource resource = resources.findByIdAndTenantIdForUpdate(resourceId, tenantId).orElseThrow(SessionService::notFound);
         requireAccess(context, resource.getBranchId());
         if (branchId != null && !branchId.equals(resource.getBranchId())) throw notFound();
+        industryPolicy.requireAllowed(tenantId, resource.getResourceType());
         if (resource.getResourceType() == ResourceType.TABLE_FNB || !resource.isAvailable() || resource.getCurrentSessionId() != null
                 || sessions.existsByResourceIdAndStatus(resourceId, SessionStatus.ACTIVE)) {
             throw new IllegalStateTransitionException("Bàn/phòng không sẵn sàng mở phiên");

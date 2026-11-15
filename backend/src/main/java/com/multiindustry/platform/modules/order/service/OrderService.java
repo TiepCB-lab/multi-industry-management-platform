@@ -14,6 +14,7 @@ import com.multiindustry.platform.modules.order.repository.OrderRepository;
 import com.multiindustry.platform.modules.resource.domain.OperationalResource;
 import com.multiindustry.platform.modules.resource.domain.ResourceType;
 import com.multiindustry.platform.modules.resource.repository.OperationalResourceRepository;
+import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
 import com.multiindustry.platform.modules.tenant.repository.BranchRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,16 +40,18 @@ public class OrderService {
     private final BranchRepository branches;
     private final TenantConfigurationRepository configurations;
     private final ConfigurationValidator validator;
+    private final IndustryResourcePolicy industryPolicy;
 
     public OrderService(OrderRepository orderRepository, CatalogService catalogService,
             OperationalResourceRepository resources, BranchRepository branches, TenantConfigurationRepository configurations,
-            ConfigurationValidator validator) {
+            ConfigurationValidator validator, IndustryResourcePolicy industryPolicy) {
         this.orderRepository = orderRepository;
         this.catalogService = catalogService;
         this.resources = resources;
         this.branches = branches;
         this.configurations = configurations;
         this.validator = validator;
+        this.industryPolicy = industryPolicy;
     }
 
     public Order createOrder(UUID tenantId, UUID branchId, UUID resourceId, UUID sessionId, String snapshot) {
@@ -106,6 +109,7 @@ public class OrderService {
                     .orElseThrow(OrderService::notFound);
             if (!branchId.equals(resource.getBranchId()))
                 throw notFound();
+            industryPolicy.requireAllowed(context.tenantId(), resource.getResourceType());
             if (resource.getResourceType() != ResourceType.TABLE_FNB || !resource.isAvailable()
                     || orderRepository.existsByResourceIdAndStatusIn(resourceId,
                             List.of(OrderStatus.OPEN, OrderStatus.PENDING_PAYMENT))) {

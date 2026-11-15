@@ -3,6 +3,7 @@ package com.multiindustry.platform.modules.configuration.service;
 import com.multiindustry.platform.modules.configuration.domain.TenantConfiguration;
 import com.multiindustry.platform.modules.configuration.repository.TenantConfigurationRepository;
 import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
+import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
 import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
@@ -29,13 +30,15 @@ public class ConfigurationService {
     private final ConfigurationValidator validator;
     private final EntityManager entityManager;
     private final PricingPolicyRepository policies;
+    private final IndustryResourcePolicy industryPolicy;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public ConfigurationService(TenantConfigurationRepository configRepository, ConfigurationValidator validator, EntityManager entityManager, PricingPolicyRepository policies) {
+    public ConfigurationService(TenantConfigurationRepository configRepository, ConfigurationValidator validator, EntityManager entityManager, PricingPolicyRepository policies, IndustryResourcePolicy industryPolicy) {
         this.configRepository = configRepository;
         this.validator = validator;
         this.entityManager = entityManager;
         this.policies = policies;
+        this.industryPolicy = industryPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +50,7 @@ public class ConfigurationService {
         if (version == null || !version.matches("v\\d+\\.\\d+(?:\\.\\d+)?") || version.length() > 20) {
             throw new BusinessRuleException("Phiên bản không hợp lệ");
         }
-        validator.validate(schemaData);
+        validator.validateIndustry(schemaData, industryPolicy.allowedType(tenantId));
         TenantConfiguration config = new TenantConfiguration();
         config.setTenantId(tenantId);
         config.setVersion(version);
@@ -77,7 +80,7 @@ public class ConfigurationService {
     }
 
     private TenantConfiguration activate(UUID tenantId, TenantConfiguration config, String username) {
-        validator.validate(config.getSchemaData());
+        validator.validateIndustry(config.getSchemaData(), industryPolicy.allowedType(tenantId));
         for (var resource : json.readTree(config.getSchemaData()).path("resourceTypes")) {
             if (resource.path("supportsSession").asBoolean()) {
                 UUID policyId = UUID.fromString(resource.path("defaultPricingPolicyId").asText());
