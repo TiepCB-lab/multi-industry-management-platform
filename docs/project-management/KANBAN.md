@@ -32,6 +32,14 @@ Gắn nhãn theo đầu ra chính. Planning & Design dành cho phạm vi, ERD v�
 - 08–18/12: sửa lỗi, UAT cuối, hoàn thiện báo cáo.
 - 20/12: bàn giao tạm thời.
 
+### Bổ sung sau rà soát nghiệp vụ 15/11
+
+- 16–19/11: [ràng buộc ngành ở backend](https://trello.com/c/7KGnh1j0) — Bảo Tiệp dự kiến.
+- 20–23/11: [cập nhật cấu hình và tài nguyên frontend](https://trello.com/c/BZLEJxhX) — Bảo Tiệp dự kiến, sau backend.
+- 24–26/11: [kiểm thử ba ngành và dữ liệu mẫu](https://trello.com/c/siY8pvRD) — Âu dự kiến, Bảo Tiệp review; hoàn thành trước nghiệm thu F&B, bi-a và karaoke.
+
+Các hạn mới là lịch dự kiến theo phụ thuộc, chưa phải xác nhận năng lực từng người. Giữ các hạn hiện có vì chưa xác định cần thay đổi; tiến độ ETL đã bắt đầu có thể tiếp tục song song. Người phụ trách các thẻ mới đã được gán trên Trello. Xem [quy tắc ngành](../architecture/01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026).
+
 Đây là lịch đề xuất dựa trên mã nguồn còn TODO, không phải tiến độ thực tế đã xác nhận. Các hạn cũ trong WBS được giữ làm lịch sử. Các công việc còn lớn trong backlog cần chia tiếp khi có ước lượng của người phụ trách. Không tự đưa sơ đồ backend, chuyển bàn hoặc quản lý nhân sự đầy đủ vào phạm vi cam kết.
 
 ## Lưu trữ và truy vết

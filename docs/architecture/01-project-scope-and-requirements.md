@@ -14,6 +14,12 @@ Các hệ thống quản lý truyền thống thường rơi vào hai thái cự
 
 **Giải pháp của dự án:** Nằm ở điểm cân bằng tối ưu — **Cấp độ 2: Nền tảng Quản lý Có Cấu hình hóa (Configurable Management Platform)**.
 
+### 1.3. Làm rõ đa ngành (quyết định ngày 15/11/2026)
+
+Đa ngành là một nền tảng dùng chung phục vụ **nhiều doanh nghiệp thuộc các ngành khác nhau**. Trong phạm vi thí điểm, mỗi doanh nghiệp chọn **một** loại hình: nhà hàng/quán ăn, quán bi-a hoặc quán karaoke. Nhà hàng chỉ dùng bàn ăn (`TABLE_FNB`); quán bi-a chỉ dùng bàn bi-a (`TABLE_BILLIARDS`); quán karaoke chỉ dùng phòng karaoke (`ROOM_KARAOKE`). Quán bi-a hoặc karaoke vẫn được bán đồ ăn và thức uống qua danh mục, đơn hàng dùng chung; điều đó không làm doanh nghiệp trở thành nhà hàng. Khách sạn và nghiệp vụ lưu trú để mở rộng sau.
+
+**Trạng thái:** Đây là yêu cầu đã thống nhất, chưa khẳng định code hiện hành đã tuân thủ. Cần ràng buộc cấu hình và thêm/sửa tài nguyên ở backend, đồng bộ lựa chọn frontend và kiểm thử cả API trực tiếp. Cấu hình hoặc tài nguyên kết hợp đã tồn tại cần được rà soát và xử lý có kiểm soát, không tự xóa hay thay đổi lịch sử giao dịch. Chưa mặc định cho phép đổi ngành của doanh nghiệp đang hoạt động; mọi luồng chuyển đổi cần thiết kế riêng.
+
 ---
 
 ## 2. Định Vị Cấp Độ Sản Phẩm (Target Product Level: Level 2)
@@ -54,6 +60,8 @@ Hệ thống được thiết kế và kiểm soát nghiêm ngặt theo các ran
 | **Cơ chế tính giá (Pricing)** | `FIXED_PRICE` dựa trên sản phẩm/món được gọi | `TIME_BASED` (cước giờ bàn/phòng) + `FIXED_PRICE` (đồ uống, dịch vụ) |
 | **Điểm bắt đầu doanh thu** | Khi tạo đơn hàng (Order) và thêm món | Khi mở phiên (Start Session) sử dụng bàn/phòng |
 | **Quy trình kết thúc** | Khách ăn xong -> In hóa đơn -> Thanh toán | Kết thúc phiên -> Chốt cước giờ vào Order -> Thanh toán gộp |
+
+Nhóm Entertainment trong bảng là cách nhóm nghiệp vụ tương tự, **không** có nghĩa một tenant thí điểm dùng chung cả bàn bi-a và phòng karaoke. Bi-a và karaoke là hai loại hình doanh nghiệp riêng theo mục 1.3.
 
 ---
 

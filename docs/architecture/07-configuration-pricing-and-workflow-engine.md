@@ -15,9 +15,11 @@ Khác với các hệ thống No-code/PaaS cho phép lập trình viên kéo th�
 
 Hệ thống cung cấp sẵn các Mẫu Ngành (Industry Templates) giúp doanh nghiệp khởi tạo cấu hình chuẩn chỉ trong 1 thao tác:
 
+**Quyết định nghiệp vụ 15/11/2026:** mỗi tenant thí điểm chọn một trong ba ngành F&B, bi-a hoặc karaoke; template phải tương ứng với ngành của tenant và không kết hợp các loại tài nguyên khác ngành. Bật/tắt module hoặc chọn giá chỉ trong giới hạn ngành đó. Đây là hành vi mục tiêu cần bổ sung kiểm tra ở backend và UI; cấu hình nhiều loại có thể đã tồn tại và không được âm thầm xóa. Danh mục món dùng chung, khách sạn để mở rộng sau. Xem [phạm vi](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026).
+
 ```mermaid
 graph TD
-    Template["Industry Template\n(FNB_RESTAURANT / ENTERTAINMENT_BILLIARDS)"]
+    Template["Industry Template\n(FNB_RESTAURANT / ENTERTAINMENT_BILLIARDS / ENTERTAINMENT_KARAOKE)"]
     TenantConfig["Tenant Configuration\n(Active Version: v1.0.0)"]
     
     Template -->|Clone & Apply| TenantConfig
@@ -28,6 +30,8 @@ graph TD
 ```
 
 ### 2.1. Cấu trúc JSON Schema cấu hình Tenant
+
+Schema bên dưới là thiết kế tham khảo, không phải hợp đồng request hiện hành; xem [Configuration API](configuration-api.md) cho payload và hành vi đã triển khai.
 ```json
 {
   "$schema": "http://json-schema.org/draft-07/schema#",

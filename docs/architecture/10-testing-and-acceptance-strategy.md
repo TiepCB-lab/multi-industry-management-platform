@@ -48,6 +48,12 @@ graph TD
 
 ## 2. Xác Thực 14 Kịch Bản Kiến Trúc Bắt Buộc (Scenarios A - N)
 
+### Bổ sung nghiệm thu theo ngành (yêu cầu mới, chưa chứng minh đã đạt)
+
+- Với ba tenant F&B, bi-a và karaoke riêng biệt, kiểm thử tạo/sửa tài nguyên đúng ngành thành công và gửi API trực tiếp với từng loại sai ngành bị từ chối; bao gồm payload cấu hình sai ngành.
+- Kiểm tra giao diện chỉ đưa ra mẫu và tài nguyên hợp lệ; quán bi-a/karaoke vẫn bán được món và thanh toán kèm cước giờ.
+- Rà soát dữ liệu cấu hình kết hợp có sẵn; kiểm tra không mất lịch sử và phiên/đơn đang mở vẫn kết thúc, thanh toán theo snapshot sau thay đổi cấu hình hợp lệ. Kết quả phụ thuộc phương án xử lý dữ liệu cũ được phê duyệt trong task triển khai.
+
 | Kịch Bản (Scenario) | Mô Tả Tình Huống | Module Chịu Trách Nhiệm | Cơ Chế Bảo Vệ / Xử Lý | Kết Quả Kỳ Vọng | Phương Pháp Kiểm Thử Chứng Minh |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **A. Chu trình F&B** | Nhà hàng tạo đơn -> thêm món -> thanh toán. | `Order`, `Payment`, `Resource` | Transactional Service, Price Snapshot | Order đổi sang `COMPLETED`, Bàn chuyển về `AVAILABLE`. | Integration Test: Luồng hoàn chỉnh từ lúc tạo đơn đến thanh toán. |
@@ -107,6 +113,8 @@ Nhiệm vụ 2.4 bảo đảm toàn bộ dòng dữ liệu từ UI -> API -> Dat
    - `frontend/tests/session-storage.test.cjs`: Kiểm thử session đa chi nhánh và xử lý 401.
 
 ### 4.3. Fixture Mẫu Nghiệp Vụ Đa Ngành
+
+**Lưu ý dữ liệu cũ:** fixture V6 hiện gom bàn bi-a và phòng karaoke vào một tenant giải trí, không còn phản ánh quy tắc thí điểm đã chốt ngày 15/11/2026. Đây là hiện trạng cần đối chiếu và xử lý trong task dữ liệu/kiểm thử; không sửa migration V6 đã phát hành hoặc xóa dữ liệu thực tế để làm fixture khớp.
 
 Tập tin `backend/src/main/resources/db/migration/V6__seed_demo_data.sql` cung cấp đầy đủ dữ liệu demo:
 - 2 Tenant: F&B (`11111111-1111-1111-1111-111111111111`) & Entertainment (`22222222-2222-2222-2222-222222222222`).
