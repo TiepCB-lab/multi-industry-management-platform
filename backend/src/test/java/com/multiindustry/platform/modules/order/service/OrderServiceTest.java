@@ -15,6 +15,7 @@ import com.multiindustry.platform.modules.order.domain.*;
 import com.multiindustry.platform.modules.order.repository.*;
 import com.multiindustry.platform.modules.resource.domain.*;
 import com.multiindustry.platform.modules.resource.repository.OperationalResourceRepository;
+import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
 import com.multiindustry.platform.modules.tenant.repository.BranchRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -29,7 +30,7 @@ class OrderServiceTest {
     private final OperationalResourceRepository resources = mock(OperationalResourceRepository.class);
     private final BranchRepository branches = mock(BranchRepository.class);
     private final OrderService service = new OrderService(orders, catalog, resources, branches,
-            mock(TenantConfigurationRepository.class), new ConfigurationValidator());
+            mock(TenantConfigurationRepository.class), new ConfigurationValidator(), mock(IndustryResourcePolicy.class));
     private final UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), orderId = UUID.randomUUID();
     private final TenantContext context = new TenantContext(tenant, List.of(branch), branch, UUID.randomUUID(), "staff", List.of());
     private Order order;

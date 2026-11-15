@@ -32,6 +32,7 @@ class ResourcePostgresIntegrationTest {
         props.add("spring.datasource.url", () -> System.getenv("MIMP_TEST_POSTGRES_URL"));
         props.add("spring.datasource.username", () -> System.getenv("MIMP_TEST_POSTGRES_USER"));
         props.add("spring.datasource.password", () -> System.getenv("MIMP_TEST_POSTGRES_PASSWORD"));
+        props.add("spring.flyway.locations", () -> System.getenv().getOrDefault("MIMP_TEST_FLYWAY_LOCATIONS", "classpath:db/migration"));
     }
     String token(UUID tenant, String role, Set<UUID> branches) {
         User user = User.builder().tenantId(tenant).username("integration").fullName("Integration")
@@ -54,21 +55,22 @@ class ResourcePostgresIntegrationTest {
         String otherBranch = token(tenantA,"ROLE_BRANCH_MANAGER",Set.of(branchOther));
         String otherTenant = token(tenantB,"ROLE_BUSINESS_OWNER",Set.of(branchB));
         String staff = token(tenantA,"ROLE_STAFF",Set.of(branchA));
-        String data = body(branchA,"B1","TABLE_BILLIARDS",4,"AVAILABLE");
+        String data = body(branchA,"B1","TABLE_FNB",4,"AVAILABLE");
         String response=mvc.perform(post("/api/v1/resources").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(data))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.capacity").value(4)).andReturn().getResponse().getContentAsString();
         UUID resource=UUID.fromString(id(response));
         mvc.perform(get("/api/v1/resources").param("branchId",branchA.toString()).header("Authorization",staff)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-        mvc.perform(get("/api/v1/resources").param("branchId",branchA.toString()).param("resourceType","TABLE_FNB").header("Authorization",staff)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/v1/resources").param("branchId",branchA.toString()).param("resourceType","TABLE_BILLIARDS").header("Authorization",staff)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/v1/resources/"+resource).header("Authorization",otherBranch)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/resources/"+resource).header("Authorization",otherTenant)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/resources").param("branchId",branchOther.toString()).header("Authorization",owner)).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/resources").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(data)).andExpect(status().isConflict());
         mvc.perform(post("/api/v1/resources").header("Authorization",staff).contentType(MediaType.APPLICATION_JSON).content(data)).andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/resources").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B2","TABLE_FNB",0,"AVAILABLE"))).andExpect(status().isBadRequest());
-        mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B1","ROOM_KARAOKE",6,"MAINTENANCE"))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("MAINTENANCE")).andExpect(jsonPath("$.resourceType").value("ROOM_KARAOKE"));
-        mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B1","ROOM_KARAOKE",6,"AVAILABLE"))).andExpect(status().isOk());
-        mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B1","ROOM_KARAOKE",6,"OCCUPIED"))).andExpect(status().isConflict());
+        mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B1","ROOM_KARAOKE",6,"MAINTENANCE"))).andExpect(status().isBadRequest());
+        mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B1","TABLE_FNB",6,"MAINTENANCE"))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("MAINTENANCE"));
+        mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B1","TABLE_FNB",6,"AVAILABLE"))).andExpect(status().isOk());
+        mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(body(branchA,"B1","TABLE_FNB",6,"OCCUPIED"))).andExpect(status().isConflict());
         UUID policy=jdbc.queryForObject("insert into pricing_policies(tenant_id,name,strategy_type) values (?, 'test', 'FIXED_PRICE') returning id", UUID.class, tenantA);
         UUID session=jdbc.queryForObject("insert into sessions(tenant_id,branch_id,resource_id,pricing_policy_id,pricing_snapshot,start_time,status) values (?,?,?,?, '{}'::jsonb,now(),'ACTIVE') returning id", UUID.class, tenantA,branchA,resource,policy);
         mvc.perform(put("/api/v1/resources/"+resource).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(data)).andExpect(status().isConflict());
