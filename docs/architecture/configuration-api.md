@@ -2,7 +2,9 @@
 
 Các endpoint dùng JWT; tạo nháp, kích hoạt và rollback yêu cầu `ROLE_BUSINESS_OWNER`. Đọc cấu hình ACTIVE cho phép owner và branch manager. Tenant được lấy từ JWT.
 
-**Khoảng trống nghiệp vụ đang xử lý:** mỗi tenant thí điểm chỉ dùng loại tài nguyên thuộc ngành của mình: F&B → `TABLE_FNB`, bi-a → `TABLE_BILLIARDS`, karaoke → `ROOM_KARAOKE`. Validator hiện tại kiểm tra tập mã và quy tắc phiên, nhưng chưa áp dụng đầy đủ ràng buộc ngành này. Xem [phạm vi](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026); không coi ràng buộc đó là tính năng đã hoàn thành.
+**Kiểm tra ngành:** mỗi tenant thí điểm chỉ dùng loại tài nguyên thuộc ngành của mình: F&B → `TABLE_FNB`, bi-a → `TABLE_BILLIARDS`, karaoke → `ROOM_KARAOKE`. Backend kiểm tra khi tạo nháp, kích hoạt hoặc rollback cấu hình; đồng thời kiểm tra tạo/sửa bàn phòng và giao dịch mới có gắn bàn/phòng. Khi chưa có cấu hình ACTIVE, quy tắc ngành vẫn được áp dụng. Quy tắc này không kiểm tra lại phiên/đơn đã mở khi kết thúc hoặc thanh toán, để giữ snapshot và lịch sử. Giao diện lọc theo ngành là công việc tiếp theo.
+
+Dữ liệu ngành cũ `FNB` được hiểu là nhà hàng. Mã cũ `ENTERTAINMENT` không phân biệt bi-a/karaoke: backend từ chối các thao tác mới cần xác định ngành và yêu cầu rà soát dữ liệu, không tự đổi ngành hoặc xóa dữ liệu. Xem [phạm vi](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026).
 
 `POST /api/v1/configurations/drafts` nhận ví dụ:
 
