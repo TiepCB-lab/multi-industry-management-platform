@@ -1,5 +1,11 @@
 """
-WBS 3.4 — Bộ kiểm thử biến đổi dữ liệu (Data Transform Tests) cho Data Platform.
+WBS 5.2 (TV2) — Bộ kiểm thử biến đổi dữ liệu (Data Transform Tests) cho Data Platform.
+Bao phủ:
+- Tách bạch doanh thu sản phẩm và thời gian, thống nhất tax/discount.
+- Xử lý múi giờ Asia/Ho_Chi_Minh cho giao dịch và phiên sử dụng.
+- Phân tách lát cắt qua nửa đêm (cross-midnight split).
+- Hợp nhất khoảng thời gian tránh đếm trùng (overlap avoidance).
+- Kiểm tra các trường hợp biên: dữ liệu trống, hủy đơn/phiên, nhiều chi nhánh.
 
 Chạy:
   cd data-platform
@@ -10,6 +16,8 @@ hoặc:
 import sys
 import os
 import unittest
+from zoneinfo import ZoneInfo
+from datetime import datetime, timezone
 
 # Đảm bảo đường dẫn data-platform và pipeline đều có trong sys.path khi chạy test
 DATA_PLATFORM_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -34,7 +42,8 @@ except ImportError:
     )
 
 import pandas as pd
-from datetime import datetime, timezone
+
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 
 
 def make_orders(**overrides):
@@ -115,6 +124,19 @@ class TestDailyRevenue(unittest.TestCase):
         self.assertEqual(row["completed_orders_count"], 1)
         self.assertEqual(row["cancelled_orders_count"], 1)
 
+    def test_filter_valid_orders_ignores_open_and_pending(self):
+        # Đơn OPEN hoặc PENDING_PAYMENT chưa hoàn thành không được tính vào doanh thu
+        orders = pd.concat([
+            make_orders(order_id=["ord-001"], status=["COMPLETED"], total_amount=[100000.0]),
+            make_orders(order_id=["ord-002"], status=["OPEN"], total_amount=[50000.0]),
+            make_orders(order_id=["ord-003"], status=["PENDING_PAYMENT"], total_amount=[60000.0]),
+        ], ignore_index=True)
+        result = transform_daily_revenue(orders)
+        self.assertEqual(len(result), 1)
+        row = result.iloc[0]
+        self.assertEqual(row["total_revenue"], 100000.0)
+        self.assertEqual(row["completed_orders_count"], 1)
+
     def test_multiple_branches_separate_grain(self):
         orders = pd.concat([
             make_orders(order_id=["ord-001"], branch_id=["branch-01"]),
@@ -167,12 +189,56 @@ class TestDailyRevenue(unittest.TestCase):
         self.assertEqual(row["total_revenue"], 180000.0)
 
     def test_cross_midnight_uses_created_at_date(self):
+        # 16:30 UTC ngày 12 = 23:30 VN ngày 12 -> date_key = 20261112
         orders = make_orders(
             created_at=[datetime(2026, 11, 12, 16, 30, 0, tzinfo=timezone.utc)],
             total_amount=[100000.0],
         )
         result = transform_daily_revenue(orders)
         self.assertEqual(result.iloc[0]["date_key"], 20261112)
+
+    def test_utc_converted_to_asia_ho_chi_minh_date_key(self):
+        # Đơn tạo lúc 18:00 UTC ngày 13/11 = 01:00 VN ngày 14/11
+        # Phải được quy về date_key = 20261114 theo múi giờ Việt Nam
+        orders = make_orders(
+            created_at=[datetime(2026, 11, 13, 18, 0, 0, tzinfo=timezone.utc)],
+            total_amount=[250000.0],
+        )
+        result = transform_daily_revenue(orders)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["date_key"], 20261114)
+        self.assertEqual(result.iloc[0]["total_revenue"], 250000.0)
+
+    def test_tax_and_discount_reconciliation(self):
+        # Đơn hàng có thuế và giảm giá: subtotal 100k + time_charge 50k + tax 15k - discount 10k = 155k
+        orders = make_orders(
+            status=["COMPLETED"],
+            subtotal=[100000.0],
+            time_charge=[50000.0],
+            tax_amount=[15000.0],
+            discount_amount=[10000.0],
+            total_amount=[155000.0],
+        )
+        result = transform_daily_revenue(orders)
+        row = result.iloc[0]
+        self.assertEqual(row["product_revenue"], 100000.0)
+        self.assertEqual(row["time_service_revenue"], 50000.0)
+        self.assertEqual(row["total_revenue"], 155000.0)
+
+    def test_reconcile_missing_total_amount_from_components(self):
+        # Trường hợp total_amount bị thiếu (0.0), hệ thống tự suy diễn từ các thành phần
+        orders = make_orders(
+            status=["COMPLETED"],
+            subtotal=[100000.0],
+            time_charge=[20000.0],
+            tax_amount=[12000.0],
+            discount_amount=[5000.0],
+            total_amount=[0.0],
+        )
+        result = transform_daily_revenue(orders)
+        row = result.iloc[0]
+        # 100k + 20k + 12k - 5k = 127k
+        self.assertEqual(row["total_revenue"], 127000.0)
 
 
 class TestProductSales(unittest.TestCase):
@@ -231,6 +297,15 @@ class TestProductSales(unittest.TestCase):
         self.assertTrue(transform_product_sales(pd.DataFrame(), make_orders()).empty)
         self.assertTrue(transform_product_sales(make_items(), pd.DataFrame()).empty)
 
+    def test_product_sales_tz_conversion(self):
+        # Đơn lúc 18:30 UTC ngày 13/11 = 01:30 VN ngày 14/11
+        orders = make_orders(
+            created_at=[datetime(2026, 11, 13, 18, 30, 0, tzinfo=timezone.utc)]
+        )
+        result = transform_product_sales(make_items(), orders)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["date_key"], 20261114)
+
 
 class TestResourceUtilization(unittest.TestCase):
 
@@ -260,12 +335,13 @@ class TestResourceUtilization(unittest.TestCase):
         self.assertEqual(result.iloc[0]["session_count"], 1)
 
     def test_cross_midnight_session_split(self):
-        # Phiên qua ngày: từ 22:30 ngày 13 đến 01:30 ngày 14 (tổng 180 phút = 3 giờ)
+        # Phiên qua ngày theo giờ Việt Nam: từ 22:30 ngày 13 đến 01:30 ngày 14 (tổng 180 phút = 3 giờ)
+        # Tương ứng UTC: 15:30:00 ngày 13 đến 18:30:00 ngày 13
         # Tách thành: ngày 13 = 90 phút (1.5h), ngày 14 = 90 phút (1.5h)
         sessions = make_sessions(
             session_id=["ses-midnight"],
-            start_time=[datetime(2026, 11, 13, 22, 30, 0, tzinfo=timezone.utc)],
-            end_time=[datetime(2026, 11, 14, 1, 30, 0, tzinfo=timezone.utc)],
+            start_time=[datetime(2026, 11, 13, 15, 30, 0, tzinfo=timezone.utc)],
+            end_time=[datetime(2026, 11, 13, 18, 30, 0, tzinfo=timezone.utc)],
             duration_minutes=[180]
         )
         result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
@@ -277,12 +353,71 @@ class TestResourceUtilization(unittest.TestCase):
         self.assertEqual(row13["session_count"], 1)
         self.assertEqual(row14["session_count"], 1)
 
-    def test_occupancy_rate_clamped_at_100(self):
-        # Nếu tổng số giờ sử dụng vượt quá available_hours, tỷ lệ lấp đầy tối đa 100%
+    def test_cross_midnight_with_vn_timezone_object(self):
+        # Kiểm tra trực tiếp với đối tượng ZoneInfo("Asia/Ho_Chi_Minh")
         sessions = make_sessions(
-            duration_minutes=[1200],  # 20 giờ
-            start_time=[datetime(2026, 11, 13, 0, 0, 0, tzinfo=timezone.utc)],
-            end_time=[datetime(2026, 11, 13, 20, 0, 0, tzinfo=timezone.utc)],
+            session_id=["ses-vn-midnight"],
+            start_time=[datetime(2026, 11, 13, 23, 0, 0, tzinfo=VN_TZ)],
+            end_time=[datetime(2026, 11, 14, 1, 0, 0, tzinfo=VN_TZ)],
+            duration_minutes=[120]
+        )
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 2)
+        row13 = result[result["date_key"] == 20261113].iloc[0]
+        row14 = result[result["date_key"] == 20261114].iloc[0]
+        self.assertEqual(row13["total_occupied_hours"], 1.0)
+        self.assertEqual(row14["total_occupied_hours"], 1.0)
+
+    def test_utc_session_converted_to_vietnam_time(self):
+        # Phiên bắt đầu 17:30 UTC ngày 13 (= 00:30 VN ngày 14) kết thúc 19:30 UTC (= 02:30 VN ngày 14)
+        # Nằm hoàn toàn trong ngày 14/11 theo giờ Việt Nam
+        sessions = make_sessions(
+            session_id=["ses-late-night"],
+            start_time=[datetime(2026, 11, 13, 17, 30, 0, tzinfo=timezone.utc)],
+            end_time=[datetime(2026, 11, 13, 19, 30, 0, tzinfo=timezone.utc)],
+            duration_minutes=[120]
+        )
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 1)
+        row = result.iloc[0]
+        self.assertEqual(row["date_key"], 20261114)
+        self.assertEqual(row["total_occupied_hours"], 2.0)
+
+    def test_overlapping_sessions_avoid_double_counting(self):
+        # Tránh đếm trùng (overlap avoidance):
+        # Trên cùng bàn res-bida-01, phiên 1 từ 14:00 đến 16:00 (120p), phiên 2 từ 15:00 đến 17:00 (120p).
+        # Nếu cộng dồn ngây thơ = 240p (4h). Sau khi merge intervals = 14:00 đến 17:00 = 180p (3.0h).
+        sessions = pd.concat([
+            make_sessions(
+                session_id=["ses-overlap-1"],
+                resource_id=["res-bida-01"],
+                start_time=[datetime(2026, 11, 13, 7, 0, 0, tzinfo=timezone.utc)],  # 14:00 VN
+                end_time=[datetime(2026, 11, 13, 9, 0, 0, tzinfo=timezone.utc)],    # 16:00 VN
+                duration_minutes=[120]
+            ),
+            make_sessions(
+                session_id=["ses-overlap-2"],
+                resource_id=["res-bida-01"],
+                start_time=[datetime(2026, 11, 13, 8, 0, 0, tzinfo=timezone.utc)],  # 15:00 VN
+                end_time=[datetime(2026, 11, 13, 10, 0, 0, tzinfo=timezone.utc)],   # 17:00 VN
+                duration_minutes=[120]
+            ),
+        ], ignore_index=True)
+        result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
+        self.assertEqual(len(result), 1)
+        row = result.iloc[0]
+        self.assertEqual(row["total_occupied_hours"], 3.0)
+        self.assertEqual(row["session_count"], 2)
+        # 3.0 / 16.0 * 100 = 18.75%
+        self.assertAlmostEqual(row["occupancy_rate_percentage"], 18.75, places=2)
+
+    def test_occupancy_rate_clamped_at_100(self):
+        # Phiên chơi 18 giờ trong ngày (01:00 đến 19:00 VN cùng ngày 13/11)
+        # Vượt quá available_hours (16.0h), tỷ lệ lấp đầy tối đa 100%
+        sessions = make_sessions(
+            duration_minutes=[1080],  # 18 giờ
+            start_time=[datetime(2026, 11, 13, 1, 0, 0, tzinfo=VN_TZ)],
+            end_time=[datetime(2026, 11, 13, 19, 0, 0, tzinfo=VN_TZ)],
         )
         result = transform_resource_utilization(sessions, available_hours_per_day=16.0)
         self.assertEqual(len(result), 1)
