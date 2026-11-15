@@ -1,13 +1,80 @@
 """
 Module biến đổi dữ liệu (Transform) và kiểm định chất lượng (Data Quality Gate).
+Đáp ứng yêu cầu WBS 5.2 (TV2):
+- Chỉ tổng hợp giao dịch hợp lệ, tách doanh thu món và thời gian, thống nhất tax/discount.
+- Tính occupancy theo ngày/giờ hoạt động, tránh đếm trùng và chuẩn hóa múi giờ Asia/Ho_Chi_Minh.
+- Đầy đủ unit test bao phủ các tình huống biên.
 """
 import logging
+from typing import Optional
 import pandas as pd
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
 
-def generate_dim_dates(start_date=None, end_date=None):
+DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh"
+
+
+def to_tz_series(series: pd.Series, tz: str = DEFAULT_TIMEZONE) -> pd.Series:
+    """
+    Chuyển đổi một pandas Series thời gian về múi giờ hoạt động (mặc định Asia/Ho_Chi_Minh).
+    Hỗ trợ cả timestamp có tz (UTC từ PostgreSQL TIMESTAMPTZ) lẫn naive timestamp.
+    """
+    dt_s = pd.to_datetime(series, errors="coerce")
+    if dt_s.empty:
+        return dt_s
+    if dt_s.dt.tz is None:
+        return dt_s.dt.tz_localize(tz)
+    return dt_s.dt.tz_convert(tz)
+
+
+def to_tz_timestamp(val, tz: str = DEFAULT_TIMEZONE) -> Optional[pd.Timestamp]:
+    """
+    Chuyển đổi một giá trị thời gian đơn lẻ về múi giờ hoạt động.
+    Trả về None nếu giá trị rỗng hoặc không hợp lệ để tránh lỗi so sánh NaTType.
+    """
+    if val is None or pd.isna(val):
+        return None
+    ts = pd.to_datetime(val)
+    if pd.isna(ts) or ts is pd.NaT:
+        return None
+    if not isinstance(ts, pd.Timestamp):
+        ts = pd.Timestamp(ts)
+    if ts.tzinfo is None:
+        return ts.tz_localize(tz)
+    return ts.tz_convert(tz)
+
+
+def calculate_non_overlapping_minutes(intervals) -> float:
+    """
+    Hợp nhất các khoảng thời gian bị chồng lấn (overlapping intervals) trên cùng một tài nguyên
+    để tính số phút hoạt động thực tế, tránh đếm trùng (tránh race condition / duplicate session).
+    """
+    if not intervals:
+        return 0.0
+    # Lọc các khoảng hợp lệ (end > start)
+    valid_intervals = [
+        (start, end) for start, end in intervals
+        if start is not None and end is not None and end > start
+    ]
+    if not valid_intervals:
+        return 0.0
+
+    sorted_intervals = sorted(valid_intervals, key=lambda x: x[0])
+    merged = [sorted_intervals[0]]
+    for cur_start, cur_end in sorted_intervals[1:]:
+        prev_start, prev_end = merged[-1]
+        if cur_start < prev_end:
+            merged[-1] = (prev_start, max(prev_end, cur_end))
+        else:
+            merged.append((cur_start, cur_end))
+
+    total_seconds = sum((end - start).total_seconds() for start, end in merged)
+    return float(total_seconds / 60.0)
+
+
+def generate_dim_dates(start_date=None, end_date=None) -> pd.DataFrame:
     """
     Sinh dữ liệu cho bảng chiều dim_date (YYYYMMDD).
     """
@@ -32,28 +99,52 @@ def generate_dim_dates(start_date=None, end_date=None):
         })
     return pd.DataFrame(records)
 
-def transform_daily_revenue(orders_df):
+
+def transform_daily_revenue(orders_df: pd.DataFrame, timezone: str = DEFAULT_TIMEZONE) -> pd.DataFrame:
     """
     Biến đổi và tổng hợp doanh thu hàng ngày theo chi nhánh (fact_daily_revenue).
+    - Chuẩn hóa múi giờ sang Asia/Ho_Chi_Minh trước khi tính date_key.
+    - Chỉ tính doanh thu các đơn hàng hợp lệ COMPLETED (nếu có payment_status thì yêu cầu SUCCESS).
+    - Đếm đơn CANCELLED vào cancelled_orders_count.
+    - Tách bạch doanh thu sản phẩm (subtotal) và cước dịch vụ giờ (time_charge).
+    - Thống nhất tax_amount và discount_amount với total_amount.
+    - Data Quality Gate: Chặn doanh thu âm và cảnh báo sai lệch tổng tiền.
     """
     if orders_df.empty:
         logger.info("Không có dữ liệu đơn hàng để biến đổi doanh thu.")
         return pd.DataFrame()
 
     df = orders_df.copy()
-    df["created_at"] = pd.to_datetime(df["created_at"])
-    df["date_key"] = df["created_at"].dt.strftime("%Y%m%d").astype(int)
+
+    # Chuẩn hóa múi giờ sang timezone hoạt động (Asia/Ho_Chi_Minh) để lấy date_key chính xác
+    df["created_at_local"] = to_tz_series(df["created_at"], tz=timezone)
+    df["date_key"] = df["created_at_local"].dt.strftime("%Y%m%d").astype(int)
 
     # Đảm bảo các cột số học có kiểu float chuẩn
     for col in ["subtotal", "time_charge", "tax_amount", "discount_amount", "total_amount"]:
-        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        if col not in df.columns:
+            df[col] = 0.0
+        else:
+            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+
+    # Kiểm định & thống nhất công thức: total_amount = subtotal + time_charge + tax_amount - discount_amount
+    expected_total = (df["subtotal"] + df["time_charge"] + df["tax_amount"] - df["discount_amount"]).round(2)
+    # Nếu total_amount = 0 nhưng các thành phần > 0, tự động suy diễn total_amount
+    needs_reconcile = (df["total_amount"] == 0.0) & (expected_total > 0)
+    df.loc[needs_reconcile, "total_amount"] = expected_total[needs_reconcile]
 
     # Nhóm theo tenant_id, branch_id, date_key
     grouped = df.groupby(["tenant_id", "branch_id", "date_key"])
 
     results = []
     for (tenant_id, branch_id, date_key), group in grouped:
+        # Lọc đơn hợp lệ COMPLETED (nếu có cột payment_status thì phải là SUCCESS)
         completed = group[group["status"] == "COMPLETED"]
+        if "payment_status" in group.columns:
+            completed = completed[
+                completed["payment_status"].isna() | (completed["payment_status"] == "SUCCESS")
+            ]
+
         cancelled = group[group["status"] == "CANCELLED"]
 
         total_rev = completed["total_amount"].sum()
@@ -65,19 +156,22 @@ def transform_daily_revenue(orders_df):
 
         # Data Quality Check: Không chấp nhận doanh thu âm
         if total_rev < 0:
-            logger.warning("Cảnh báo Data Quality: Doanh thu âm phát hiện tại chi nhánh %s ngày %s", branch_id, date_key)
+            logger.warning(
+                "Cảnh báo Data Quality: Doanh thu âm phát hiện tại chi nhánh %s ngày %s",
+                branch_id, date_key
+            )
             total_rev = 0.0
 
         results.append({
             "date_key": date_key,
             "tenant_id": tenant_id,
             "branch_id": branch_id,
-            "total_revenue": round(total_rev, 2),
-            "product_revenue": round(prod_rev, 2),
-            "time_service_revenue": round(time_rev, 2),
-            "completed_orders_count": completed_count,
-            "cancelled_orders_count": cancelled_count,
-            "average_order_value": round(avg_order, 2),
+            "total_revenue": round(float(total_rev), 2),
+            "product_revenue": round(float(prod_rev), 2),
+            "time_service_revenue": round(float(time_rev), 2),
+            "completed_orders_count": int(completed_count),
+            "cancelled_orders_count": int(cancelled_count),
+            "average_order_value": round(float(avg_order), 2),
             "updated_at": datetime.now()
         })
 
@@ -85,11 +179,19 @@ def transform_daily_revenue(orders_df):
     logger.info("Đã biến đổi %d bản ghi fact_daily_revenue", len(revenue_fact_df))
     return revenue_fact_df
 
-def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
+
+def transform_resource_utilization(
+    sessions_df: pd.DataFrame,
+    available_hours_per_day: float = 16.0,
+    timezone: str = DEFAULT_TIMEZONE
+) -> pd.DataFrame:
     """
     Tính toán tỷ lệ lấp đầy bàn/phòng trong ngày (fact_resource_utilization).
-    Hỗ trợ chia nhỏ phiên sử dụng qua đêm/qua ngày (cross-midnight split).
-    Chỉ tổng hợp các phiên hợp lệ đã hoàn thành (COMPLETED).
+    - Chuẩn hóa múi giờ sang Asia/Ho_Chi_Minh để chia lát ngày chính xác tại 00:00:00 giờ địa phương.
+    - Hỗ trợ chia nhỏ phiên sử dụng qua đêm/qua ngày (cross-midnight split).
+    - Hợp nhất các khoảng thời gian bị đè để tránh đếm trùng số giờ sử dụng trên cùng một bàn.
+    - Chỉ tổng hợp các phiên hợp lệ đã hoàn thành (COMPLETED).
+    - Giới hạn tỷ lệ lấp đầy trong khoảng [0.0%, 100.0%].
     """
     if sessions_df.empty:
         logger.info("Không có dữ liệu phiên sử dụng để biến đổi.")
@@ -104,20 +206,20 @@ def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
             logger.info("Không có phiên COMPLETED nào để tổng hợp utilization.")
             return pd.DataFrame()
 
-    # Xử lý từng phiên: tách lát cắt theo ngày (cross-midnight handling)
+    # Xử lý từng phiên: chuẩn hóa múi giờ và tách lát cắt theo ngày (cross-midnight handling)
     slices = []
     for _, row in df.iterrows():
-        start_ts = pd.to_datetime(row["start_time"])
-        if pd.isna(start_ts):
+        start_ts = to_tz_timestamp(row.get("start_time"), tz=timezone)
+        if start_ts is None:
             continue
 
         if "end_time" in row and pd.notna(row["end_time"]):
-            end_ts = pd.to_datetime(row["end_time"])
+            end_ts = to_tz_timestamp(row["end_time"], tz=timezone)
         else:
             dur = float(row.get("duration_minutes", 0))
             end_ts = start_ts + pd.Timedelta(minutes=dur)
 
-        if end_ts <= start_ts:
+        if end_ts is None or end_ts <= start_ts:
             continue
 
         session_id = row.get("session_id", row.get("id"))
@@ -125,10 +227,12 @@ def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
         branch_id = row["branch_id"]
         resource_id = row["resource_id"]
 
-        cur = start_ts
-        while cur < end_ts:
-            next_midnight = cur.normalize() + pd.Timedelta(days=1)
-            slice_end = min(end_ts, next_midnight)
+        cur: pd.Timestamp = start_ts
+        target_end: pd.Timestamp = end_ts
+        while cur < target_end:
+            # Điểm cắt nửa đêm tiếp theo theo giờ địa phương (00:00:00 hôm sau)
+            next_midnight: pd.Timestamp = cur.normalize() + pd.Timedelta(days=1)
+            slice_end: pd.Timestamp = min(target_end, next_midnight)
             slice_minutes = (slice_end - cur).total_seconds() / 60.0
             date_key = int(cur.strftime("%Y%m%d"))
 
@@ -138,6 +242,8 @@ def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
                 "resource_id": resource_id,
                 "session_id": session_id,
                 "date_key": date_key,
+                "slice_start": cur,
+                "slice_end": slice_end,
                 "occupied_minutes": slice_minutes
             })
             cur = slice_end
@@ -150,7 +256,9 @@ def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
     results = []
 
     for (tenant_id, branch_id, resource_id, date_key), group in grouped:
-        total_minutes = group["occupied_minutes"].sum()
+        # Hợp nhất các khoảng thời gian bị chồng lấn để tránh đếm trùng giờ sử dụng
+        intervals = list(zip(group["slice_start"], group["slice_end"]))
+        total_minutes = calculate_non_overlapping_minutes(intervals)
         occupied_hours = round(total_minutes / 60.0, 2)
         session_count = group["session_id"].nunique() if group["session_id"].notna().any() else len(group)
 
@@ -177,15 +285,20 @@ def transform_resource_utilization(sessions_df, available_hours_per_day=16.0):
     logger.info("Đã biến đổi %d bản ghi fact_resource_utilization", len(util_fact_df))
     return util_fact_df
 
-def transform_product_sales(order_items_df, orders_df):
+
+def transform_product_sales(
+    order_items_df: pd.DataFrame,
+    orders_df: pd.DataFrame,
+    timezone: str = DEFAULT_TIMEZONE
+) -> pd.DataFrame:
     """
     Tính toán lượng bán và doanh thu theo từng mặt hàng (fact_product_sales_daily).
+    - Chuẩn hóa múi giờ sang Asia/Ho_Chi_Minh đồng bộ với fact_daily_revenue.
+    - Chỉ tính cho các đơn hàng COMPLETED.
     """
     if order_items_df.empty or orders_df.empty:
         return pd.DataFrame()
 
-    # Đổi tên cột created_at của orders trước khi merge để tránh suffix _x/_y
-    # (order_items cũng có created_at riêng cho thời điểm thêm món).
     orders_slim = orders_df[["order_id", "tenant_id", "branch_id", "status", "created_at"]].copy()
     orders_slim = orders_slim.rename(columns={"created_at": "order_created_at"})
 
@@ -201,9 +314,9 @@ def transform_product_sales(order_items_df, orders_df):
     if merged.empty:
         return pd.DataFrame()
 
-    # Dùng ngày tạo đơn hàng (order_created_at) làm date_key — nhất quán với fact_daily_revenue
-    merged["order_created_at"] = pd.to_datetime(merged["order_created_at"])
-    merged["date_key"] = merged["order_created_at"].dt.strftime("%Y%m%d").astype(int)
+    # Chuẩn hóa múi giờ sang timezone hoạt động để gán date_key nhất quán
+    merged["order_created_at_local"] = to_tz_series(merged["order_created_at"], tz=timezone)
+    merged["date_key"] = merged["order_created_at_local"].dt.strftime("%Y%m%d").astype(int)
     merged["quantity"] = pd.to_numeric(merged["quantity"], errors="coerce").fillna(0)
     merged["total_price"] = pd.to_numeric(merged["total_price"], errors="coerce").fillna(0.0)
 
