@@ -15,7 +15,7 @@ Khác với các hệ thống No-code/PaaS cho phép lập trình viên kéo th�
 
 Hệ thống cung cấp sẵn các Mẫu Ngành (Industry Templates) giúp doanh nghiệp khởi tạo cấu hình chuẩn chỉ trong 1 thao tác:
 
-**Quyết định nghiệp vụ 15/11/2026:** mỗi tenant thí điểm chọn một trong ba ngành F&B, bi-a hoặc karaoke; template phải tương ứng với ngành của tenant và không kết hợp các loại tài nguyên khác ngành. Bật/tắt module hoặc chọn giá chỉ trong giới hạn ngành đó. Backend đã kiểm tra ngành khi ghi và kích hoạt cấu hình; UI còn cần cập nhật. Cấu hình nhiều loại có thể đã tồn tại và không được âm thầm xóa. Danh mục món dùng chung, khách sạn để mở rộng sau. Xem [phạm vi](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026).
+**Quyết định nghiệp vụ 15/11/2026:** mỗi tenant thí điểm chọn một trong ba ngành F&B, bi-a hoặc karaoke; template phải tương ứng với ngành của tenant và không kết hợp các loại tài nguyên khác ngành. Bật/tắt module hoặc chọn giá chỉ trong giới hạn ngành đó. Backend đã kiểm tra ngành khi ghi và kích hoạt cấu hình; UI cấu hình giới hạn mẫu theo ngành. Cấu hình nhiều loại có thể đã tồn tại và không được âm thầm xóa. Danh mục món dùng chung, khách sạn để mở rộng sau. Xem [phạm vi](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026).
 
 ```mermaid
 graph TD
