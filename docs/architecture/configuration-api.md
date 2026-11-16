@@ -2,7 +2,9 @@
 
 Các endpoint dùng JWT; tạo nháp, kích hoạt và rollback yêu cầu `ROLE_BUSINESS_OWNER`. Đọc cấu hình ACTIVE cho phép owner và branch manager. Tenant được lấy từ JWT.
 
-**Kiểm tra ngành:** mỗi tenant thí điểm chỉ dùng loại tài nguyên thuộc ngành của mình: F&B → `TABLE_FNB`, bi-a → `TABLE_BILLIARDS`, karaoke → `ROOM_KARAOKE`. Backend kiểm tra khi tạo nháp, kích hoạt hoặc rollback cấu hình; đồng thời kiểm tra tạo/sửa bàn phòng và giao dịch mới có gắn bàn/phòng. Khi chưa có cấu hình ACTIVE, quy tắc ngành vẫn được áp dụng. Quy tắc này không kiểm tra lại phiên/đơn đã mở khi kết thúc hoặc thanh toán, để giữ snapshot và lịch sử. Giao diện lọc theo ngành là công việc tiếp theo.
+**Kiểm tra ngành:** mỗi tenant thí điểm chỉ dùng loại tài nguyên thuộc ngành của mình: F&B → `TABLE_FNB`, bi-a → `TABLE_BILLIARDS`, karaoke → `ROOM_KARAOKE`. Backend kiểm tra khi tạo nháp, kích hoạt hoặc rollback cấu hình; đồng thời kiểm tra tạo/sửa bàn phòng và giao dịch mới có gắn bàn/phòng. Khi chưa có cấu hình ACTIVE, quy tắc ngành vẫn được áp dụng. Quy tắc này không kiểm tra lại phiên/đơn đã mở khi kết thúc hoặc thanh toán, để giữ snapshot và lịch sử.
+
+`GET /api/v1/resources/allowed-type` trả `{"resourceType":"TABLE_FNB"}` (hoặc loại phù hợp ngành của tenant trong JWT) cho owner, quản lý, thu ngân và nhân viên. Màn hình cấu hình và bàn/phòng dùng API này để giới hạn lựa chọn. Bàn/phòng cũ khác ngành vẫn hiện kèm cảnh báo để xử lý phiên đang mở; API tiếp tục kiểm tra độc lập khi ghi.
 
 Dữ liệu ngành cũ `FNB` được hiểu là nhà hàng. Mã cũ `ENTERTAINMENT` không phân biệt bi-a/karaoke: backend từ chối các thao tác mới cần xác định ngành và yêu cầu rà soát dữ liệu, không tự đổi ngành hoặc xóa dữ liệu. Xem [phạm vi](01-project-scope-and-requirements.md#13-làm-rõ-đa-ngành-quyết-định-ngày-15112026).
 

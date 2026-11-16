@@ -18,7 +18,7 @@ Các hệ thống quản lý truyền thống thường rơi vào hai thái cự
 
 Đa ngành là một nền tảng dùng chung phục vụ **nhiều doanh nghiệp thuộc các ngành khác nhau**. Trong phạm vi thí điểm, mỗi doanh nghiệp chọn **một** loại hình: nhà hàng/quán ăn, quán bi-a hoặc quán karaoke. Nhà hàng chỉ dùng bàn ăn (`TABLE_FNB`); quán bi-a chỉ dùng bàn bi-a (`TABLE_BILLIARDS`); quán karaoke chỉ dùng phòng karaoke (`ROOM_KARAOKE`). Quán bi-a hoặc karaoke vẫn được bán đồ ăn và thức uống qua danh mục, đơn hàng dùng chung; điều đó không làm doanh nghiệp trở thành nhà hàng. Khách sạn và nghiệp vụ lưu trú để mở rộng sau.
 
-**Trạng thái:** Backend đã bổ sung kiểm tra ngành khi ghi cấu hình, tạo/sửa tài nguyên và mở giao dịch gắn bàn; giao diện lọc theo ngành còn cần triển khai. Cấu hình hoặc tài nguyên kết hợp đã tồn tại cần được rà soát và xử lý có kiểm soát, không tự xóa hay thay đổi lịch sử giao dịch. Chưa mặc định cho phép đổi ngành của doanh nghiệp đang hoạt động; mọi luồng chuyển đổi cần thiết kế riêng. Xem [Configuration API](configuration-api.md) để biết cách xử lý mã ngành cũ.
+**Trạng thái:** Backend đã bổ sung kiểm tra ngành khi ghi cấu hình, tạo/sửa tài nguyên và mở giao dịch gắn bàn; giao diện cấu hình và bàn/phòng giới hạn lựa chọn theo ngành. Cấu hình hoặc tài nguyên kết hợp đã tồn tại cần được rà soát và xử lý có kiểm soát, không tự xóa hay thay đổi lịch sử giao dịch. Chưa mặc định cho phép đổi ngành của doanh nghiệp đang hoạt động; mọi luồng chuyển đổi cần thiết kế riêng. Xem [Configuration API](configuration-api.md) để biết cách xử lý mã ngành cũ.
 
 ---
 
