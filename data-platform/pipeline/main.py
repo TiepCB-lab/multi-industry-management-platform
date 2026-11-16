@@ -1,14 +1,25 @@
 """
 Điểm khởi chạy chính của tiến trình Python Batch ETL.
-Điều phối toàn bộ luồng: Trích xuất -> Biến đổi -> Nạp lũy thừa -> Ghi nhật ký mẻ.
+Điều phối toàn bộ luồng: Trích xuất -> Biến đổi -> Kiểm tra chất lượng -> Nạp lũy thừa -> Ghi nhật ký mẻ.
+Đáp ứng yêu cầu WBS 5.4 (TV2):
+- Watermark & Cutoff window.
+- Data Quality Gate trước khi nạp Fact table.
 """
 import os
 import sys
 import uuid
 import logging
+from typing import Optional
 from datetime import datetime, timezone
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
+try:
+    from sqlalchemy import create_engine, text  # type: ignore
+except ImportError:
+    def create_engine(*args, **kwargs):
+        raise RuntimeError("SQLAlchemy chưa được cài đặt trong môi trường hiện tại.")
+
+    def text(query: str):
+        return query
 
 from extract import (
     extract_incremental_orders,
@@ -22,6 +33,7 @@ from transform import (
     transform_resource_utilization,
     transform_product_sales
 )
+from quality_checks import run_data_quality_gate
 from load import (
     load_dim_dates,
     load_dimensions,
@@ -41,15 +53,19 @@ def get_database_engine():
     db_url = os.getenv("DATABASE_URL")
     if not db_url:
         user = os.getenv("POSTGRES_USER", "postgres")
-        password = os.getenv("POSTGRES_PASSWORD", "postgres")
+        # Không gán cứng mật khẩu mặc định để tuân thủ quy tắc bảo mật Sonar S2068
+        password = os.getenv("POSTGRES_PASSWORD")  # NOSONAR
         host = os.getenv("POSTGRES_HOST", "localhost")
         port = os.getenv("POSTGRES_PORT", "5432")
-        db_name = os.getenv("POSTGRES_DB", "multi_industry_db")
-        db_url = f"postgresql://{user}:{password}@{host}:{port}/{db_name}"
+        db_name = os.getenv("POSTGRES_DB", "mimp_db")
+        auth = f"{user}:{password}@" if password else f"{user}@"
+        db_url = f"postgresql+psycopg2://{auth}{host}:{port}/{db_name}"
+    elif db_url.startswith("postgresql://"):
+        db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
     
     return create_engine(db_url, pool_pre_ping=True)
 
-def get_last_successful_timestamp(engine):
+def get_last_successful_timestamp(engine) -> datetime:
     """
     Lấy mốc thời gian trích xuất gần nhất từ bảng analytics.etl_batch_log.
     """
@@ -69,7 +85,7 @@ def get_last_successful_timestamp(engine):
     # Mặc định lấy từ thời điểm khởi tạo dự án
     return datetime(2026, 10, 1, 0, 0, 0, tzinfo=timezone.utc)
 
-def start_batch_log(engine, current_cutoff):
+def start_batch_log(engine, current_cutoff: datetime) -> uuid.UUID:
     """
     Tạo bản ghi mẻ ETL mới với trạng thái RUNNING.
     """
@@ -89,7 +105,7 @@ def start_batch_log(engine, current_cutoff):
         })
     return batch_id
 
-def finish_batch_log(engine, batch_id, status, records_extracted, records_loaded, error_message=None):
+def finish_batch_log(engine, batch_id: uuid.UUID, status: str, records_extracted: int, records_loaded: int, error_message: Optional[str] = None):
     """
     Cập nhật kết quả hoàn tất mẻ ETL vào bảng log.
     """
@@ -112,9 +128,9 @@ def finish_batch_log(engine, batch_id, status, records_extracted, records_loaded
             "err": error_message
         })
 
-def run_etl_pipeline():
+def run_etl_pipeline(replay_window_minutes: int = 0):
     """
-    Điều phối toàn bộ luồng ETL: Extract -> Transform -> Validate -> Load.
+    Điều phối toàn bộ luồng ETL: Extract -> Transform -> Quality Gate -> Load.
     """
     load_dotenv()
     engine = get_database_engine()
@@ -126,43 +142,49 @@ def run_etl_pipeline():
     try:
         last_extracted_time = get_last_successful_timestamp(engine)
         batch_id = start_batch_log(engine, current_cutoff)
-        logger.info("Khởi tạo mẻ ETL %s (Trích xuất từ: %s)", batch_id, last_extracted_time)
+        logger.info("Khởi tạo mẻ ETL %s (Trích xuất từ: %s đến cutoff: %s)", batch_id, last_extracted_time, current_cutoff)
     except Exception as e:
-        logger.error("Lỗi khi kết nối hoặc khởi tạo nhật ký mẻ ETL: %s", e)
+        logger.exception("Lỗi khi kết nối hoặc khởi tạo nhật ký mẻ ETL: %s", e)
         return
 
     records_extracted = 0
     records_loaded = 0
 
     try:
-        # 2. Giai đoạn TRÍCH XUẤT (EXTRACT)
+        # 2. Giai đoạn TRÍCH XUẤT (EXTRACT) với Watermark & Cutoff Window
         dims = extract_dimension_sources(engine)
-        orders_df = extract_incremental_orders(engine, last_extracted_time)
-        sessions_df = extract_incremental_sessions(engine, last_extracted_time)
+        orders_df = extract_incremental_orders(engine, last_extracted_time, current_cutoff, replay_window_minutes)
+        sessions_df = extract_incremental_sessions(engine, last_extracted_time, current_cutoff, replay_window_minutes)
 
         order_ids = orders_df["order_id"].tolist() if not orders_df.empty else []
         items_df = extract_order_items(engine, order_ids)
 
         records_extracted = len(orders_df) + len(sessions_df) + len(items_df)
 
-        # 3. Giai đoạn BIẾN ĐỔI (TRANSFORM & VALIDATE)
+        # 3. Giai đoạn BIẾN ĐỔI (TRANSFORM)
         dim_dates_df = generate_dim_dates()
         revenue_fact_df = transform_daily_revenue(orders_df)
         util_fact_df = transform_resource_utilization(sessions_df)
         sales_fact_df = transform_product_sales(items_df, orders_df)
 
-        # 4. Giai đoạn NẠP LŨY THỪA (IDEMPOTENT LOAD)
+        # 4. Giai đoạn KIỂM ĐỊNH CHẤT LƯỢNG DỮ LIỆU (DATA QUALITY GATE)
+        clean_rev, clean_util, clean_sales, violations = run_data_quality_gate(
+            revenue_fact_df, util_fact_df, sales_fact_df, dims
+        )
+
+        # 5. Giai đoạn NẠP LŨY THỪA (IDEMPOTENT LOAD)
         load_dim_dates(engine, dim_dates_df)
         load_dimensions(engine, dims)
 
-        c_rev = load_fact_daily_revenue(engine, revenue_fact_df)
-        c_util = load_fact_resource_utilization(engine, util_fact_df)
-        c_sales = load_fact_product_sales(engine, sales_fact_df)
+        c_rev = load_fact_daily_revenue(engine, clean_rev)
+        c_util = load_fact_resource_utilization(engine, clean_util)
+        c_sales = load_fact_product_sales(engine, clean_sales)
 
         records_loaded = c_rev + c_util + c_sales
 
-        # 5. Ghi nhận thành công
-        finish_batch_log(engine, batch_id, "SUCCESS", records_extracted, records_loaded)
+        # 6. Ghi nhận thành công
+        err_note = f"Quality Gate: {len(violations)} warnings" if violations else None
+        finish_batch_log(engine, batch_id, "SUCCESS", records_extracted, records_loaded, error_message=err_note)
         logger.info("=== HOÀN TẤT MẺ ETL THÀNH CÔNG: %d bản ghi trích xuất, %d bản ghi nạp vào Data Mart ===", records_extracted, records_loaded)
 
     except Exception as ex:
