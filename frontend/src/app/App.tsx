@@ -19,6 +19,10 @@ function ProtectedRoute() {
   const { session } = useAuth();
   return session ? <Outlet /> : <Navigate to="/login" replace />;
 }
+function ScopedSessionsPage() {
+  const { session } = useAuth();
+  return <SessionsPage key={`${session?.tenantId}:${session?.activeBranchId}`} />;
+}
 export function App() {
   return <QueryClientProvider client={queryClient}><AuthProvider><WorkspaceProvider><NavigationGuardProvider><BrowserRouter><Routes>
     <Route path="/login" element={<LoginPage />} />
@@ -27,7 +31,7 @@ export function App() {
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/resources" element={<ResourcesPage />} />
-      <Route path="/sessions" element={<SessionsPage />} />
+      <Route path="/sessions" element={<ScopedSessionsPage />} />
       <Route path="/orders" element={<OrdersPage />} />
       <Route path="/reports" element={<ReportsPage />} />
       <Route path="/catalog" element={<CatalogPage />} />

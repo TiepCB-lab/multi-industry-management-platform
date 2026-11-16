@@ -1,5 +1,6 @@
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useEffect, useReducer, useState, type SyntheticEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -77,6 +78,22 @@ interface CombinedSession {
   orderCode?: string;
 }
 
+const sessionStatusLabels: Record<SessionStatus, string> = {
+  ACTIVE: 'Đang chơi', COMPLETED: 'Đã chốt', CANCELLED: 'Đã hủy',
+};
+const sessionStatusTones = { ACTIVE: 'green', COMPLETED: 'neutral', CANCELLED: 'red' } as const;
+
+function sessionDuration(session: CombinedSession): string {
+  if (session.status === 'ACTIVE') return duration(session.startedAt);
+  if (session.durationMinutes !== undefined) return `${session.durationMinutes} phút`;
+  return duration(session.startedAt, session.endedAt || undefined);
+}
+
+function ConnectionStatus({ online }: Readonly<{ online: boolean }>) {
+  if (online) return <span className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700"><Wifi size={14} /> Backend Online</span>;
+  return <span className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500"><WifiOff size={14} /> Chế độ Offline</span>;
+}
+
 export function SessionsPage() {
   const { session: authSession } = useAuth();
   const { branch, resources: localResources, sessions: localSessions, orders: localOrders, actions, notify } = useWorkspace();
@@ -85,6 +102,7 @@ export function SessionsPage() {
 
   // Active branch resolution
   const activeBranchId = authSession?.activeBranchId || branch.id;
+  const industry = useQuery({ queryKey: ['allowed-resource-type', authSession?.tenantId], queryFn: resourcesApi.getAllowedResourceType, enabled: !!authSession });
 
   // Tabs & filters
   const [tab, setTab] = useState<'ACTIVE' | 'COMPLETED' | 'ALL'>('ACTIVE');
@@ -105,10 +123,12 @@ export function SessionsPage() {
   const [selectedResourceId, setSelectedResourceId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [submittingStart, setSubmittingStart] = useState(false);
+  const [startError, setStartError] = useState('');
 
   // End session modal & result
   const [endingSessionId, setEndingSessionId] = useState<string>();
   const [submittingEnd, setSubmittingEnd] = useState(false);
+  const [endError, setEndError] = useState('');
   const [endedSummary, setEndedSummary] = useState<{
     session: CombinedSession;
     durationMinutes: number;
@@ -128,9 +148,9 @@ export function SessionsPage() {
   const [submittingAddItem, setSubmittingAddItem] = useState(false);
 
   // Visual clock tick counter (updates UI duration every 15s)
-  const [, setTick] = useState(0);
+  const [, tick] = useReducer((value: number) => value + 1, 0);
   useEffect(() => {
-    const timer = window.setInterval(() => setTick((v) => v + 1), 15_000);
+    const timer = window.setInterval(tick, 15_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -230,6 +250,7 @@ export function SessionsPage() {
 
     // 2. Process local workspace sessions (if not already synced from server)
     for (const ls of localSessions) {
+      if (ls.branchId !== activeBranchId) continue;
       if (seenIds.has(ls.id)) continue;
       const res = localResources.find((r) => r.id === ls.resourceId);
       const order = localOrders.find((o) => o.id === ls.orderId);
@@ -256,15 +277,9 @@ export function SessionsPage() {
 
   // Available resources for starting a new session (only Billiards and Karaoke)
   const availableBilliardsAndKaraoke = (() => {
-    if (serverResources.length > 0) {
-      return serverResources.filter(
-        (r) =>
-          (r.resourceType === 'TABLE_BILLIARDS' || r.resourceType === 'ROOM_KARAOKE') &&
-          (r.status === 'AVAILABLE' || r.status === 'RESERVED')
-      );
-    }
-    return localResources.filter(
-      (r) => (r.type === 'BILLIARDS' || r.type === 'KARAOKE') && (r.status === 'AVAILABLE' || r.status === 'RESERVED')
+    return serverResources.filter(
+      (r) => r.resourceType === industry.data && r.resourceType !== 'TABLE_FNB'
+        && (r.status === 'AVAILABLE' || r.status === 'RESERVED')
     );
   })();
 
@@ -298,16 +313,9 @@ export function SessionsPage() {
   // Handle URL param session selection if present (keep session after reload)
   useEffect(() => {
     const targetSessionId = searchParams.get('session');
-    if (targetSessionId && combinedSessions.some((s) => s.id === targetSessionId)) {
-      const match = combinedSessions.find((s) => s.id === targetSessionId);
-      if (match && match.status !== tab && tab !== 'ALL') {
-        if (match.status === 'CANCELLED') {
-          setTab('ALL');
-        } else {
-          setTab(match.status);
-        }
-      }
-    }
+    const match = combinedSessions.find((s) => s.id === targetSessionId);
+    if (!match || match.status === tab || tab === 'ALL') return;
+    setTab(match.status === 'CANCELLED' ? 'ALL' : match.status);
   }, [searchParams, combinedSessions.length]);
 
   // ACTION: Bắt đầu phiên mới (Start Session)
@@ -316,6 +324,7 @@ export function SessionsPage() {
     if (!selectedResourceId || submittingStart) return;
 
     setSubmittingStart(true);
+    setStartError('');
     try {
       // Call Backend API
       const created = await sessionsApi.startSession({
@@ -333,11 +342,8 @@ export function SessionsPage() {
       await loadServerData(true);
       setTab('ACTIVE');
     } catch (err) {
-      // Fallback local if server start fails
-      actions.startResource(selectedResourceId, customerName.trim() || undefined);
-      setStartingModalOpen(false);
       const errMsg = err instanceof Error ? err.message : 'Lỗi kết nối';
-      notify(`Cảnh báo kết nối máy chủ: ${errMsg}. Đã lưu phiên ở chế độ cục bộ.`);
+      setStartError(`Không thể mở phiên: ${errMsg}.`);
     } finally {
       setSubmittingStart(false);
     }
@@ -346,6 +352,7 @@ export function SessionsPage() {
   // ACTION: Chốt phiên (End Session) - Server quyết định thời lượng và tiền
   const handleEndSession = async (session: CombinedSession) => {
     setSubmittingEnd(true);
+    setEndError('');
     try {
       const endedDto = await sessionsApi.endSession(session.id);
 
@@ -361,11 +368,8 @@ export function SessionsPage() {
       notify('Máy chủ đã chốt phiên và cập nhật cước giờ vào đơn hàng!');
       await loadServerData(true);
     } catch (err) {
-      // Fallback local checkout if offline
-      actions.checkout(session.orderId);
-      setEndingSessionId(undefined);
       const errMsg = err instanceof Error ? err.message : 'Không thể kết nối';
-      notify(`Chốt phiên cục bộ: ${errMsg}.`);
+      setEndError(`Không thể chốt phiên: ${errMsg}.`);
     } finally {
       setSubmittingEnd(false);
     }
@@ -489,15 +493,7 @@ export function SessionsPage() {
         description="Theo dõi thời gian thực tế, gọi thêm món ăn đồ uống, và chốt cước giờ chính xác từ máy chủ."
         actions={
           <div className="flex items-center gap-3">
-            {onlineStatus === 'ONLINE' ? (
-              <span className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700">
-                <Wifi size={14} /> Backend Online
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500">
-                <WifiOff size={14} /> Chế độ Offline
-              </span>
-            )}
+            <ConnectionStatus online={onlineStatus === 'ONLINE'} />
             <Button
               variant="secondary"
               onClick={() => void loadServerData()}
@@ -510,6 +506,7 @@ export function SessionsPage() {
               onClick={() => {
                 setSelectedResourceId(availableBilliardsAndKaraoke[0]?.id || '');
                 setCustomerName('');
+                setStartError('');
                 setStartingModalOpen(true);
               }}
             >
@@ -617,6 +614,7 @@ export function SessionsPage() {
                 onClick={() => {
                   setSelectedResourceId(availableBilliardsAndKaraoke[0]?.id || '');
                   setCustomerName('');
+                  setStartError('');
                   setStartingModalOpen(true);
                 }}
               >
@@ -722,11 +720,7 @@ export function SessionsPage() {
                               isActive ? 'text-teal-700' : 'text-slate-600'
                             }`}
                           >
-                            {isActive
-                              ? duration(session.startedAt)
-                              : session.durationMinutes !== undefined
-                              ? `${session.durationMinutes} phút`
-                              : duration(session.startedAt, session.endedAt || undefined)}
+                            {sessionDuration(session)}
                           </span>
                         </div>
                         <div className="cell-sub">
@@ -755,20 +749,8 @@ export function SessionsPage() {
                       </td>
 
                       <td>
-                        <Badge
-                          tone={
-                            session.status === 'ACTIVE'
-                              ? 'green'
-                              : session.status === 'COMPLETED'
-                              ? 'neutral'
-                              : 'red'
-                          }
-                        >
-                          {session.status === 'ACTIVE'
-                            ? 'Đang chơi'
-                            : session.status === 'COMPLETED'
-                            ? 'Đã chốt'
-                            : 'Đã hủy'}
+                        <Badge tone={sessionStatusTones[session.status]}>
+                          {sessionStatusLabels[session.status]}
                         </Badge>
                       </td>
 
@@ -787,7 +769,7 @@ export function SessionsPage() {
 
                               <Button
                                 size="sm"
-                                onClick={() => setEndingSessionId(session.id)}
+                                onClick={() => { setEndError(''); setEndingSessionId(session.id); }}
                                 title="Dừng phiên và chốt cước giờ qua máy chủ"
                               >
                                 <Square size={13} /> Chốt phiên
@@ -865,13 +847,18 @@ export function SessionsPage() {
             if (!submittingStart) setStartingModalOpen(false);
           }}
         >
-          {availableBilliardsAndKaraoke.length === 0 ? (
+          {industry.isPending && <p>Đang kiểm tra ngành doanh nghiệp…</p>}
+          {industry.isError && (
+            <div role="alert"><p>Không xác định được ngành: {industry.error.message}</p><Button variant="secondary" onClick={() => void industry.refetch()}>Thử lại</Button></div>
+          )}
+          {industry.isSuccess && availableBilliardsAndKaraoke.length === 0 && (
             <EmptyState
               title="Không còn bàn / phòng trống"
               description="Tất cả bàn bi-a và phòng karaoke đang có khách hoặc đang bảo trì."
               action={<Button onClick={() => navigate('/resources')}>Quản lý bàn & phòng</Button>}
             />
-          ) : (
+          )}
+          {industry.isSuccess && availableBilliardsAndKaraoke.length > 0 && (
             <form className="stack" onSubmit={handleStartSession}>
               <label className="field">
                 <span className="label">Chọn bàn / phòng sẵn sàng *</span>
@@ -912,6 +899,7 @@ export function SessionsPage() {
                 <strong>Quy tắc hệ thống:</strong> Ngay khi nhấn bắt đầu, máy chủ sẽ ghi nhận thời điểm mở phiên chuẩn
                 UTC và tự động khởi tạo đơn hàng liên kết 1-1 để bạn có thể gọi thêm đồ ăn, nước uống.
               </div>
+              {startError && <p role="alert" className="text-rose-700">{startError}</p>}
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button
@@ -983,6 +971,7 @@ export function SessionsPage() {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
+              {endError && <p role="alert" className="text-rose-700">{endError}</p>}
               <Button
                 variant="secondary"
                 disabled={submittingEnd}
@@ -1042,7 +1031,7 @@ export function SessionsPage() {
                 onClick={() => {
                   const ordId = endedSummary.session.orderId;
                   setEndedSummary(null);
-                  navigate(`/orders?order=${ordId}`);
+                  void navigate(`/orders?order=${ordId}`);
                 }}
               >
                 <ReceiptText size={16} /> Chuyển sang thanh toán
@@ -1202,7 +1191,7 @@ export function SessionsPage() {
                     onClick={() => {
                       const ordId = orderingSession.orderId;
                       setOrderingSessionId(undefined);
-                      navigate(`/orders?order=${ordId}`);
+                      void navigate(`/orders?order=${ordId}`);
                     }}
                   >
                     Xem toàn bộ đơn trong POS <ArrowUpRight size={14} />

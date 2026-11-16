@@ -3,6 +3,14 @@ import { apiClient } from "@/shared/api/apiClient";
 export type ResourceType = "TABLE_FNB" | "TABLE_BILLIARDS" | "ROOM_KARAOKE";
 export type ResourceStatus = "AVAILABLE" | "OCCUPIED" | "RESERVED" | "MAINTENANCE";
 
+export async function getAllowedResourceType(): Promise<ResourceType> {
+  const { data } = await apiClient.get<{ resourceType: ResourceType }>("/resources/allowed-type");
+  if (!["TABLE_FNB", "TABLE_BILLIARDS", "ROOM_KARAOKE"].includes(data.resourceType)) {
+    throw new Error("Loại bàn/phòng của doanh nghiệp không được hỗ trợ");
+  }
+  return data.resourceType;
+}
+
 export interface OperationalResourceDto {
   id: string;
   tenantId: string;
