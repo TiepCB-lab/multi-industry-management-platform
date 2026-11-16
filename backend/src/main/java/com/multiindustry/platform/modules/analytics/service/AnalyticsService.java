@@ -4,9 +4,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.util.Map;
-import java.util.UUID;
+
 
 /**
  * Service truy vấn báo cáo phân tích tổng hợp từ schema analytics (Data Mart).

@@ -129,8 +129,8 @@ def transform_daily_revenue(orders_df: pd.DataFrame, timezone: str = DEFAULT_TIM
 
     # Kiểm định & thống nhất công thức: total_amount = subtotal + time_charge + tax_amount - discount_amount
     expected_total = (df["subtotal"] + df["time_charge"] + df["tax_amount"] - df["discount_amount"]).round(2)
-    # Nếu total_amount = 0 nhưng các thành phần > 0, tự động suy diễn total_amount
-    needs_reconcile = (df["total_amount"] == 0.0) & (expected_total > 0)
+    # Nếu total_amount gần như bằng 0 (< 0.01) nhưng các thành phần > 0, tự động suy diễn total_amount
+    needs_reconcile = (df["total_amount"].abs() < 0.01) & (expected_total > 0)
     df.loc[needs_reconcile, "total_amount"] = expected_total[needs_reconcile]
 
     # Nhóm theo tenant_id, branch_id, date_key
@@ -180,6 +180,84 @@ def transform_daily_revenue(orders_df: pd.DataFrame, timezone: str = DEFAULT_TIM
     return revenue_fact_df
 
 
+def _split_session_into_slices(row, timezone: str) -> list[dict]:
+    """
+    Tách một phiên sử dụng thành các lát cắt theo ngày (cross-midnight split).
+    """
+    start_ts = to_tz_timestamp(row.get("start_time"), tz=timezone)
+    if start_ts is None:
+        return []
+
+    if "end_time" in row and pd.notna(row["end_time"]):
+        end_ts = to_tz_timestamp(row["end_time"], tz=timezone)
+    else:
+        dur = float(row.get("duration_minutes", 0))
+        end_ts = start_ts + pd.Timedelta(minutes=dur)
+
+    if end_ts is None or end_ts <= start_ts:
+        return []
+
+    session_id = row.get("session_id", row.get("id"))
+    tenant_id = row["tenant_id"]
+    branch_id = row["branch_id"]
+    resource_id = row["resource_id"]
+
+    slices = []
+    cur: pd.Timestamp = start_ts
+    target_end: pd.Timestamp = end_ts
+    while cur < target_end:
+        next_midnight: pd.Timestamp = cur.normalize() + pd.Timedelta(days=1)
+        slice_end: pd.Timestamp = min(target_end, next_midnight)
+        slice_minutes = (slice_end - cur).total_seconds() / 60.0
+        date_key = int(cur.strftime("%Y%m%d"))
+
+        slices.append({
+            "tenant_id": tenant_id,
+            "branch_id": branch_id,
+            "resource_id": resource_id,
+            "session_id": session_id,
+            "date_key": date_key,
+            "slice_start": cur,
+            "slice_end": slice_end,
+            "occupied_minutes": slice_minutes
+        })
+        cur = slice_end
+
+    return slices
+
+
+def _aggregate_resource_group(
+    group_key: tuple,
+    group: pd.DataFrame,
+    available_hours_per_day: float
+) -> dict:
+    """
+    Tính toán chỉ số khai thác (occupied hours, occupancy rate, session count) cho một nhóm tài nguyên trong ngày.
+    """
+    tenant_id, branch_id, resource_id, date_key = group_key
+    intervals = list(zip(group["slice_start"], group["slice_end"]))
+    total_minutes = calculate_non_overlapping_minutes(intervals)
+    occupied_hours = round(total_minutes / 60.0, 2)
+    session_count = group["session_id"].nunique() if group["session_id"].notna().any() else len(group)
+
+    occupancy_rate = 0.0
+    if available_hours_per_day > 0:
+        occupancy_rate = round((occupied_hours / available_hours_per_day) * 100.0, 2)
+        occupancy_rate = max(0.0, min(100.0, occupancy_rate))
+
+    return {
+        "date_key": int(date_key),
+        "tenant_id": tenant_id,
+        "branch_id": branch_id,
+        "resource_id": resource_id,
+        "total_available_hours": float(available_hours_per_day),
+        "total_occupied_hours": float(occupied_hours),
+        "occupancy_rate_percentage": float(occupancy_rate),
+        "session_count": int(session_count),
+        "updated_at": datetime.now()
+    }
+
+
 def transform_resource_utilization(
     sessions_df: pd.DataFrame,
     available_hours_per_day: float = 16.0,
@@ -198,88 +276,27 @@ def transform_resource_utilization(
         return pd.DataFrame()
 
     df = sessions_df.copy()
-
-    # Lọc các phiên đã hoàn tất COMPLETED (bỏ qua CANCELLED / ACTIVE)
     if "status" in df.columns:
         df = df[df["status"] == "COMPLETED"]
-        if df.empty:
-            logger.info("Không có phiên COMPLETED nào để tổng hợp utilization.")
-            return pd.DataFrame()
+
+    if df.empty:
+        logger.info("Không có phiên COMPLETED nào để tổng hợp utilization.")
+        return pd.DataFrame()
 
     # Xử lý từng phiên: chuẩn hóa múi giờ và tách lát cắt theo ngày (cross-midnight handling)
     slices = []
     for _, row in df.iterrows():
-        start_ts = to_tz_timestamp(row.get("start_time"), tz=timezone)
-        if start_ts is None:
-            continue
-
-        if "end_time" in row and pd.notna(row["end_time"]):
-            end_ts = to_tz_timestamp(row["end_time"], tz=timezone)
-        else:
-            dur = float(row.get("duration_minutes", 0))
-            end_ts = start_ts + pd.Timedelta(minutes=dur)
-
-        if end_ts is None or end_ts <= start_ts:
-            continue
-
-        session_id = row.get("session_id", row.get("id"))
-        tenant_id = row["tenant_id"]
-        branch_id = row["branch_id"]
-        resource_id = row["resource_id"]
-
-        cur: pd.Timestamp = start_ts
-        target_end: pd.Timestamp = end_ts
-        while cur < target_end:
-            # Điểm cắt nửa đêm tiếp theo theo giờ địa phương (00:00:00 hôm sau)
-            next_midnight: pd.Timestamp = cur.normalize() + pd.Timedelta(days=1)
-            slice_end: pd.Timestamp = min(target_end, next_midnight)
-            slice_minutes = (slice_end - cur).total_seconds() / 60.0
-            date_key = int(cur.strftime("%Y%m%d"))
-
-            slices.append({
-                "tenant_id": tenant_id,
-                "branch_id": branch_id,
-                "resource_id": resource_id,
-                "session_id": session_id,
-                "date_key": date_key,
-                "slice_start": cur,
-                "slice_end": slice_end,
-                "occupied_minutes": slice_minutes
-            })
-            cur = slice_end
+        slices.extend(_split_session_into_slices(row, timezone))
 
     if not slices:
         return pd.DataFrame()
 
     slices_df = pd.DataFrame(slices)
     grouped = slices_df.groupby(["tenant_id", "branch_id", "resource_id", "date_key"])
-    results = []
-
-    for (tenant_id, branch_id, resource_id, date_key), group in grouped:
-        # Hợp nhất các khoảng thời gian bị chồng lấn để tránh đếm trùng giờ sử dụng
-        intervals = list(zip(group["slice_start"], group["slice_end"]))
-        total_minutes = calculate_non_overlapping_minutes(intervals)
-        occupied_hours = round(total_minutes / 60.0, 2)
-        session_count = group["session_id"].nunique() if group["session_id"].notna().any() else len(group)
-
-        # Tính tỷ lệ phần trăm lấp đầy
-        if available_hours_per_day > 0:
-            occupancy_rate = round((occupied_hours / available_hours_per_day) * 100.0, 2)
-            occupancy_rate = max(0.0, min(100.0, occupancy_rate))
-        else:
-            occupancy_rate = 0.0
-
-        results.append({
-            "date_key": int(date_key),
-            "tenant_id": tenant_id,
-            "branch_id": branch_id,
-            "resource_id": resource_id,
-            "total_available_hours": float(available_hours_per_day),
-            "total_occupied_hours": float(occupied_hours),
-            "occupancy_rate_percentage": float(occupancy_rate),
-            "session_count": int(session_count),
-            "updated_at": datetime.now()
-        })
+    results = [
+        _aggregate_resource_group(key, group, available_hours_per_day)
+        for key, group in grouped
+    ]
 
     util_fact_df = pd.DataFrame(results)
     logger.info("Đã biến đổi %d bản ghi fact_resource_utilization", len(util_fact_df))
