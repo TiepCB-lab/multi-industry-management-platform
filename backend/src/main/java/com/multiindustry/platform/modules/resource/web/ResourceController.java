@@ -8,6 +8,7 @@ import com.multiindustry.platform.modules.resource.domain.ResourceStatus;
 import com.multiindustry.platform.modules.resource.domain.ResourceType;
 import com.multiindustry.platform.modules.resource.dto.ResourceRequest;
 import com.multiindustry.platform.modules.resource.service.ResourceService;
+import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +29,17 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RequestMapping("/api/v1/resources")
 public class ResourceController {
     private final ResourceService resources;
-    public ResourceController(ResourceService resources) { this.resources = resources; }
+    private final IndustryResourcePolicy industryPolicy;
+    public ResourceController(ResourceService resources, IndustryResourcePolicy industryPolicy) {
+        this.resources = resources;
+        this.industryPolicy = industryPolicy;
+    }
+
+    @GetMapping("/allowed-type")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER','CASHIER','STAFF')")
+    public java.util.Map<String, ResourceType> allowedType() {
+        return java.util.Map.of("resourceType", industryPolicy.allowedType(context().tenantId()));
+    }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER','CASHIER','STAFF')")

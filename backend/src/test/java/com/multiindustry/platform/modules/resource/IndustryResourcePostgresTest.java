@@ -39,6 +39,7 @@ class IndustryResourcePostgresTest {
 
     @Test
     void restrictsResourcesAndConfigurationsForEachIndustry() throws Exception {
+        mvc.perform(get("/api/v1/resources/allowed-type")).andExpect(status().isUnauthorized());
         String[] industries = {"FNB_RESTAURANT", "ENTERTAINMENT_BILLIARDS", "ENTERTAINMENT_KARAOKE", "FNB"};
         String[] types = {"TABLE_FNB", "TABLE_BILLIARDS", "ROOM_KARAOKE", "TABLE_FNB"};
         String[] allTypes = {"TABLE_FNB", "TABLE_BILLIARDS", "ROOM_KARAOKE"};
@@ -48,6 +49,8 @@ class IndustryResourcePostgresTest {
             db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?, 'HQ','HQ',true)", branch, tenant);
             db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,0,10000,'CEILING',true)", policy, tenant, "Gia");
             String owner = token(tenant, branch, "ROLE_BUSINESS_OWNER"), staff = token(tenant, branch, "ROLE_STAFF");
+            mvc.perform(get("/api/v1/resources/allowed-type").header("Authorization", staff))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.resourceType").value(types[i]));
             String validDraft = null;
             for (String type : allTypes) {
                 String payload = resource(branch, type, type);
@@ -83,6 +86,7 @@ class IndustryResourcePostgresTest {
         db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,'ENTERTAINMENT','ACTIVE')", tenant, "T" + tenant, "Legacy");
         db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?, 'HQ','HQ',true)", branch, tenant);
         String owner = token(tenant, branch, "ROLE_BUSINESS_OWNER");
+        mvc.perform(get("/api/v1/resources/allowed-type").header("Authorization", owner)).andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/resources").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
                 .content(resource(branch, "B1", "TABLE_BILLIARDS"))).andExpect(status().isBadRequest());
         assertEquals("ENTERTAINMENT", db.queryForObject("select industry_type from tenants where id=?", String.class, tenant));
