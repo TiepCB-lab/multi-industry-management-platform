@@ -2,7 +2,12 @@
 Module nạp dữ liệu lũy thừa (Idempotent Load) vào schema analytics (Data Mart).
 """
 import logging
-from sqlalchemy import text
+try:
+    from sqlalchemy import text  # type: ignore
+except ImportError:
+    def text(query: str):
+        """Fallback hàm text query."""
+        return query
 
 logger = logging.getLogger(__name__)
 
