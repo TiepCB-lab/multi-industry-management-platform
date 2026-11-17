@@ -1,9 +1,11 @@
 """
 Điểm khởi chạy chính của tiến trình Python Batch ETL.
-Điều phối toàn bộ luồng: Trích xuất -> Biến đổi -> Kiểm tra chất lượng -> Nạp lũy thừa -> Ghi nhật ký mẻ.
-Đáp ứng yêu cầu WBS 5.4 (TV2):
+Điều phối toàn bộ luồng: Trích xuất -> Biến đổi -> Kiểm tra chất lượng -> Nạp lũy thừa nguyên tử -> Ghi nhật ký mẻ.
+Đáp ứng yêu cầu WBS 5.4 & 6.1 (TV2):
 - Watermark & Cutoff window.
 - Data Quality Gate trước khi nạp Fact table.
+- Nạp lũy thừa (Idempotent Load) theo đúng grain trong một Transaction nguyên tử.
+- Checkpoint và trạng thái chỉ cập nhật khi thành công; hỗ trợ retry an toàn.
 """
 import os
 import sys
@@ -39,7 +41,8 @@ from load import (
     load_dimensions,
     load_fact_daily_revenue,
     load_fact_resource_utilization,
-    load_fact_product_sales
+    load_fact_product_sales,
+    load_batch_idempotent
 )
 
 # Thiết lập logging
@@ -67,7 +70,7 @@ def get_database_engine():
 
 def get_last_successful_timestamp(engine) -> datetime:
     """
-    Lấy mốc thời gian trích xuất gần nhất từ bảng analytics.etl_batch_log.
+    Lấy mốc thời gian trích xuất gần nhất từ bảng analytics.etl_batch_log (chỉ lấy mẻ SUCCESS).
     """
     query = text("""
         SELECT MAX(last_extracted_timestamp) AS last_ts
@@ -78,74 +81,113 @@ def get_last_successful_timestamp(engine) -> datetime:
         with engine.connect() as conn:
             result = conn.execute(query).fetchone()
             if result and result[0]:
-                return result[0]
+                ts = result[0]
+                return ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
     except Exception as e:
         logger.warning("Chưa đọc được mốc thời gian trước đó (bảng log có thể chưa có dữ liệu): %s", e)
 
     # Mặc định lấy từ thời điểm khởi tạo dự án
     return datetime(2026, 10, 1, 0, 0, 0, tzinfo=timezone.utc)
 
-def start_batch_log(engine, current_cutoff: datetime) -> uuid.UUID:
+def start_batch_log(engine) -> uuid.UUID:
     """
     Tạo bản ghi mẻ ETL mới với trạng thái RUNNING.
+    Lưu ý: Checkpoint (last_extracted_timestamp) khởi tạo là NULL,
+    chỉ được cập nhật giá trị chính thức khi mẻ hoàn tất thành công.
     """
     batch_id = uuid.uuid4()
     query = text("""
         INSERT INTO analytics.etl_batch_log (
             batch_id, started_at, status, last_extracted_timestamp
         ) VALUES (
-            :batch_id, :started_at, 'RUNNING', :cutoff
+            :batch_id, :started_at, 'RUNNING', NULL
         )
     """)
     with engine.begin() as conn:
         conn.execute(query, {
             "batch_id": batch_id,
-            "started_at": datetime.now(timezone.utc),
-            "cutoff": current_cutoff
+            "started_at": datetime.now(timezone.utc)
         })
     return batch_id
 
-def finish_batch_log(engine, batch_id: uuid.UUID, status: str, records_extracted: int, records_loaded: int, error_message: Optional[str] = None):
+def finish_batch_log(
+    engine,
+    batch_id: uuid.UUID,
+    status: str,
+    records_extracted: int,
+    records_loaded: int,
+    checkpoint_timestamp: Optional[datetime] = None,
+    error_message: Optional[str] = None
+) -> None:
     """
     Cập nhật kết quả hoàn tất mẻ ETL vào bảng log.
+    Chỉ cập nhật checkpoint (last_extracted_timestamp) khi trạng thái là SUCCESS.
     """
-    query = text("""
-        UPDATE analytics.etl_batch_log
-        SET completed_at = :completed_at,
-            status = :status,
-            records_extracted = :extracted,
-            records_loaded = :loaded,
-            error_message = :err
-        WHERE batch_id = :batch_id
-    """)
-    with engine.begin() as conn:
-        conn.execute(query, {
-            "batch_id": batch_id,
+    if status == "SUCCESS":
+        query = text("""
+            UPDATE analytics.etl_batch_log
+            SET completed_at = :completed_at,
+                status = 'SUCCESS',
+                last_extracted_timestamp = :checkpoint,
+                records_extracted = :extracted,
+                records_loaded = :loaded,
+                error_message = :err
+            WHERE batch_id = :batch_id
+        """)
+        params = {
+            "completed_at": datetime.now(timezone.utc),
+            "checkpoint": checkpoint_timestamp,
+            "extracted": records_extracted,
+            "loaded": records_loaded,
+            "err": error_message,
+            "batch_id": batch_id
+        }
+    else:
+        query = text("""
+            UPDATE analytics.etl_batch_log
+            SET completed_at = :completed_at,
+                status = :status,
+                records_extracted = :extracted,
+                records_loaded = :loaded,
+                error_message = :err
+            WHERE batch_id = :batch_id
+        """)
+        params = {
             "completed_at": datetime.now(timezone.utc),
             "status": status,
             "extracted": records_extracted,
             "loaded": records_loaded,
-            "err": error_message
-        })
+            "err": error_message,
+            "batch_id": batch_id
+        }
 
-def run_etl_pipeline(replay_window_minutes: int = 0):
+    with engine.begin() as conn:
+        conn.execute(query, params)
+
+def run_etl_pipeline(
+    current_cutoff: Optional[datetime] = None,
+    replay_window_minutes: int = 0
+) -> int:
     """
-    Điều phối toàn bộ luồng ETL: Extract -> Transform -> Quality Gate -> Load.
+    Điều phối toàn bộ luồng ETL: Extract -> Transform -> Quality Gate -> Atomic Idempotent Load.
+    Trả về mã thoát: 0 khi thành công, 1 khi có lỗi.
     """
     load_dotenv()
     engine = get_database_engine()
-    current_cutoff = datetime.now(timezone.utc)
+
+    if current_cutoff is None:
+        current_cutoff = datetime.now(timezone.utc)
 
     logger.info("=== BẮT ĐẦU THỰC THI ĐƯỜNG ỐNG PYTHON BATCH ETL ===")
     
     # 1. Khởi tạo bản ghi nhật ký mẻ
     try:
         last_extracted_time = get_last_successful_timestamp(engine)
-        batch_id = start_batch_log(engine, current_cutoff)
+        batch_id = start_batch_log(engine)
         logger.info("Khởi tạo mẻ ETL %s (Trích xuất từ: %s đến cutoff: %s)", batch_id, last_extracted_time, current_cutoff)
     except Exception as e:
         logger.exception("Lỗi khi kết nối hoặc khởi tạo nhật ký mẻ ETL: %s", e)
-        return
+        return 1
 
     records_extracted = 0
     records_loaded = 0
@@ -172,25 +214,39 @@ def run_etl_pipeline(replay_window_minutes: int = 0):
             revenue_fact_df, util_fact_df, sales_fact_df, dims
         )
 
-        # 5. Giai đoạn NẠP LŨY THỪA (IDEMPOTENT LOAD)
-        load_dim_dates(engine, dim_dates_df)
-        load_dimensions(engine, dims)
-
-        c_rev = load_fact_daily_revenue(engine, clean_rev)
-        c_util = load_fact_resource_utilization(engine, clean_util)
-        c_sales = load_fact_product_sales(engine, clean_sales)
-
+        # 5. Giai đoạn NẠP LŨY THỪA NGUYÊN TỬ (ATOMIC IDEMPOTENT LOAD)
+        c_rev, c_util, c_sales = load_batch_idempotent(
+            engine, dim_dates_df, dims, clean_rev, clean_util, clean_sales
+        )
         records_loaded = c_rev + c_util + c_sales
 
-        # 6. Ghi nhận thành công
+        # 6. Ghi nhận thành công & cập nhật checkpoint
         err_note = f"Quality Gate: {len(violations)} warnings" if violations else None
-        finish_batch_log(engine, batch_id, "SUCCESS", records_extracted, records_loaded, error_message=err_note)
+        finish_batch_log(
+            engine,
+            batch_id,
+            "SUCCESS",
+            records_extracted,
+            records_loaded,
+            checkpoint_timestamp=current_cutoff,
+            error_message=err_note
+        )
         logger.info("=== HOÀN TẤT MẺ ETL THÀNH CÔNG: %d bản ghi trích xuất, %d bản ghi nạp vào Data Mart ===", records_extracted, records_loaded)
+        return 0
 
     except Exception as ex:
         logger.exception("Đã xảy ra lỗi trong quá trình thực thi mẻ ETL: %s", ex)
-        finish_batch_log(engine, batch_id, "FAILED", records_extracted, records_loaded, error_message=str(ex))
-        sys.exit(1)
+        try:
+            finish_batch_log(engine, batch_id, "FAILED", records_extracted, records_loaded, error_message=str(ex))
+        except Exception as log_ex:
+            logger.exception("Không thể ghi log trạng thái FAILED: %s", log_ex)
+        return 1
 
 if __name__ == "__main__":
-    run_etl_pipeline()
+    import argparse
+    parser = argparse.ArgumentParser(description="Multi-Industry Management Platform Python Batch ETL Runner.")
+    parser.add_argument("--replay-window", type=int, default=0, help="Độ rộng cửa sổ chạy lại (phút)")
+    cli_args = parser.parse_args()
+
+    sys_exit_code = run_etl_pipeline(replay_window_minutes=cli_args.replay_window)
+    sys.exit(sys_exit_code)
