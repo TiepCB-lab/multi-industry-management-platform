@@ -37,6 +37,28 @@ class ManagementDashboardPostgresTest {
     }
 
     @Test
+    void dailyRevenueRequiresRoleAndScopesTenantBranchAndDate() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), otherBranch = UUID.randomUUID();
+        UUID otherTenant = UUID.randomUUID();
+        db.update("insert into analytics.dim_date(date_key,full_date,day_of_week,day_name,month,quarter,year,is_weekend) values (20261115,'2026-11-15',7,'Sunday',11,4,2026,true) on conflict (date_key) do nothing");
+        db.update("insert into analytics.fact_daily_revenue(date_key,tenant_id,branch_id,total_revenue,product_revenue) values (20261115,?,?,100,100)", tenant, branch);
+        db.update("insert into analytics.fact_daily_revenue(date_key,tenant_id,branch_id,total_revenue) values (20261115,?,?,999)", tenant, otherBranch);
+        db.update("insert into analytics.fact_daily_revenue(date_key,tenant_id,branch_id,total_revenue) values (20261115,?,?,777)", otherTenant, branch);
+        String owner = token(tenant, branch, "ROLE_BUSINESS_OWNER");
+        String manager = token(tenant, branch, "ROLE_BRANCH_MANAGER");
+        String staff = token(tenant, branch, "ROLE_STAFF");
+        String url = "/api/v1/analytics/revenue/daily";
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-15").header("Authorization", owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].date").value("2026-11-15")).andExpect(jsonPath("$[0].totalRevenue").value(100));
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-15").header("Authorization", manager)).andExpect(status().isOk());
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-15").header("Authorization", staff)).andExpect(status().isForbidden());
+        mvc.perform(get(url).param("branchId", otherBranch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-15").header("Authorization", owner)).andExpect(status().isNotFound());
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-16").param("endDate", "2026-11-15").header("Authorization", owner)).andExpect(status().isBadRequest());
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-15")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void realBranchKpisAndRoleRestrictions() throws Exception {
         UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), other = UUID.randomUUID(), order = UUID.randomUUID();
         db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "T" + tenant, "Test", "FNB", "ACTIVE");
