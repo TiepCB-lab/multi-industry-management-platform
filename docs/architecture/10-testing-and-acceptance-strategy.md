@@ -71,6 +71,14 @@ graph TD
 | **M. Tắt module có dữ liệu cũ** | Tenant tắt module `SESSIONS` khi đã có lịch sử chơi bida. | `Configuration` | Soft Module Disabling | Lịch sử đơn cũ vẫn xem được; chỉ chặn các thao tác mở phiên mới. | Integration Test: Tắt module Session -> Kiểm tra lịch sử -> Thử mở phiên mới. |
 | **N. Khởi động lại ứng dụng** | Khởi động lại Spring Boot khi đã có DB migrations và config. | `Flyway`, `Spring Boot` | Flyway Checksum Verification, Cache Reload | Ứng dụng khởi động bình thường không có lỗi, tải đúng cấu hình đang `ACTIVE`. | Smoke Test: Stop container và Start lại container, kiểm tra Actuator Health. |
 
+### Đối soát doanh thu: giới hạn cần xử lý
+
+Thẻ đối soát chưa đạt: ETL hiện nhóm theo ngày tạo đơn, còn dashboard và quy trình đối soát nguồn dùng ngày thanh toán thành công. Với đơn tạo hôm trước và thanh toán hôm sau, hai phía sẽ ghi vào ngày khác nhau. Ngoài ra, transform chỉ tổng hợp đơn thay đổi trong cửa sổ, nhưng UPSERT thay toàn bộ dòng doanh thu ngày: nếu mẻ 1 có 100 và mẻ 2 thêm 60 cùng ngày, fact có thể bị thay thành 60 thay vì 160. Không thể kết luận đúng chỉ dựa trên việc chạy lại cùng một mẻ.
+
+`analytics.fact_daily_revenue` hiện không lưu snapshot theo cutoff; `etl_batch_log` lưu checkpoint nhưng không tạo khả năng truy vấn trạng thái lịch sử của fact hoặc đơn. Vì vậy cần thống nhất grain theo ngày thanh toán, nguồn `SUCCESS`, chiến lược tính lại toàn bộ nhóm bị ảnh hưởng và snapshot/cutoff trước khi khẳng định đối soát bằng 0. Kiểm thử cần có ít nhất hai tenant, hai chi nhánh, đơn qua ngày, hai mẻ cùng ngày, replay và bản ghi tại biên cutoff. API `GET /api/v1/analytics/revenue/daily` chỉ đọc fact hiện có, không chứng nhận fact đã khớp nguồn.
+
+Script [reconcile_daily_revenue.sql](../../data-platform/sql/reconcile_daily_revenue.sql) so sánh từng nhóm tenant/chi nhánh/ngày và hiện cả nhóm chỉ có ở một phía. Chỉ sử dụng kết quả khi dữ liệu nguồn và fact được cố định tại cùng cutoff; không dùng fact hiện tại để giả lập báo cáo tại một cutoff trong quá khứ. Các tham số ngày và cutoff dùng múi giờ Việt Nam.
+
 ---
 
 ## 3. Định Nghĩa Hoàn Thành (Definition of Done - DoD)
