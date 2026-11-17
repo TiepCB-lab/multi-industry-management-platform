@@ -1,6 +1,10 @@
 package com.multiindustry.platform.modules.analytics.web;
 
 import com.multiindustry.platform.modules.analytics.service.AnalyticsService;
+import com.multiindustry.platform.common.exception.BusinessRuleException;
+import com.multiindustry.platform.common.exception.TenantAccessDeniedException;
+import com.multiindustry.platform.common.security.TenantContextHolder;
+import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +24,15 @@ public class AnalyticsController {
         this.analyticsService = analyticsService;
     }
 
-    // TODO: Định nghĩa GET /api/v1/analytics/revenue/daily (ROLE_BUSINESS_OWNER, ROLE_BRANCH_MANAGER)
+    @GetMapping("/revenue/daily")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
+    public List<AnalyticsService.DailyRevenue> dailyRevenue(@RequestParam UUID branchId,
+                                                           @RequestParam LocalDate startDate,
+                                                           @RequestParam LocalDate endDate) {
+        var context = TenantContextHolder.getContext().filter(c -> c.tenantId() != null && c.isBranchAccessible(branchId))
+                .orElseThrow(() -> new TenantAccessDeniedException("Không tìm thấy chi nhánh"));
+        if (startDate.isAfter(endDate)) throw new BusinessRuleException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
+        return analyticsService.getDailyRevenueReport(context.tenantId(), branchId, startDate, endDate);
+    }
     // TODO: Định nghĩa GET /api/v1/analytics/resources/utilization (ROLE_BUSINESS_OWNER, ROLE_BRANCH_MANAGER)
 }
