@@ -13,6 +13,7 @@ import com.multiindustry.platform.modules.resource.domain.OperationalResource;
 import com.multiindustry.platform.modules.resource.domain.ResourceStatus;
 import com.multiindustry.platform.modules.resource.domain.ResourceType;
 import com.multiindustry.platform.modules.resource.dto.ResourceRequest;
+import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
 import com.multiindustry.platform.modules.resource.service.ResourceService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,9 @@ class ResourceApiTest {
 
     @MockitoBean
     private ResourceService resources;
+
+    @MockitoBean
+    private IndustryResourcePolicy industryPolicy;
 
     private final UUID tenantId = UUID.randomUUID();
     private final UUID branchId = UUID.randomUUID();
