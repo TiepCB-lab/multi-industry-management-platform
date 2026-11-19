@@ -79,6 +79,10 @@ Thẻ đối soát chưa đạt: ETL hiện nhóm theo ngày tạo đơn, còn d
 
 Script [reconcile_daily_revenue.sql](../../data-platform/sql/reconcile_daily_revenue.sql) so sánh từng nhóm tenant/chi nhánh/ngày và hiện cả nhóm chỉ có ở một phía. Chỉ sử dụng kết quả khi dữ liệu nguồn và fact được cố định tại cùng cutoff; không dùng fact hiện tại để giả lập báo cáo tại một cutoff trong quá khứ. Các tham số ngày và cutoff dùng múi giờ Việt Nam.
 
+### Regression dashboard và quyền
+
+`ManagementDashboardPostgresTest` kiểm tra dashboard với dữ liệu PostgreSQL: chữ ký JWT bị sửa, token sai hoặc thiếu bị từ chối; header tenant/chi nhánh giả không thay đổi phạm vi; truy cập chi nhánh ngoài quyền bị chặn. Kiểm thử cũng so sánh KPI dashboard với một dòng fact được chuẩn bị có kiểm soát. Bài thử này không chạy ETL và không chứng minh KPI khớp mart sau batch thực tế; giới hạn đối soát phía trên vẫn còn.
+
 ---
 
 ## 3. Định Nghĩa Hoàn Thành (Definition of Done - DoD)

@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
@@ -56,6 +57,71 @@ class ManagementDashboardPostgresTest {
         mvc.perform(get(url).param("branchId", otherBranch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-15").header("Authorization", owner)).andExpect(status().isNotFound());
         mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-16").param("endDate", "2026-11-15").header("Authorization", owner)).andExpect(status().isBadRequest());
         mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-15")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @Transactional
+    void dashboardMatchesMartForControlledFixture() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), order = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,'FNB','ACTIVE')", tenant, tenant.toString(), "Test");
+        db.update("insert into branches(id,tenant_id,code,name) values (?,?,?,'Test')", branch, tenant, branch.toString());
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,subtotal,total_amount,created_at) values (?,?,?,?,'COMPLETED',125,125,current_timestamp - interval '1 day')", order, tenant, branch, order.toString());
+        db.update("insert into payment_records(tenant_id,order_id,idempotency_key,payment_method,amount_paid,payment_status,recorded_at) values (?,?,?,'CASH',125,'SUCCESS',current_timestamp)", tenant, order, order.toString());
+
+        db.update("""
+                insert into analytics.dim_date(date_key,full_date,day_of_week,day_name,month,quarter,year,is_weekend)
+                select to_char(d,'YYYYMMDD')::int, d, extract(isodow from d)::int,
+                       trim(to_char(d,'Day')), extract(month from d)::int, extract(quarter from d)::int,
+                       extract(year from d)::int, extract(isodow from d)>=6
+                from (select (current_timestamp at time zone 'Asia/Ho_Chi_Minh')::date as d) dates
+                on conflict (date_key) do nothing
+                """);
+        db.update("""
+                insert into analytics.fact_daily_revenue(tenant_id,branch_id,date_key,total_revenue,completed_orders_count)
+                values (?,?,to_char(current_timestamp at time zone 'Asia/Ho_Chi_Minh','YYYYMMDD')::int,125,1)
+                """, tenant, branch);
+
+        var fact = db.queryForMap("""
+                select f.total_revenue, f.completed_orders_count
+                from analytics.fact_daily_revenue f join analytics.dim_date d on d.date_key=f.date_key
+                where f.tenant_id=? and f.branch_id=? and d.full_date=(current_timestamp at time zone 'Asia/Ho_Chi_Minh')::date
+                """, tenant, branch);
+        org.junit.jupiter.api.Assertions.assertEquals(0, ((java.math.BigDecimal) fact.get("total_revenue")).compareTo(new java.math.BigDecimal("125")));
+        org.junit.jupiter.api.Assertions.assertEquals(1, ((Number) fact.get("completed_orders_count")).intValue());
+        mvc.perform(get("/api/v1/analytics/dashboard").param("branchId", branch.toString()).header("Authorization", token(tenant, branch, "ROLE_BUSINESS_OWNER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").value(125)).andExpect(jsonPath("$.completed").value(1));
+    }
+
+    @Test
+    @Transactional
+    void dashboardRejectsTamperedTokensAndDoesNotTrustBranchHeaders() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), otherTenant = UUID.randomUUID(), otherBranch = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,'FNB','ACTIVE'), (?,?,?,'FNB','ACTIVE')",
+                tenant, tenant.toString(), "One", otherTenant, otherTenant.toString(), "Two");
+        db.update("insert into branches(id,tenant_id,code,name) values (?,?,?,'One'), (?,?,?,'Two')",
+                branch, tenant, branch.toString(), otherBranch, otherTenant, otherBranch.toString());
+        UUID order = UUID.randomUUID(), otherOrder = UUID.randomUUID();
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,total_amount) values (?,?,?,?,'COMPLETED',100), (?,?,?,?,'COMPLETED',999)",
+                order, tenant, branch, order.toString(), otherOrder, otherTenant, otherBranch, otherOrder.toString());
+        db.update("insert into payment_records(tenant_id,order_id,idempotency_key,payment_method,amount_paid,payment_status) values (?,?,?,'CASH',100,'SUCCESS'), (?,?,?,'CASH',999,'SUCCESS')",
+                tenant, order, order.toString(), otherTenant, otherOrder, otherOrder.toString());
+
+        String owner = token(tenant, branch, "ROLE_BUSINESS_OWNER");
+        String dashboard = "/api/v1/analytics/dashboard";
+        mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", owner)
+                .header("X-Branch-Id", otherBranch.toString()).header("X-Tenant-Id", otherTenant.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").value(100));
+        mvc.perform(get(dashboard).param("branchId", otherBranch.toString()).header("Authorization", owner)
+                .header("X-Branch-Id", otherBranch.toString()))
+                .andExpect(status().isNotFound());
+        int signature = owner.lastIndexOf('.') + 1;
+        String tampered = owner.substring(0, signature) + (owner.charAt(signature) == 'A' ? 'B' : 'A') + owner.substring(signature + 1);
+        mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", tampered))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(dashboard).param("branchId", branch.toString()))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
