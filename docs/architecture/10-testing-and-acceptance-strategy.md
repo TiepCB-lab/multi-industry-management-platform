@@ -83,6 +83,12 @@ Script [reconcile_daily_revenue.sql](../../data-platform/sql/reconcile_daily_rev
 
 `ManagementDashboardPostgresTest` kiểm tra dashboard với dữ liệu PostgreSQL: chữ ký JWT bị sửa, token sai hoặc thiếu bị từ chối; header tenant/chi nhánh giả không thay đổi phạm vi; truy cập chi nhánh ngoài quyền bị chặn. Kiểm thử cũng so sánh KPI dashboard với một dòng fact được chuẩn bị có kiểm soát. Bài thử này không chạy ETL và không chứng minh KPI khớp mart sau batch thực tế; giới hạn đối soát phía trên vẫn còn.
 
+Kết quả ngày 22/11/2026 trên PostgreSQL kiểm thử riêng: 21/21 bài kiểm thử quyền và dashboard đạt, bao gồm sửa payload tenant của JWT mà giữ nguyên chữ ký. Môi trường kiểm thử chạy các migration V1–V11 trừ V6; kết quả không bao gồm kiểm thử giao diện.
+
+Bài `dashboardMatchesMartAfterRealBatch` là bài kiểm thử bổ sung có chủ đích chạy ETL thật: tạo thanh toán mẫu, chạy batch, rồi đối chiếu fact và dashboard. Ngày 22/11, batch thất bại vì `extract_dimension_sources` truy vấn `branches.city`, trong khi schema hiện tại không có cột này; vì thế chưa thể xác nhận KPI sau batch. Các khác biệt về ngày và tổng lũy kế ở trên vẫn cần được xử lý và kiểm thử sau khi batch chạy được.
+
+Bài batch chỉ được bật với biến `MIMP_DASHBOARD_ETL_CONTAINER` có dạng `mimp-dashboard-test-...`, cơ sở dữ liệu kiểm thử riêng tên `mimp_test`, và `MIMP_DASHBOARD_ETL_DATABASE_URL` trỏ đến cơ sở đó qua `127.0.0.1` trong network namespace của container. Cần build image `mimp-dashboard-etl-test` từ `data-platform/pipeline/Dockerfile`, cấu hình các biến `MIMP_TEST_POSTGRES_*` và migration cho PostgreSQL riêng, rồi chạy Maven với `-Dtest=ManagementDashboardPostgresTest#dashboardMatchesMartAfterRealBatch`. Không dùng cơ sở dữ liệu thật cho bài thử này.
+
 ---
 
 ## 3. Định Nghĩa Hoàn Thành (Definition of Done - DoD)

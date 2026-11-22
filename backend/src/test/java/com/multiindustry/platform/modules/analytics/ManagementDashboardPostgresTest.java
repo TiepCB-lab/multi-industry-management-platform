@@ -6,6 +6,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.multiindustry.platform.common.security.JwtTokenProvider;
 import com.multiindustry.platform.modules.identity.domain.User;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -93,6 +96,45 @@ class ManagementDashboardPostgresTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "MIMP_DASHBOARD_ETL_CONTAINER", matches = "mimp-dashboard-test-[a-z0-9]+")
+    void dashboardMatchesMartAfterRealBatch() throws Exception {
+        org.junit.jupiter.api.Assertions.assertEquals("mimp_test", db.queryForObject("select current_database()", String.class),
+                "This test must use a dedicated mimp_test database");
+        String databaseUrl = System.getenv("MIMP_DASHBOARD_ETL_DATABASE_URL");
+        org.junit.jupiter.api.Assertions.assertNotNull(databaseUrl, "MIMP_DASHBOARD_ETL_DATABASE_URL is required");
+        var databaseUri = java.net.URI.create(databaseUrl);
+        org.junit.jupiter.api.Assertions.assertTrue("postgresql".equals(databaseUri.getScheme())
+                && "127.0.0.1".equals(databaseUri.getHost()) && "/mimp_test".equals(databaseUri.getPath()),
+                "ETL must use the isolated PostgreSQL container's mimp_test database");
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), order = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,'FNB','ACTIVE')", tenant, tenant.toString(), "Batch test");
+        db.update("insert into branches(id,tenant_id,code,name) values (?,?,?,'Batch test')", branch, tenant, branch.toString());
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,subtotal,total_amount) values (?,?,?,?,'COMPLETED',125,125)", order, tenant, branch, order.toString());
+        db.update("insert into payment_records(tenant_id,order_id,idempotency_key,payment_method,amount_paid,payment_status) values (?,?,?,'CASH',125,'SUCCESS')", tenant, order, order.toString());
+
+        ProcessBuilder command = new ProcessBuilder("docker", "run", "--rm", "--network",
+                "container:" + System.getenv("MIMP_DASHBOARD_ETL_CONTAINER"), "-e", "DATABASE_URL",
+                "mimp-dashboard-etl-test");
+        command.environment().put("DATABASE_URL", databaseUrl);
+        command.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        Process batch = command.start();
+        if (!batch.waitFor(Duration.ofMinutes(2).toSeconds(), java.util.concurrent.TimeUnit.SECONDS)) {
+            batch.destroyForcibly();
+            org.junit.jupiter.api.Assertions.fail("ETL batch timed out");
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(0, batch.exitValue(), "Real ETL batch failed; inspect batch logs");
+        var fact = db.queryForMap("""
+                select f.total_revenue, f.completed_orders_count
+                from analytics.fact_daily_revenue f join analytics.dim_date d on d.date_key=f.date_key
+                where f.tenant_id=? and f.branch_id=? and d.full_date=(current_timestamp at time zone 'Asia/Ho_Chi_Minh')::date
+                """, tenant, branch);
+        org.junit.jupiter.api.Assertions.assertEquals(0, ((java.math.BigDecimal) fact.get("total_revenue")).compareTo(new java.math.BigDecimal("125")));
+        org.junit.jupiter.api.Assertions.assertEquals(1, ((Number) fact.get("completed_orders_count")).intValue());
+        mvc.perform(get("/api/v1/analytics/dashboard").param("branchId", branch.toString()).header("Authorization", token(tenant, branch, "ROLE_BUSINESS_OWNER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").value(125)).andExpect(jsonPath("$.completed").value(1));
+    }
+
+    @Test
     @Transactional
     void dashboardRejectsTamperedTokensAndDoesNotTrustBranchHeaders() throws Exception {
         UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), otherTenant = UUID.randomUUID(), otherBranch = UUID.randomUUID();
@@ -117,6 +159,14 @@ class ManagementDashboardPostgresTest {
         int signature = owner.lastIndexOf('.') + 1;
         String tampered = owner.substring(0, signature) + (owner.charAt(signature) == 'A' ? 'B' : 'A') + owner.substring(signature + 1);
         mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", tampered))
+                .andExpect(status().isUnauthorized());
+        String[] parts = owner.substring("Bearer ".length()).split("\\.");
+        String claims = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+        String forgedClaims = claims.replace(tenant.toString(), otherTenant.toString());
+        org.junit.jupiter.api.Assertions.assertNotEquals(claims, forgedClaims);
+        String forgedPayload = Base64.getUrlEncoder().withoutPadding().encodeToString(forgedClaims.getBytes(StandardCharsets.UTF_8));
+        String forged = "Bearer " + parts[0] + "." + forgedPayload + "." + parts[2];
+        mvc.perform(get(dashboard).param("branchId", otherBranch.toString()).header("Authorization", forged))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", "Bearer invalid"))
                 .andExpect(status().isUnauthorized());
