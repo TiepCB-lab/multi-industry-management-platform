@@ -2,7 +2,7 @@
 
 Nền tảng quản lý đa ngành theo mô hình **Spring Boot Modular Monolith**, phục vụ doanh nghiệp nhiều chi nhánh. Repository được tổ chức thành backend, frontend và data pipeline để các thành viên có thể phát triển theo từng phần.
 
-> **Trạng thái:** Backend và ETL đang được triển khai theo kiến trúc đã thiết kế. Frontend đã có bộ giao diện tương tác bằng dữ liệu mẫu, lưu tại trình duyệt; chưa kết nối xác thực và nghiệp vụ Spring Boot.
+> **Trạng thái:** Đăng nhập JWT và một số màn hình đã kết nối API Spring Boot. Frontend vẫn kết hợp dữ liệu mẫu trong trình duyệt với dữ liệu server, đặc biệt tại POS, phiên, báo cáo và nhân sự. Pipeline ETL hiện có lỗi khi truy vấn `branches.city`; kết quả báo cáo từ mart chưa được nghiệm thu. Xem [kết quả kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md).
 
 ## Công nghệ
 
@@ -18,9 +18,9 @@ Chi tiết công nghệ frontend và cách kết nối với backend nằm ở [
 
 ## Trải nghiệm giao diện
 
-Frontend có tổng quan kinh doanh, sơ đồ bàn/phòng, phiên sử dụng, POS và lịch sử đơn hàng, danh mục sản phẩm, báo cáo, nhân sự và cấu hình doanh nghiệp/chi nhánh. Luồng dùng thử: mở bàn → thêm món → chốt phiên/đơn → thanh toán mô phỏng → xem cập nhật báo cáo.
+Frontend có tổng quan kinh doanh, sơ đồ bàn/phòng, phiên sử dụng, POS và lịch sử đơn hàng, danh mục sản phẩm, báo cáo, nhân sự và cấu hình doanh nghiệp/chi nhánh. Luồng vận hành và số liệu báo cáo cần được kiểm thử đầu cuối trước khi sử dụng thực tế.
 
-Dữ liệu mẫu được lưu bằng `localStorage`, có thể khôi phục trong **Cấu hình → Đặt lại dữ liệu mẫu**. Chạy riêng frontend để xem giao diện mà không cần backend. Hướng dẫn sử dụng và phạm vi tích hợp nằm tại [Frontend UI guide](docs/frontend-ui-guide.md).
+Dữ liệu mẫu được lưu bằng `localStorage`, có thể khôi phục trong **Cấu hình → Đặt lại dữ liệu mẫu**. Phiên đăng nhập hiện cần API backend. Hướng dẫn sử dụng giao diện nằm tại [Frontend UI guide](docs/frontend-ui-guide.md), cần đối chiếu với trạng thái tích hợp hiện hành.
 
 **Sơ đồ mặt bằng:** tại **Bàn & phòng → Sơ đồ → Tự bố trí**, kéo thả bàn/phòng, thêm các mốc cửa/quầy/tường, đổi kích thước hoặc hình dáng rồi lưu riêng theo chi nhánh và tầng/khu vực. Nhân viên bấm trực tiếp vào vị trí để phục vụ; trạng thái dùng chung với POS. Bản demo lưu sơ đồ tại trình duyệt; [thiết kế tích hợp backend](docs/architecture/12-resource-floor-plans.md) mô tả lưu trữ, quyền chỉnh sửa và kiểm soát phiên bản.
 
@@ -80,7 +80,7 @@ npm run dev
 
 Frontend chạy tại `http://localhost:5173` và proxy `/api` sang backend ở cổng 8080.
 
-Mở `/dashboard` để vào không gian làm việc hoặc `/login` để xem trang chào mừng trải nghiệm. Không cần nhập tài khoản trong chế độ demo. Build bằng `npm run build`.
+Mở `/login` và đăng nhập bằng tài khoản có trong database backend. Sau khi đăng nhập, `/dashboard` yêu cầu phiên JWT. Build bằng `npm run build`.
 
 ### Chạy toàn bộ bản Compose
 
@@ -90,7 +90,7 @@ docker compose up --build
 
 Frontend được phục vụ tại `http://localhost:3000`; `/api/**` được chuyển tiếp tới Spring Boot.
 
-ETL hiện là khung TODO nên không tự khởi chạy cùng các dịch vụ mặc định. Khi triển khai pipeline, có thể gọi riêng bằng profile `etl`:
+ETL không tự khởi chạy cùng các dịch vụ mặc định. Có thể gọi riêng bằng profile `etl` để kiểm thử sau khi xử lý lỗi schema đã nêu:
 
 ```powershell
 docker compose --profile etl run --rm etl

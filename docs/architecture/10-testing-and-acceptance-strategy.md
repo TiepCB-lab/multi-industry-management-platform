@@ -71,6 +71,45 @@ graph TD
 | **M. Tắt module có dữ liệu cũ** | Tenant tắt module `SESSIONS` khi đã có lịch sử chơi bida. | `Configuration` | Soft Module Disabling | Lịch sử đơn cũ vẫn xem được; chỉ chặn các thao tác mở phiên mới. | Integration Test: Tắt module Session -> Kiểm tra lịch sử -> Thử mở phiên mới. |
 | **N. Khởi động lại ứng dụng** | Khởi động lại Spring Boot khi đã có DB migrations và config. | `Flyway`, `Spring Boot` | Flyway Checksum Verification, Cache Reload | Ứng dụng khởi động bình thường không có lỗi, tải đúng cấu hình đang `ACTIVE`. | Smoke Test: Stop container và Start lại container, kiểm tra Actuator Health. |
 
+### Kết quả regression ngày 26/11/2026
+
+Môi trường kiểm thử dùng PostgreSQL 17 riêng, Flyway V1–V12 và Java 25 với múi giờ JVM UTC. Suite chạy đủ 87 test, **86 đạt, 1 thất bại, 0 bỏ qua**. Ca thất bại duy nhất là `dashboardMatchesMartAfterRealBatch`. Giới hạn cache context Spring ở 4 trong lần chạy này để các pool kết nối không vượt giới hạn PostgreSQL.
+
+| Kịch bản | Bằng chứng |
+| --- | --- |
+| A | `FnbEndToEndAC01Test` mở đơn tại bàn, thêm món, thanh toán và kiểm tra bàn trở về `AVAILABLE`. |
+| B | `EntertainmentEndToEndAC02Test` đối chiếu cước, tiền món và thanh toán cho phiên bi-a 75 phút. |
+| C | Bài kiểm thử phiên chạy thêm với tenant karaoke riêng, kiểm tra timestamp UTC và trạng thái phòng trước và sau thanh toán. |
+| D | `SessionConcurrencyPostgresTest` gửi 20 yêu cầu mở cùng bàn, chỉ một yêu cầu tạo phiên và đơn. |
+| E | `FnbEndToEndAC01Test` dùng JWT của tenant khác để đọc và hủy đơn, cả hai đều trả 404. |
+| F | Thu ngân bị từ chối hủy đơn với 403. Quản lý cùng tenant hủy thành công, lưu lý do, trả bàn và không phát sinh thanh toán. |
+| G | `FullFsmPostgresTest` nhận 400 khi tạo bản cấu hình thiếu đường thanh toán hoặc dùng sự kiện không hỗ trợ. `ConfigurationPostgresTest` kiểm tra giữ cấu hình cũ khi kích hoạt thất bại. |
+| H | `SessionPostgresIntegrationTest` và `ConfigurationPostgresTest` đối chiếu tiền giờ theo snapshot khi bảng giá đổi giữa phiên. |
+| I | `PaymentPostgresIntegrationTest` kiểm tra rollback và thanh toán lặp với cùng khóa idempotency. |
+| J | **Chưa đạt.** Hai lần chạy batch thật đều thoát với mã 1 vì cột `public.branches.city` không tồn tại. Chưa thể xác nhận replay và đối soát mart. |
+| K | `FnbEndToEndAC01Test` tăng giá danh mục từ 85.000 lên 95.000. Món đã thêm giữ giá 85.000, món trên đơn mới dùng giá 95.000. |
+| L | Gọi kết thúc lần hai sau khi phiên đã `COMPLETED` trả 409 kèm `application/problem+json`. |
+| M | `FullFsmPostgresTest` tắt module phiên qua cấu hình, nhận 409 khi mở phiên mới và vẫn hủy, đọc lại phiên cũ bằng quy tắc đã lưu. |
+| N | Chạy JAR trên database sạch, kích hoạt cấu hình `v9.0`, dừng rồi mở lại ứng dụng trên cùng database. Cả hai lần health trả `UP` và phiên bản active vẫn là `v9.0`. |
+
+Hướng xử lý J nằm ở ETL. Cần làm khớp truy vấn dimension với schema nguồn, rồi chạy hai batch cùng cửa sổ và đối chiếu từng tenant, chi nhánh, ngày nghiệp vụ bằng script đối soát bên dưới.
+
+#### Đo p95 thăm dò
+
+Chạy HTTP trên loopback với JAR Spring Boot và PostgreSQL 17 trong Docker. Hai tenant, mỗi tenant một chi nhánh. Dùng 5 luồng đồng thời, làm nóng 10 lượt, đo 100 lượt hoàn thành trong 3,19 giây. Mỗi lượt tạo đơn mang đi, thêm một món, checkout, thanh toán, mở và kết thúc phiên trên một bàn bi-a riêng. Checkout là bước chuẩn bị thanh toán. Phép đo dùng đồng hồ đơn điệu từ lúc gửi request đến khi đọc hết phản hồi và lấy phần tử thứ 95 sau khi sắp xếp 100 mẫu của từng API.
+
+| API | Mẫu | p95 |
+| --- | ---: | ---: |
+| Tạo đơn | 100 | 49,83 ms |
+| Thêm món | 100 | 49,33 ms |
+| Thanh toán | 100 | 41,87 ms |
+| Mở phiên | 100 | 63,03 ms |
+| Kết thúc phiên | 100 | 41,34 ms |
+
+Cả 100 lượt đều trả mã HTTP kỳ vọng. Các số đo thấp hơn ngưỡng 300 ms trong NFR-PERF-01 với mức tải thăm dò này. Checklist nghiệm thu p95 vẫn mở vì nhóm chưa chốt mức tải chuẩn.
+
+Chuẩn bị đóng gói ngày 26/11: frontend `npm run build` thành công và `node --test tests/*.test.cjs` chạy từ thư mục `frontend` đạt 51/51. Vite cảnh báo một bundle lớn hơn 500 kB sau minify. Các test frontend này có dùng mock và chưa thay thế kiểm thử trình duyệt với server thật.
+
 ### Đối soát doanh thu: giới hạn cần xử lý
 
 Thẻ đối soát chưa đạt: ETL hiện nhóm theo ngày tạo đơn, còn dashboard và quy trình đối soát nguồn dùng ngày thanh toán thành công. Với đơn tạo hôm trước và thanh toán hôm sau, hai phía sẽ ghi vào ngày khác nhau. Ngoài ra, transform chỉ tổng hợp đơn thay đổi trong cửa sổ, nhưng UPSERT thay toàn bộ dòng doanh thu ngày: nếu mẻ 1 có 100 và mẻ 2 thêm 60 cùng ngày, fact có thể bị thay thành 60 thay vì 160. Không thể kết luận đúng chỉ dựa trên việc chạy lại cùng một mẻ.
