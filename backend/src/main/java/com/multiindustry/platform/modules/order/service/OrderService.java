@@ -13,6 +13,7 @@ import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import com.multiindustry.platform.modules.order.repository.OrderRepository;
 import com.multiindustry.platform.modules.resource.domain.OperationalResource;
 import com.multiindustry.platform.modules.resource.domain.ResourceType;
+import com.multiindustry.platform.modules.resource.domain.ResourceStatus;
 import com.multiindustry.platform.modules.resource.repository.OperationalResourceRepository;
 import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
 import com.multiindustry.platform.modules.tenant.repository.BranchRepository;
@@ -161,6 +162,36 @@ public class OrderService {
         requireTransition(order.getConfigurationSnapshot(), "CHECKOUT_REQUEST");
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        return orderRepository.save(order);
+    }
+
+    public Order cancelSale(TenantContext context, UUID orderId, String reason) {
+        Order order = orderRepository.findByIdAndTenantIdForUpdate(orderId, context.tenantId())
+                .orElseThrow(OrderService::notFound);
+        requireBranch(context, order.getBranchId());
+        if (order.getSessionId() != null) {
+            throw new IllegalStateTransitionException("Đơn gắn với phiên phải được xử lý qua luồng phiên");
+        }
+        if (order.getStatus() != OrderStatus.OPEN && order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw new IllegalStateTransitionException("Chỉ có thể hủy đơn đang mở hoặc chờ thanh toán");
+        }
+        requireTransition(order.getConfigurationSnapshot(), "CANCEL_ORDER");
+        if (order.getResourceId() != null) {
+            requireTransition(order.getConfigurationSnapshot(), "RELEASE_RESOURCE");
+            OperationalResource resource = resources.findByIdAndTenantIdForUpdate(order.getResourceId(), context.tenantId())
+                    .orElseThrow(OrderService::notFound);
+            if (!order.getBranchId().equals(resource.getBranchId()) || resource.getStatus() != ResourceStatus.OCCUPIED
+                    || resource.getCurrentSessionId() != null) {
+                throw new IllegalStateTransitionException("Bàn không còn thuộc đơn hàng này");
+            }
+            resource.release();
+            resources.save(resource);
+        }
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelReason(reason.strip());
+        order.setUpdatedBy(context.username());
+        order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        Hibernate.initialize(order.getItems());
         return orderRepository.save(order);
     }
 

@@ -92,7 +92,7 @@ class SessionPostgresIntegrationTest {
         mvc.perform(post("/api/v1/sessions/" + sessionId + "/cancel").header("Authorization", auth)).andExpect(status().isConflict());
 
         UUID secondResource = UUID.randomUUID();
-        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'ROOM_KARAOKE',4,'AVAILABLE',0,?)", secondResource, tenant, branch, "K1", "Phòng", policy);
+        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'TABLE_BILLIARDS',4,'AVAILABLE',0,?)", secondResource, tenant, branch, "B2", "Bàn 2", policy);
         String second = mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"resourceId\":\"" + secondResource + "\",\"branchId\":\"" + branch + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();

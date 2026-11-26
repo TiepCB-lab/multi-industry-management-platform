@@ -46,6 +46,13 @@ public class Order {
     @Column(name = "status", nullable = false, length = 30)
     private OrderStatus status = OrderStatus.OPEN;
 
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
+    }
+
     @Column(name = "subtotal", nullable = false, precision = 15, scale = 2)
     private BigDecimal subtotal = BigDecimal.ZERO;
 

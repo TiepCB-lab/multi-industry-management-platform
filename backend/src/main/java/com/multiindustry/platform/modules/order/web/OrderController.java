@@ -8,8 +8,10 @@ import com.multiindustry.platform.modules.order.domain.OrderItem;
 import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import com.multiindustry.platform.modules.order.service.OrderService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -40,6 +42,12 @@ public class OrderController {
     @PostMapping("/{id}/checkout")
     public OrderResponse checkout(@PathVariable UUID id) { return response(orders.checkout(context(), id)); }
 
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
+    public OrderResponse cancel(@PathVariable UUID id, @Valid @RequestBody CancelOrder request) {
+        return response(orders.cancelSale(context(), id, request.reason()));
+    }
+
     @PostMapping("/{id}/items")
     public OrderResponse add(@PathVariable UUID id, @Valid @RequestBody AddItem request) {
         return response(orders.addItem(context(), id, request.catalogItemId(), request.quantity()));
@@ -67,6 +75,7 @@ public class OrderController {
     }
 
     public record CreateOrder(UUID branchId, UUID resourceId) { }
+    public record CancelOrder(@NotBlank @Size(max = 500) String reason) { }
     public record AddItem(@NotNull UUID catalogItemId, @Positive int quantity) { }
     public record Quantity(@Positive int quantity) { }
     public record ItemResponse(UUID id, UUID catalogItemId, String itemName, BigDecimal unitPrice, int quantity, BigDecimal totalPrice) {

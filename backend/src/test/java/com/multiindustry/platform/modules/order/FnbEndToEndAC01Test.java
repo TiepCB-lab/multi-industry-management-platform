@@ -149,19 +149,30 @@ class FnbEndToEndAC01Test {
         assertEquals("Phở bò đặc biệt", item1Node.get("itemName").asText(),
                 "Snapshot tên sản phẩm phải đúng");
 
+        db.update("UPDATE catalog_items SET base_price=95000 WHERE id=?", fx.product());
+
         // 3. Cập nhật số lượng lên x3 = 255.000
         mvc.perform(put("/api/v1/orders/" + orderId + "/items/" + itemId)
                         .header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\":3}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalAmount").value(255000));
+                .andExpect(jsonPath("$.totalAmount").value(255000))
+                .andExpect(jsonPath("$.items[0].unitPrice").value(85000));
+        String newOrder = json.readTree(mvc.perform(post("/api/v1/orders").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"branchId\":\"" + fx.branch() + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asString();
+        mvc.perform(post("/api/v1/orders/" + newOrder + "/items").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"catalogItemId\":\"%s\",\"quantity\":1}", fx.product())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].unitPrice").value(95000));
+        db.update("UPDATE catalog_items SET base_price=85000 WHERE id=?", fx.product());
 
         // 4. Thêm món lần 2: Phở bò x1 nữa = 85.000 → tổng 340.000
         mvc.perform(post("/api/v1/orders/" + orderId + "/items")
                         .header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(addItem1))
+                        .content(String.format("{\"catalogItemId\":\"%s\",\"quantity\":1}", fx.product())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalAmount").value(340000));
 
@@ -241,12 +252,15 @@ class FnbEndToEndAC01Test {
     void ac02CancelledOrderNotCountedInRevenue() throws Exception {
         Fixture fx = seedFixture();
         String auth = bearerToken(fx.tenant(), fx.branch(), "ROLE_CASHIER");
+        String manager = bearerToken(fx.tenant(), fx.branch(), "ROLE_BRANCH_MANAGER");
+        Fixture other = seedFixture();
+        String otherManager = bearerToken(other.tenant(), other.branch(), "ROLE_BRANCH_MANAGER");
 
-        // Tạo đơn không gắn bàn (mang đi) và thêm món
+        // Tạo đơn tại bàn và thêm món
         String createdJson = mvc.perform(post("/api/v1/orders")
                         .header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(String.format("{\"branchId\":\"%s\"}", fx.branch())))
+                        .content(String.format("{\"branchId\":\"%s\",\"resourceId\":\"%s\"}", fx.branch(), fx.resource())))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String orderId = json.readTree(createdJson).get("id").asText();
@@ -257,13 +271,20 @@ class FnbEndToEndAC01Test {
                         .content(String.format("{\"catalogItemId\":\"%s\",\"quantity\":1}", fx.product())))
                 .andExpect(status().isOk());
 
-        // Hủy đơn
-        mvc.perform(post("/api/v1/orders/" + orderId + "/cancel")
-                        .header("Authorization", auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reason\":\"Khách đổi ý\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        String cancel = "/api/v1/orders/" + orderId + "/cancel";
+        String reason = "{\"reason\":\"Khách đổi ý\"}";
+        mvc.perform(get("/api/v1/orders/" + orderId).header("Authorization", otherManager)).andExpect(status().isNotFound());
+        mvc.perform(post(cancel).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(reason))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(cancel).header("Authorization", otherManager).contentType(MediaType.APPLICATION_JSON).content(reason))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(cancel).header("Authorization", manager).contentType(MediaType.APPLICATION_JSON).content(reason))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(post(cancel).header("Authorization", manager).contentType(MediaType.APPLICATION_JSON).content(reason))
+                .andExpect(status().isConflict());
+        assertEquals("Khách đổi ý", db.queryForObject("SELECT cancel_reason FROM orders WHERE id=?", String.class, UUID.fromString(orderId)));
+        assertEquals("AVAILABLE", db.queryForObject("SELECT status FROM operational_resources WHERE id=?", String.class, fx.resource()));
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM payment_records WHERE order_id=?", Integer.class, UUID.fromString(orderId)));
 
         // Xác minh DB: status = CANCELLED
         String dbStatus = db.queryForObject(
