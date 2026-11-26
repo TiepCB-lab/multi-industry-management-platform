@@ -68,7 +68,16 @@ class FullFsmPostgresTest {
         mvc.perform(put("/api/v1/resources/" + newTable).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"branchId\":\"" + branch + "\",\"code\":\"B2\",\"name\":\"Ban\",\"resourceType\":\"TABLE_BILLIARDS\",\"capacity\":4,\"status\":\"MAINTENANCE\"}"))
                 .andExpect(status().isConflict());
+        String disabled = draft(auth, "v3.0", """
+                {"enabledModules":{"moduleSessions":false},"resourceTypes":[],"fsmRules":[]}
+                """, 200);
+        mvc.perform(post("/api/v1/configurations/" + disabled + "/activate").header("Authorization", auth)).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + newTable + "\"}"))
+                .andExpect(status().isConflict());
         mvc.perform(post("/api/v1/sessions/" + session + "/cancel").header("Authorization", auth)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/sessions/" + session).header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         mvc.perform(post("/api/v1/orders/" + sale + "/items").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"catalogItemId\":\"" + product + "\",\"quantity\":1}")).andExpect(status().isOk());
         mvc.perform(post("/api/v1/orders/" + sale + "/checkout").header("Authorization", auth)).andExpect(status().isOk());

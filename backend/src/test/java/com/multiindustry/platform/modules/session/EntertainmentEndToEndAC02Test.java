@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.multiindustry.platform.common.security.JwtTokenProvider;
 import com.multiindustry.platform.modules.identity.domain.User;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -64,10 +66,10 @@ class EntertainmentEndToEndAC02Test {
         return "Bearer " + tokenProvider.generateToken(user);
     }
 
-    /** Seed tenant + branch + TABLE_BILLIARDS resource + TIME_BASED policy + catalog item */
+    /** Seed tenant, branch, resource, time-based policy and catalog item. */
     private record EntertainmentFixture(UUID tenant, UUID branch, UUID resource, UUID policy, UUID product) {}
 
-    private EntertainmentFixture seedFixture() {
+    private EntertainmentFixture seedFixture(String industry, String resourceType) {
         UUID tenant   = UUID.randomUUID();
         UUID branch   = UUID.randomUUID();
         UUID resource = UUID.randomUUID();
@@ -76,7 +78,7 @@ class EntertainmentEndToEndAC02Test {
 
         // 1. Tenant & Branch
         db.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,?,?)",
-                tenant, "ENT-" + tenant, "Bida Club 4.4", "ENTERTAINMENT_BILLIARDS", "ACTIVE");
+                tenant, "ENT-" + tenant, "Entertainment", industry, "ACTIVE");
         db.update("INSERT INTO branches(id,tenant_id,code,name,is_active) VALUES (?,?,?,?,true)",
                 branch, tenant, "CN01", "Chi nhánh Bida 1");
 
@@ -85,10 +87,10 @@ class EntertainmentEndToEndAC02Test {
                   " VALUES (?,?,?,'TIME_BASED',15,15,15000,'CEILING',true)",
                 policy, tenant, "Giá Bida Tiêu Chuẩn");
 
-        // 3. Bàn Bida 01 (TABLE_BILLIARDS, AVAILABLE)
+        // 3. Tài nguyên đúng ngành, đang trống
         db.update("INSERT INTO operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id)" +
-                  " VALUES (?,?,?,?,?,'TABLE_BILLIARDS',4,'AVAILABLE',0,?)",
-                resource, tenant, branch, "BIDA-01", "Bàn Bida 01", policy);
+                  " VALUES (?,?,?,?,?,?,4,'AVAILABLE',0,?)",
+                resource, tenant, branch, "RES-01", "Tài nguyên 01", resourceType, policy);
 
         // 4. Món F&B: 2 chai nước suối Aquafina 15.000đ / chai
         db.update("INSERT INTO catalog_items(id,tenant_id,code,name,category,unit,base_price,item_type,is_active)" +
@@ -100,9 +102,10 @@ class EntertainmentEndToEndAC02Test {
 
     // ─── AC-02: Chu trình hoàn chỉnh Entertainment ───────────────────────────
 
-    @Test
-    void ac02BilliardsSessionPlay75MinutesAddDrinksEndCheckoutTableReleased() throws Exception {
-        EntertainmentFixture fx = seedFixture();
+    @ParameterizedTest
+    @CsvSource({"ENTERTAINMENT_BILLIARDS,TABLE_BILLIARDS", "ENTERTAINMENT_KARAOKE,ROOM_KARAOKE"})
+    void ac02SessionPlay75MinutesAddDrinksEndCheckoutResourceReleased(String industry, String resourceType) throws Exception {
+        EntertainmentFixture fx = seedFixture(industry, resourceType);
         String auth = bearerToken(fx.tenant(), fx.branch(), "ROLE_CASHIER");
 
         // 1. Mở phiên Bàn Bida 01
@@ -163,6 +166,13 @@ class EntertainmentEndToEndAC02Test {
 
         JsonNode endedSession = json.readTree(endResult);
         assertEquals(75, endedSession.get("durationMinutes").asInt());
+        var startedAt = java.time.OffsetDateTime.parse(endedSession.get("startTime").asString());
+        var endedAt = java.time.OffsetDateTime.parse(endedSession.get("endTime").asString());
+        assertEquals(java.time.ZoneOffset.UTC, startedAt.getOffset());
+        assertEquals(java.time.ZoneOffset.UTC, endedAt.getOffset());
+        assertEquals(75, java.time.Duration.between(startedAt, endedAt).toMinutes());
+        mvc.perform(post("/api/v1/sessions/" + sessionId + "/end").header("Authorization", auth))
+                .andExpect(status().isConflict()).andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
         // Kiểm tra Order đã được cập nhật: subtotal = 30.000, timeCharge = 75.000, total = 105.000
         String orderJson = mvc.perform(get("/api/v1/orders/" + orderId)
@@ -244,8 +254,8 @@ class EntertainmentEndToEndAC02Test {
 
     @Test
     void ac02CancelledSessionReleasesResourceWithoutCharging() throws Exception {
-        EntertainmentFixture fx = seedFixture();
-        String auth = bearerToken(fx.tenant(), fx.branch(), "ROLE_CASHIER");
+        EntertainmentFixture fx = seedFixture("ENTERTAINMENT_BILLIARDS", "TABLE_BILLIARDS");
+        String auth = bearerToken(fx.tenant(), fx.branch(), "ROLE_BRANCH_MANAGER");
 
         // Mở phiên
         String startBody = String.format("{\"resourceId\":\"%s\",\"branchId\":\"%s\"}", fx.resource(), fx.branch());
