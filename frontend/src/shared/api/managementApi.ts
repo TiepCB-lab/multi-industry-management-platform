@@ -13,6 +13,8 @@ export interface ConfigurationData {
 export interface Configuration { id: string; version: string; activatedAt: string | null; schemaData: string }
 
 export const getProfile = async () => (await apiClient.get<Profile>('/auth/me')).data;
+export const getTenant = async (tenantId: string) => (await apiClient.get<{ name: string }>(`/tenants/${tenantId}`)).data;
+export const getBranches = async () => (await apiClient.get<Array<{ id: string; name: string }>>('/branches')).data;
 export const getDashboard = async (branchId: string) => (await apiClient.get<DashboardSummary>('/analytics/dashboard', { params: { branchId } })).data;
 export const getPolicies = async () => (await apiClient.get<PricingPolicy[]>('/configurations/pricing-policies')).data;
 export async function getActiveConfiguration(): Promise<Configuration | null> {
