@@ -81,6 +81,14 @@ public class SecurityAccessTest {
     }
 
     @Test
+    void authenticatedRequestForUnknownRouteReturns404() throws Exception {
+        String token = jwtTokenProvider.generateToken(createTestUser("staff_missing", Set.of("ROLE_STAFF")));
+        mockMvc.perform(get("/api/v1/no-such-endpoint").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
     @DisplayName("1.2. Khi gửi token đã hết hạn -> Trả về HTTP 401 Unauthorized")
     void shouldReturn401_WhenTokenIsExpired() throws Exception {
         // Sinh một token có thời gian hết hạn nằm trong quá khứ (1 giờ trước)
