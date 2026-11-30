@@ -113,7 +113,7 @@ public class SessionService {
     }
 
     public Session endSession(UUID id, TenantContext context) {
-        Session session = activeLocked(id, context);
+        Session session = activeLocked(id, context, SessionStatus.COMPLETED);
         requireConfiguredTransition(session, "END_SESSION");
         OffsetDateTime now = clock.now();
         TimeWindow window = new TimeWindow(session.getStartTime(), now);
@@ -136,7 +136,7 @@ public class SessionService {
     }
 
     public Session cancelSession(UUID id, TenantContext context) {
-        Session session = activeLocked(id, context);
+        Session session = activeLocked(id, context, SessionStatus.CANCELLED);
         requireConfiguredTransition(session, "CANCEL_SESSION");
         if (session.getOrderId() == null) throw new IllegalStateTransitionException("Phiên chưa có đơn hàng");
         Order order = orderRepository.findByIdAndTenantIdForUpdate(session.getOrderId(), context.tenantId()).orElseThrow(SessionService::notFound);
@@ -178,10 +178,13 @@ public class SessionService {
         return sessions.findByTenantIdAndBranchIdOrderByStartTimeDesc(tenantId, branchId);
     }
 
-    private Session activeLocked(UUID id, TenantContext context) {
+    private Session activeLocked(UUID id, TenantContext context, SessionStatus targetStatus) {
         Session session = sessions.findByIdAndTenantIdForUpdate(id, tenant(context)).orElseThrow(SessionService::notFound);
         requireAccess(context, session.getBranchId());
-        if (session.getStatus() != SessionStatus.ACTIVE) throw new IllegalStateTransitionException("Phiên không ở trạng thái hoạt động");
+        if (session.getStatus() != SessionStatus.ACTIVE) {
+            throw new IllegalStateTransitionException("Phiên không ở trạng thái hoạt động", "Session",
+                    session.getStatus().name(), targetStatus.name());
+        }
         return session;
     }
 

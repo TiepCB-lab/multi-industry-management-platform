@@ -5,8 +5,19 @@ package com.multiindustry.platform.common.exception;
  */
 public class ResourceNotFoundException extends RuntimeException {
 
-    // TODO: Bổ sung thông tin entityName và entityId để trả về chi tiết trong ProblemDetail
+    private final String entityName;
+    private final java.util.UUID entityId;
+
     public ResourceNotFoundException(String message) {
-        super(message);
+        this(message, null, null);
     }
+
+    public ResourceNotFoundException(String message, String entityName, java.util.UUID entityId) {
+        super(message);
+        this.entityName = entityName;
+        this.entityId = entityId;
+    }
+
+    public String getEntityName() { return entityName; }
+    public java.util.UUID getEntityId() { return entityId; }
 }

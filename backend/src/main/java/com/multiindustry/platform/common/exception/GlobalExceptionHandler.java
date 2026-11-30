@@ -10,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import com.multiindustry.platform.common.security.TenantContextHolder;
 import java.sql.SQLException;
 
 import java.net.URI;
@@ -60,6 +61,7 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
         problem.setTitle("Vi phạm quy tắc nghiệp vụ");
         problem.setType(URI.create("https://mimp.vn/errors/business-rule"));
+        problem.setProperty("code", ex.getErrorCode());
         problem.setProperty(TIMESTAMP, OffsetDateTime.now(ZoneId.of("UTC")));
         return problem;
     }
@@ -69,6 +71,10 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         problem.setTitle("Không tìm thấy tài nguyên");
         problem.setType(URI.create("https://mimp.vn/errors/resource-not-found"));
+        if (ex.getEntityName() != null && ex.getEntityId() != null) {
+            problem.setProperty("entityName", ex.getEntityName());
+            problem.setProperty("entityId", ex.getEntityId());
+        }
         problem.setProperty(TIMESTAMP, OffsetDateTime.now(ZoneId.of("UTC")));
         return problem;
     }
@@ -78,6 +84,11 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Chuyển đổi trạng thái không hợp lệ");
         problem.setType(URI.create("https://mimp.vn/errors/state-conflict"));
+        problem.setProperty("code", ex.getErrorCode());
+        if (ex.getEntityType() != null && ex.getFromState() != null && ex.getToState() != null) {
+            log.warn("Invalid state transition: entityType={} fromState={} toState={}",
+                    ex.getEntityType(), ex.getFromState(), ex.getToState());
+        }
         problem.setProperty(TIMESTAMP, OffsetDateTime.now(ZoneId.of("UTC")));
         return problem;
     }
@@ -88,6 +99,10 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(TenantAccessDeniedException.class)
     public ProblemDetail handleTenantAccessDeniedException(TenantAccessDeniedException ex) {
+        TenantContextHolder.getContext().ifPresentOrElse(
+                context -> log.warn("SECURITY_AUDIT tenant_access_denied tenantId={} userId={}",
+                        context.tenantId(), context.userId()),
+                () -> log.warn("SECURITY_AUDIT tenant_access_denied context=absent"));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
                 "Không tìm thấy tài nguyên yêu cầu");
         problem.setTitle("Tài nguyên không tồn tại");

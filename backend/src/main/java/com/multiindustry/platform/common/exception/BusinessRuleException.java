@@ -5,12 +5,21 @@ package com.multiindustry.platform.common.exception;
  */
 public class BusinessRuleException extends RuntimeException {
 
-    // TODO: Bổ sung mã lỗi nghiệp vụ (errorCode) chuẩn hóa
+    private final String errorCode;
+
     public BusinessRuleException(String message) {
-        super(message);
+        this("BUSINESS_RULE_VIOLATION", message);
     }
 
     public BusinessRuleException(String message, Throwable cause) {
         super(message, cause);
+        this.errorCode = "BUSINESS_RULE_VIOLATION";
     }
+
+    public BusinessRuleException(String errorCode, String message) {
+        super(message);
+        this.errorCode = java.util.Objects.requireNonNull(errorCode, "errorCode is required");
+    }
+
+    public String getErrorCode() { return errorCode; }
 }

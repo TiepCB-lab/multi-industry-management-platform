@@ -5,8 +5,22 @@ package com.multiindustry.platform.common.exception;
  */
 public class IllegalStateTransitionException extends BusinessRuleException {
 
-    // TODO: Bổ sung fromState, toState, entityType để phục vụ logging và audit trail
+    private final String entityType;
+    private final String fromState;
+    private final String toState;
+
     public IllegalStateTransitionException(String message) {
-        super(message);
+        this(message, null, null, null);
     }
+
+    public IllegalStateTransitionException(String message, String entityType, String fromState, String toState) {
+        super("INVALID_STATE_TRANSITION", message);
+        this.entityType = entityType;
+        this.fromState = fromState;
+        this.toState = toState;
+    }
+
+    public String getEntityType() { return entityType; }
+    public String getFromState() { return fromState; }
+    public String getToState() { return toState; }
 }
