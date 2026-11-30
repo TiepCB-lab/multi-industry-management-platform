@@ -10,9 +10,7 @@ import com.multiindustry.platform.modules.configuration.domain.PricingStrategyTy
  */
 public interface PricingStrategy {
 
-    // TODO: Khai báo getStrategyType(): PricingStrategyType
     PricingStrategyType getStrategyType();
 
-    // TODO: Khai báo calculate(TimeWindow window, PricingPolicy policy): Money
     Money calculate(TimeWindow window, PricingPolicy policy);
 }
