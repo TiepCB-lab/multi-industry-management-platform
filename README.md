@@ -62,6 +62,8 @@ Người phụ trách, thời hạn và trạng thái của từng công việc 
 
 Yêu cầu Java 25, Docker Compose và Node.js 22 LTS (22.12 trở lên) cho frontend.
 
+Tạo cấu hình local bằng `Copy-Item .env.example .env`, sau đó đặt `POSTGRES_PASSWORD` và `JWT_SECRET` riêng trong `.env`. Khóa JWT cần đủ ít nhất 32 byte. Không chia sẻ hoặc commit `.env`. Điều chỉnh các biến cổng nếu cổng mặc định đã được ứng dụng khác sử dụng.
+
 ### Chạy backend cùng PostgreSQL
 
 ```powershell
@@ -89,6 +91,37 @@ docker compose up --build
 ```
 
 Frontend được phục vụ tại `http://localhost:3000`; `/api/**` được chuyển tiếp tới Spring Boot.
+
+Kiểm tra sau khi khởi động bằng `docker compose ps` và `Invoke-RestMethod http://localhost:8080/actuator/health`. PostgreSQL cần có trạng thái healthy và health API trả `UP`. Nếu backend không lên, xem `docker compose logs --tail=100 backend` để xác định lỗi kết nối hoặc migration. Trạng thái container và healthcheck chưa xác nhận luồng giao diện hoặc báo cáo hoạt động đầy đủ.
+
+### Sao lưu và khôi phục PostgreSQL
+
+Thực hiện trên PowerShell tại thư mục dự án khi container `postgres` đang chạy. Ví dụ sau dùng tên database `mimp_db` và user `postgres` mặc định trong `.env.example`. Thay bằng giá trị thực tế nếu bạn đã đổi.
+
+```powershell
+$postgresContainer = docker compose ps -q postgres
+docker compose exec -T postgres pg_dump -U postgres -d mimp_db -Fc -f /tmp/mimp-backup.dump
+docker cp "${postgresContainer}:/tmp/mimp-backup.dump" ./mimp-backup.dump
+docker compose exec -T postgres rm /tmp/mimp-backup.dump
+```
+
+Giữ file dump ở nơi an toàn vì nó chứa dữ liệu ứng dụng. Để kiểm tra bản sao lưu, phục hồi vào một database mới, riêng biệt. Tên ví dụ `mimp_restore_check` phải chưa tồn tại.
+
+```powershell
+docker cp ./mimp-backup.dump "${postgresContainer}:/tmp/mimp-backup.dump"
+docker compose exec -T postgres createdb -U postgres mimp_restore_check
+docker compose exec -T postgres pg_restore -U postgres -d mimp_restore_check --no-owner --exit-on-error /tmp/mimp-backup.dump
+docker compose exec -T postgres psql -U postgres -d mimp_restore_check -c "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;"
+docker compose exec -T postgres rm /tmp/mimp-backup.dump
+```
+
+Đối chiếu dữ liệu quan trọng trên database phục hồi trước khi dùng bản sao lưu. Quy trình phục hồi thay thế database đang sử dụng cần lập kế hoạch dừng ghi và xác nhận bản sao lưu với nhóm.
+
+### Kết quả kiểm tra bản chạy thử
+
+Ngày 30/11/2026, mã tại commit `6eac59d` được build bằng Docker Compose với PostgreSQL 16 và volume mới. Hai image backend/frontend build thành công, backend trả health `UP`, frontend trả HTTP 200, proxy đến API bảo vệ trả 401 khi không có token. Flyway ghi nhận V1–V12 thành công. Backup dạng custom và restore vào database PostgreSQL mới đã được thử trên dữ liệu mẫu riêng. Backend khai báo phiên bản `0.0.1-SNAPSHOT`, frontend `0.1.0`; đây là thông tin build kiểm thử, chưa phải mã phiên bản phát hành được chốt.
+
+Kết quả regression gần nhất và lỗi ETL còn tồn tại được ghi trong [chiến lược kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md). Thẻ nghiệm thu ba ngành trên Trello được chuyển sang hoàn thành nhưng checklist vẫn 0/3, cần đối chiếu lại trước khi coi là bằng chứng bàn giao.
 
 ETL không tự khởi chạy cùng các dịch vụ mặc định. Có thể gọi riêng bằng profile `etl` để kiểm thử sau khi xử lý lỗi schema đã nêu:
 
