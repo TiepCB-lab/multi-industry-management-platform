@@ -46,6 +46,8 @@ Mọi phản hồi lỗi từ hệ thống đều được chuẩn hóa theo chu
 }
 ```
 
+Các lỗi nghiệp vụ do `BusinessRuleException` xử lý hiện có `code` mặc định `BUSINESS_RULE_VIOLATION`, hoặc mã cụ thể do nơi phát sinh cung cấp. Lỗi chuyển trạng thái dùng `INVALID_STATE_TRANSITION`. Lỗi không tìm thấy chỉ bổ sung `entityName` và `entityId` khi nơi phát sinh cung cấp rõ hai giá trị. Khi dùng các trường này, nơi phát sinh phải bảo đảm không tiết lộ tài nguyên thuộc tenant khác; chẳng hạn `CatalogService` chỉ phản hồi ID do client yêu cầu. Từ chối truy cập tenant vẫn trả 404 chung theo ADR-007.
+
 ---
 
 ## 3. Danh Mục Chi Tiết Các Điểm Cuối (Endpoint Inventory)

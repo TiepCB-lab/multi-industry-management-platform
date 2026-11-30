@@ -50,8 +50,9 @@ class ManagementApiTest {
   String owner=token("ROLE_BUSINESS_OWNER"); String bad="{\"code\":\"A\",\"name\":\"Tea\",\"category\":\"Drink\",\"unit\":\"cup\",\"basePrice\":-1,\"itemType\":\"PRODUCT\",\"isActive\":true}";
   mvc.perform(post("/api/v1/catalog/items").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(bad)).andExpect(status().isBadRequest());
   mvc.perform(post("/api/v1/catalog/items").header("Authorization",token("ROLE_STAFF")).contentType(MediaType.APPLICATION_JSON).content(bad.replace("-1", "1"))).andExpect(status().isForbidden());
-  UUID otherId=UUID.randomUUID(); when(items.get(tenant,otherId)).thenThrow(new ResourceNotFoundException("Không tìm thấy"));
-  mvc.perform(get("/api/v1/catalog/items/"+otherId).header("Authorization",owner)).andExpect(status().isNotFound());
+  UUID otherId=UUID.randomUUID(); when(items.get(tenant,otherId)).thenThrow(new ResourceNotFoundException("Không tìm thấy", "catalogItem", otherId));
+  mvc.perform(get("/api/v1/catalog/items/"+otherId).header("Authorization",owner)).andExpect(status().isNotFound())
+   .andExpect(jsonPath("$.entityName").value("catalogItem")).andExpect(jsonPath("$.entityId").value(otherId.toString()));
   verify(items).get(tenant,otherId);
  }
  @Test void duplicateCodeReturnsConflict() throws Exception {

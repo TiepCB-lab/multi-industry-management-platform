@@ -103,7 +103,10 @@ class SessionServiceTest {
         when(sessions.findByIdAndTenantIdForUpdate(sessionId, tenant)).thenReturn(Optional.of(session));
         when(sessions.save(any())).thenAnswer(inv -> inv.getArgument(0));
         service.endSession(sessionId, context);
-        assertThrows(IllegalStateTransitionException.class, () -> service.endSession(sessionId, context));
+        var error = assertThrows(IllegalStateTransitionException.class, () -> service.endSession(sessionId, context));
+        assertEquals("Session", error.getEntityType());
+        assertEquals("COMPLETED", error.getFromState());
+        assertEquals("COMPLETED", error.getToState());
         verify(orders, times(1)).updateTimeCharge(orderId, new BigDecimal("120000.00"), tenant);
     }
 

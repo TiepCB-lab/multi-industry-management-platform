@@ -27,7 +27,7 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public CatalogItem get(UUID tenantId, UUID id) {
         return items.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy mặt hàng"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy mặt hàng", "catalogItem", id));
     }
 
     public CatalogItem create(UUID tenantId, CatalogItemRequest request) {
