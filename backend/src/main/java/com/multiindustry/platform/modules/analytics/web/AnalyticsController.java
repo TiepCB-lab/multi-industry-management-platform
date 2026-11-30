@@ -83,21 +83,29 @@ public class AnalyticsController {
             @RequestParam LocalDate endDate) {
         UUID tenantId = resolveTenant();
         validateDateRange(startDate, endDate);
-        return analyticsService.getBranchesSummary(tenantId, startDate, endDate);
+        TenantContext context = TenantContextHolder.getContext()
+                .orElseThrow(() -> new TenantAccessDeniedException(ACCESS_DENIED));
+        return analyticsService.getBranchesSummary(tenantId, startDate, endDate).stream()
+                .filter(branch -> context.isBranchAccessible(branch.branchId()))
+                .toList();
     }
 
     private static UUID resolveTenantForBranch(UUID branchId) {
-        return TenantContextHolder.getContext()
-                .filter(c -> c.tenantId() != null && c.isBranchAccessible(branchId))
-                .map(TenantContext::tenantId)
+        TenantContext context = TenantContextHolder.getContext()
                 .orElseThrow(() -> new TenantAccessDeniedException(BRANCH_NOT_FOUND));
+        if (context.tenantId() == null || !context.isBranchAccessible(branchId)) {
+            throw new TenantAccessDeniedException(BRANCH_NOT_FOUND);
+        }
+        return context.tenantId();
     }
 
     private static UUID resolveTenant() {
-        return TenantContextHolder.getContext()
-                .filter(c -> c.tenantId() != null)
-                .map(TenantContext::tenantId)
+        TenantContext context = TenantContextHolder.getContext()
                 .orElseThrow(() -> new TenantAccessDeniedException(ACCESS_DENIED));
+        if (context.tenantId() == null) {
+            throw new TenantAccessDeniedException(ACCESS_DENIED);
+        }
+        return context.tenantId();
     }
 
     private static void validateDateRange(LocalDate startDate, LocalDate endDate) {

@@ -264,4 +264,20 @@ class AnalyticsApiTest {
                 .andExpect(jsonPath("$[0].totalRevenue").value(15000000.00))
                 .andExpect(jsonPath("$[0].completedOrdersCount").value(120));
     }
+
+    @Test
+    void branchesSummary_excludesBranchesOutsideTokenScope() throws Exception {
+        UUID otherBranch = UUID.randomUUID();
+        LocalDate start = LocalDate.of(2026, 11, 10);
+        LocalDate end = LocalDate.of(2026, 11, 15);
+        when(analyticsService.getBranchesSummary(tenantId, start, end)).thenReturn(List.of(
+                new AnalyticsService.BranchRevenueSummary(branchId, "Allowed", BigDecimal.ONE, 1),
+                new AnalyticsService.BranchRevenueSummary(otherBranch, "Private", BigDecimal.TEN, 10)));
+        mvc.perform(get("/api/v1/analytics/branches/summary")
+                        .param("startDate", start.toString()).param("endDate", end.toString())
+                        .header("Authorization", token("ROLE_BRANCH_MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].branchId").value(branchId.toString()));
+    }
 }
