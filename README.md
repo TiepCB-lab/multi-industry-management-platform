@@ -90,7 +90,7 @@ Mở `/login` và đăng nhập bằng tài khoản có trong database backend. 
 docker compose up --build
 ```
 
-Frontend được phục vụ tại `http://localhost:3000`; `/api/**` được chuyển tiếp tới Spring Boot.
+Frontend được phục vụ tại `http://localhost:5173`; `/api/**` được chuyển tiếp tới Spring Boot. Chạy frontend bằng Docker hoặc Vite tại một thời điểm vì cả hai cùng dùng cổng 5173.
 
 Kiểm tra sau khi khởi động bằng `docker compose ps` và `Invoke-RestMethod http://localhost:8080/actuator/health`. PostgreSQL cần có trạng thái healthy và health API trả `UP`. Nếu backend không lên, xem `docker compose logs --tail=100 backend` để xác định lỗi kết nối hoặc migration. Trạng thái container và healthcheck chưa xác nhận luồng giao diện hoặc báo cáo hoạt động đầy đủ.
 
