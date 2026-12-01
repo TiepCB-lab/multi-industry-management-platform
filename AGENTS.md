@@ -20,3 +20,8 @@ Graphify is the project's code-graph tool. Use the globally installed `graphify`
 - Chỉ làm feature và phạm vi được giao; nêu dependency và chủ sở hữu khi cần thay đổi phân hệ khác. Không suy ra đã nghiệm thu từ source, WBS hay trạng thái thẻ.
 - Mỗi feature cần acceptance criteria, bằng chứng theo từng tầng và ghi nhận blocker. Không chạy test ghi/xóa trên database đang sử dụng; chỉ dùng database kiểm thử riêng đã xác nhận đích.
 - Phân biệt issue BLOCKING với NON-BLOCKING theo ảnh hưởng đến mục tiêu và rủi ro nghiệm thu. Chỉ hoãn issue NON-BLOCKING khi người dùng phê duyệt rõ ràng; ghi phạm vi, lý do, bằng chứng, owner và việc còn lại. Không che giấu lỗi hoặc tự hạ tiêu chí.
+
+# Kiểm tra code bằng SonarQube
+
+- Sau khi hoàn thành thay đổi code ở từng file, kiểm tra file đó bằng SonarQube; có thể sử dụng SonarQube for IDE đã cài trong IDE Antigravity đang mở. Xem và xử lý các phát hiện liên quan trong phạm vi công việc; ghi nhận các vấn đề còn lại theo workflow.
+- Ghi nhận kết quả kiểm tra và phạm vi phân tích. Không coi kết quả phân tích từng file là kết quả Quality Gate của toàn dự án hoặc thay thế cho test. Nếu SonarQube không khả dụng hoặc không kiểm tra được file, báo rõ giới hạn và không báo kiểm tra đã thành công.
