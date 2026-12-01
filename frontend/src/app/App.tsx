@@ -11,7 +11,8 @@ import { SettingsPage } from '@/modules/settings/SettingsPage';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60 * 1000, refetchOnWindowFocus: false, retry: 1 } } });
 function ProtectedRoute() {
-  const { session } = useAuth();
+  const { session, restoring } = useAuth();
+  if (restoring) return <p>Đang xác thực phiên…</p>;
   return session ? <Outlet /> : <Navigate to="/login" replace />;
 }
 function PendingIntegration({ name }: Readonly<{ name: string }>) {
