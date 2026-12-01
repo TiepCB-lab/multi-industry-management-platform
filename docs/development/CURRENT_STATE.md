@@ -1,5 +1,17 @@
 # Hiện trạng audit
 
+## Active Feature — F01
+
+**Trạng thái hiện tại 01/12/2026: VERIFIED**, theo quyết định người dùng hoàn thành khi checklist 11 mục đạt đủ và bằng chứng 11/11 tại [ACTIVE_FEATURE](ACTIVE_FEATURE.md). Đã chờ đủ 15 phút thực, không sửa thời hạn khóa; đăng nhập sau hạn HTTP 200 và DB reset counter. VERIFIED giới hạn vào checklist và source đã kiểm thử trong commit `110a509`/`afa6549`; F02 chưa được kích hoạt. KI-13 và KI-20 vẫn mở; không khẳng định Sonar project Quality Gate đã đạt.
+
+Các cập nhật dưới đây là lịch sử theo thời điểm, không phải trạng thái hiện tại:
+
+Ngày 01/12/2026: baseline F00 đã commit `b38d9847f5ee317f140db5f618856492568eb98f`; F00 VERIFIED với ngoại lệ AC07 đã được người dùng chấp thuận. F01 đã IMPLEMENT / VERIFY và dừng REVIEW, chưa VERIFIED; xem [ACTIVE_FEATURE](ACTIVE_FEATURE.md). Full backend 95 pass/1 skip trên DB test mới, frontend 53 pass; browser đã thử login/reload/logout, một số AC vẫn PARTIAL. Contract phẳng, lockout 5 lần/15 phút và lifecycle được triển khai theo quyết định người dùng. Lịch sử F00 bên dưới là trạng thái tại thời điểm ghi, không mô tả gate hiện tại.
+
+Cập nhật kiểm chứng: AC01, AC03 và AC06 có bằng chứng bổ sung và PASS; AC02, AC04, AC05 và AC07 vẫn PARTIAL. Đã kiểm tra logout hai tab và lockout qua restart PostgreSQL test; sau chỉnh sửa theo SonarQube, 12 security/auth test pass. SonarQube chưa kiểm hết file và còn finding cần triage; F01 chưa đủ điều kiện VERIFIED. Chi tiết và giới hạn runtime xem [ACTIVE_FEATURE](ACTIVE_FEATURE.md).
+
+Cập nhật sau cùng: cả AC01–AC07 có kết quả PASS với giới hạn phương pháp ghi tại [ACTIVE_FEATURE](ACTIVE_FEATURE.md); 13 security/auth test pass, browser đã thử inactive, lỗi proxy và dữ liệu branch sau logout/login. SonarQube chưa kiểm hết file; review/acceptance chưa hoàn tất, F01 chưa VERIFIED.
+
 ## Cập nhật F00 — 30/11/2026
 
 Kiểm tra tiếp tục ngày 01/12: HEAD vẫn là `8eca0c4756d686889c9e65db5954e551c7003d24`, chưa có staged diff hoặc commit baseline. F00 vẫn VERIFIED với ngoại lệ AC07 đã chấp thuận; F01 chưa được kích hoạt vì phạm vi commit baseline chưa được phê duyệt. Không chạy lại test trong lần đối chiếu trạng thái này. Xem [ACTIVE_FEATURE](ACTIVE_FEATURE.md) để phân biệt bằng chứng proxy trên working tree với build/test trên bản vá lockfile tách riêng.
