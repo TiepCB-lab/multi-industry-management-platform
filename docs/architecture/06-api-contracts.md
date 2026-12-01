@@ -69,17 +69,17 @@ Các lỗi nghiệp vụ do `BusinessRuleException` xử lý hiện có `code` m
 {
   "accessToken": "eyJhbGciOiJIUzI1NiIsIn...",
   "tokenType": "Bearer",
-  "expiresInSeconds": 86400,
-  "user": {
-    "id": "11111111-1111-1111-1111-111111111111",
-    "tenantId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-    "username": "cashier_billiards",
-    "fullName": "Nguyen Van A",
-    "roles": ["ROLE_CASHIER"],
-    "branchIds": ["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]
-  }
+  "expiresIn": 86400,
+  "userId": "11111111-1111-1111-1111-111111111111",
+  "tenantId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "username": "cashier_billiards",
+  "fullName": "Nguyen Van A",
+  "roles": ["ROLE_CASHIER"],
+  "branchIds": ["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]
 }
 ```
+
+`expiresIn` tính bằng giây. `GET /api/v1/auth/me` yêu cầu JWT còn hiệu lực và trả profile hiện tại; `POST /api/v1/auth/logout` thu hồi JWT hiện tại, thành công trả 204. Token thiếu, sai, hết hạn hoặc đã thu hồi bị từ chối 401.
 
 ---
 
