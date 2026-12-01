@@ -44,6 +44,7 @@ class SessionPostgresIntegrationTest {
         User user = User.builder().tenantId(tenant).username("test").fullName("Test").status("ACTIVE")
                 .roles(Set.of("ROLE_BUSINESS_OWNER")).branchIds(branches).build();
         user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
         return "Bearer " + tokens.generateToken(user);
     }
 

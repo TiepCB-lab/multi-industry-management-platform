@@ -50,6 +50,7 @@ class FullFsmPostgresTest {
         User user = User.builder().tenantId(tenant).username("owner").fullName("Owner").status("ACTIVE")
                 .roles(Set.of("ROLE_BUSINESS_OWNER")).branchIds(Set.of(branch)).build();
         user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
         String auth = "Bearer " + tokens.generateToken(user);
         String full = schema(policy, true);
         draft(auth, "v0.1", full.replace("," + rule("PAYMENT_SUCCESS", "PENDING_PAYMENT", "COMPLETED"), ""), 400);

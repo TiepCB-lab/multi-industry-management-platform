@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 import java.util.UUID;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /**
  * Service xử lý nghiệp vụ xác thực, cấp phát token JWT và truy xuất hồ sơ tài khoản.
@@ -38,19 +40,32 @@ public class AuthService {
     /**
      * Xác thực thông tin đăng nhập và cấp phát JWT access token.
      */
-    @Transactional(readOnly = true)
+    @Transactional(noRollbackFor = BusinessRuleException.class)
     public LoginResponse login(LoginRequest request) {
         String username = request.getUsername() != null ? request.getUsername().trim() : "";
-        User user = userRepository.findByUsername(username)
+        User user = userRepository.findLockedByUsername(username)
                 .orElseThrow(() -> new BusinessRuleException("Tài khoản hoặc mật khẩu không chính xác"));
 
         if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
             throw new BusinessRuleException("Tài khoản người dùng đã bị khóa hoặc ngừng kích hoạt");
         }
 
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
+            throw new BusinessRuleException("Tài khoản tạm khóa, vui lòng thử lại sau");
+        }
+        if (user.getLockedUntil() != null) {
+            user.setLockedUntil(null);
+            user.setFailedLoginAttempts(0);
+        }
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            user.setFailedLoginAttempts(user.getFailedLoginAttempts() + 1);
+            if (user.getFailedLoginAttempts() >= 5) user.setLockedUntil(now.plusMinutes(15));
             throw new BusinessRuleException("Tài khoản hoặc mật khẩu không chính xác");
         }
+
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
 
         String token = jwtTokenProvider.generateToken(user);
 

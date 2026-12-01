@@ -44,6 +44,7 @@ class PaymentPostgresIntegrationTest {
         User user = User.builder().tenantId(tenant).username("test").fullName("Test").status("ACTIVE")
                 .roles(Set.of(role)).branchIds(Set.of(branch)).build();
         user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
         return "Bearer " + tokens.generateToken(user);
     }
 

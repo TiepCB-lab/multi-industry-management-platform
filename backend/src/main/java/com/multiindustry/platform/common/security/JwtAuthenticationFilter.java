@@ -1,6 +1,7 @@
 package com.multiindustry.platform.common.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,9 +30,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final AuthenticatedSessionService sessions;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, AuthenticatedSessionService sessions) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.sessions = sessions;
     }
 
     @Override
@@ -40,7 +43,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String token = resolveToken(request);
             if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
-                authenticateRequest(token, request);
+                try {
+                    authenticateRequest(token, request);
+                } catch (JwtException | IllegalArgumentException _) {
+                    // Invalid or expired tokens remain unauthenticated.
+                }
             }
             filterChain.doFilter(request, response);
         } finally {
@@ -53,52 +60,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private void authenticateRequest(String token, HttpServletRequest request) {
         Claims claims = jwtTokenProvider.extractAllClaims(token);
 
-        TenantContext tenantContext = buildTenantContext(claims, request);
-        TenantContextHolder.setContext(tenantContext);
-
-        setSecurityAuthentication(claims.get("username", String.class), tenantContext.roles(), request);
-    }
-
-    private TenantContext buildTenantContext(Claims claims, HttpServletRequest request) {
-        UUID userId = UUID.fromString(claims.getSubject());
-        String username = claims.get("username", String.class);
-        String tenantIdStr = claims.get("tenant_id", String.class);
-        UUID tenantId = tenantIdStr != null ? UUID.fromString(tenantIdStr) : null;
-
-        List<String> roles = extractRoles(claims);
-        List<UUID> branchIds = extractBranchIds(claims);
-        UUID currentBranchId = resolveCurrentBranchId(request.getHeader("X-Branch-Id"), branchIds);
-
-        return new TenantContext(tenantId, branchIds, currentBranchId, userId, username, roles);
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<String> extractRoles(Claims claims) {
-        List<String> roles = claims.get("roles", List.class);
-        return roles != null ? roles : List.of();
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<UUID> extractBranchIds(Claims claims) {
-        List<String> branchStrings = claims.get("branch_ids", List.class);
-        if (branchStrings == null) {
-            return List.of();
+        UUID requestedBranch = null;
+        try {
+            String header = request.getHeader("X-Branch-Id");
+            if (StringUtils.hasText(header)) requestedBranch = UUID.fromString(header.trim());
+        } catch (IllegalArgumentException _) {
+            // Invalid headers do not grant branch access.
         }
-        return branchStrings.stream().map(UUID::fromString).toList();
-    }
-
-    private UUID resolveCurrentBranchId(String branchHeader, List<UUID> allowedBranchIds) {
-        if (StringUtils.hasText(branchHeader)) {
-            try {
-                UUID requested = UUID.fromString(branchHeader.trim());
-                if (allowedBranchIds.contains(requested)) {
-                    return requested;
-                }
-            } catch (IllegalArgumentException _) {
-                // Sử dụng unnamed variable '_' của Java 22+ khi không dùng đến exception
-            }
-        }
-        return allowedBranchIds.isEmpty() ? null : allowedBranchIds.get(0);
+        sessions.resolve(token, claims, requestedBranch).ifPresent(context -> {
+            TenantContextHolder.setContext(context);
+            setSecurityAuthentication(context.username(), context.roles(), request);
+        });
     }
 
     private void setSecurityAuthentication(String username, List<String> roles, HttpServletRequest request) {

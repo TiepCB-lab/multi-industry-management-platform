@@ -53,6 +53,7 @@ class SessionConcurrencyPostgresTest {
         User user = User.builder().tenantId(tenant).username("test").fullName("Test").status("ACTIVE")
                 .roles(Set.of("ROLE_BUSINESS_OWNER")).branchIds(Set.of(branch)).build();
         user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
         String auth = "Bearer " + tokens.generateToken(user);
         String body = "{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\"}";
         CountDownLatch ready = new CountDownLatch(20), start = new CountDownLatch(1);

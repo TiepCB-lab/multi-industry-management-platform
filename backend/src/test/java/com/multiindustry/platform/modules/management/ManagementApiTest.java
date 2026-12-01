@@ -27,6 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers={TenantController.class,BranchController.class,CatalogController.class})
 @Import({SecurityConfig.class,JwtAuthenticationFilter.class,JwtAuthenticationEntryPoint.class,JwtTokenProvider.class,GlobalExceptionHandler.class})
 class ManagementApiTest {
+ @MockitoBean AuthenticatedSessionService sessions;
+ @org.junit.jupiter.api.BeforeEach void currentUsers() { com.multiindustry.platform.common.SecurityTestFixtures.mockCurrentUser(sessions); }
  @Autowired MockMvc mvc; @Autowired JwtTokenProvider tokens;
  @MockitoBean TenantService tenants; @MockitoBean BranchService branches; @MockitoBean CatalogService items;
  final UUID tenant=UUID.randomUUID(), branch=UUID.randomUUID();

@@ -38,6 +38,7 @@ class ResourcePostgresIntegrationTest {
         User user = User.builder().tenantId(tenant).username("integration").fullName("Integration")
                 .status("ACTIVE").roles(Set.of(role)).branchIds(branches).build();
         user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(jdbc, user);
         return "Bearer " + tokens.generateToken(user);
     }
     String id(String body) { return json.readTree(body).get("id").asText(); }
