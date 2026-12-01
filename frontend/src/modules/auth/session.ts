@@ -1,4 +1,4 @@
-import type { LoginResponse } from './authApi';
+import type { CurrentUser, LoginResponse } from './authApi';
 
 export const SESSION_KEY = 'mimp.auth.session.v1';
 export const SESSION_CHANGED = 'mimp-auth-changed';
@@ -46,6 +46,17 @@ export function selectBranch(id: string) {
   const session = readSession();
   if (!session || !session.branchIds.includes(id)) return;
   writeSession({ ...session, activeBranchId: id });
+}
+
+export function restoreProfile(profile: CurrentUser, expectedToken: string) {
+  const session = readSession();
+  if (!session || session.accessToken !== expectedToken) return;
+  if (profile.status !== 'ACTIVE' || typeof profile.username !== 'string' || typeof profile.fullName !== 'string' ||
+      typeof profile.tenantId !== 'string' || !Array.isArray(profile.branchIds) ||
+      !profile.branchIds.every(id => typeof id === 'string')) throw new Error('Hồ sơ phiên không hợp lệ.');
+  writeSession({ ...session, username: profile.username, fullName: profile.fullName, tenantId: profile.tenantId,
+    branchIds: profile.branchIds, activeBranchId: session.activeBranchId && profile.branchIds.includes(session.activeBranchId)
+      ? session.activeBranchId : profile.branchIds[0] ?? null });
 }
 
 export function endSession() { writeSession(null); }

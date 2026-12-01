@@ -20,3 +20,21 @@ export async function login(username: string, password: string): Promise<LoginRe
 
   return response.data;
 }
+
+export interface CurrentUser {
+  userId: string;
+  username: string;
+  fullName: string;
+  tenantId: string;
+  status: string;
+  roles: string[];
+  branchIds: string[];
+}
+
+export async function getCurrentUser(): Promise<CurrentUser> {
+  return (await apiClient.get<CurrentUser>('/auth/me')).data;
+}
+
+export async function logoutCurrentToken(): Promise<void> {
+  await apiClient.post('/auth/logout');
+}

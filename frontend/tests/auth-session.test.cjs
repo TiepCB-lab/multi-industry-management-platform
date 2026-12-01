@@ -14,7 +14,7 @@ async function loadSession() {
   const window = { dispatchEvent: event => events.push(event.type) };
   const code = (await stripTypes('src/modules/auth/session.ts'))
     .replace(/^import .*;\s*$/gm, '').replace(/export /g, '') +
-    '\nmodule.exports = { SESSION_KEY, SESSION_CHANGED, readSession, startSession, selectBranch, endSession };';
+    '\nmodule.exports = { SESSION_KEY, SESSION_CHANGED, readSession, startSession, selectBranch, restoreProfile, endSession };';
   const module = { exports: {} };
   vm.runInNewContext(code, { module, exports: module.exports, require, localStorage, window, Event, Date, Number, Array, JSON });
   return { ...module.exports, localStorage, events };
@@ -45,6 +45,18 @@ test('invalid login response does not create a session', async () => {
   const auth = await loadSession();
   assert.throws(() => auth.startSession({ accessToken: '', expiresIn: 0, branchIds: [] }));
   assert.equal(auth.readSession(), null);
+});
+
+test('restoring uses current server branches and ignores stale profile responses', async () => {
+  const auth = await loadSession();
+  auth.startSession({ accessToken: 'first', expiresIn: 60, username: 'u', fullName: 'User', tenantId: 'tenant', branchIds: ['a', 'b'] });
+  auth.selectBranch('b');
+  auth.restoreProfile({ status: 'ACTIVE', username: 'u', fullName: 'Updated', tenantId: 'tenant', branchIds: ['a'] }, 'first');
+  assert.equal(auth.readSession().activeBranchId, 'a');
+  assert.equal(auth.readSession().fullName, 'Updated');
+  auth.startSession({ accessToken: 'second', expiresIn: 60, username: 'other', fullName: 'Other', tenantId: 'other', branchIds: [] });
+  auth.restoreProfile({ status: 'ACTIVE', username: 'u', fullName: 'Stale', tenantId: 'tenant', branchIds: ['a'] }, 'first');
+  assert.equal(auth.readSession().username, 'other');
 });
 
 test('API attaches the selected branch and clears only the matching session on 401', async () => {
