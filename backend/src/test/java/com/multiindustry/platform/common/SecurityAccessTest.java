@@ -64,6 +64,12 @@ public class SecurityAccessTest {
     @MockitoBean
     private AuthService authService;
 
+    @MockitoBean
+    private com.multiindustry.platform.common.security.AuthenticatedSessionService sessions;
+
+    @org.junit.jupiter.api.BeforeEach
+    void currentUsers() { SecurityTestFixtures.mockCurrentUser(sessions); }
+
     @Value("${jwt.secret:local_development_secret_change_before_deployment_256_bits_minimum}")
     private String jwtSecret;
 

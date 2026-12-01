@@ -63,6 +63,7 @@ class EntertainmentEndToEndAC02Test {
                 .status("ACTIVE").roles(Set.of(role)).branchIds(Set.of(branch))
                 .build();
         user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
         return "Bearer " + tokenProvider.generateToken(user);
     }
 

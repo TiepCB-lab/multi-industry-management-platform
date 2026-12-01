@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 // Set MIMP_TEST_POSTGRES_URL only to a disposable database: this test writes rows.
 class ManagementPostgresIntegrationTest {
  @Autowired MockMvc mvc;
+ @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
  @Autowired JwtTokenProvider tokens;
  private final JsonMapper json = JsonMapper.builder().build();
  @DynamicPropertySource static void database(DynamicPropertyRegistry props) {
@@ -33,7 +34,7 @@ class ManagementPostgresIntegrationTest {
  }
  String token(UUID tenant, String role, Set<UUID> branches) {
   User user=User.builder().tenantId(tenant).username("integration").fullName("Integration").status("ACTIVE").roles(Set.of(role)).branchIds(branches).build();
-  user.setId(UUID.randomUUID()); return "Bearer "+tokens.generateToken(user);
+  user.setId(UUID.randomUUID()); com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(jdbc,user); return "Bearer "+tokens.generateToken(user);
  }
  String tenantBody(String code) { return "{\"code\":\""+code+"\",\"name\":\"Test\",\"industryType\":\"FNB_RESTAURANT\"}"; }
  String branchBody(String code) { return "{\"code\":\""+code+"\",\"name\":\"Branch\",\"isActive\":true}"; }

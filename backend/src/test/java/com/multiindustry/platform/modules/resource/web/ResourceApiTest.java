@@ -43,6 +43,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtAuthenticationEntryPoint.class, JwtTokenProvider.class, GlobalExceptionHandler.class})
 class ResourceApiTest {
 
+    @MockitoBean com.multiindustry.platform.common.security.AuthenticatedSessionService sessions;
+    @org.junit.jupiter.api.BeforeEach void currentUsers() { com.multiindustry.platform.common.SecurityTestFixtures.mockCurrentUser(sessions); }
+
     @Autowired
     private MockMvc mvc;
 

@@ -54,6 +54,7 @@ public class JwtTokenProvider {
                 : List.of();
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(user.getId().toString())
                 .claim("username", user.getUsername())
                 .claim("tenant_id", user.getTenantId().toString())

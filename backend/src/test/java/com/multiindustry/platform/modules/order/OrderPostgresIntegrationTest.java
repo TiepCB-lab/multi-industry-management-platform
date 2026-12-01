@@ -38,6 +38,7 @@ class OrderPostgresIntegrationTest {
     @Autowired BranchRepository branches;
     @Autowired OrderRepository orders;
     @Autowired EntityManager em;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate db;
     private final JsonMapper json = JsonMapper.builder().build();
 
     @DynamicPropertySource
@@ -56,6 +57,7 @@ class OrderPostgresIntegrationTest {
         User user = User.builder().tenantId(tenant.getId()).username("test").fullName("Test").status("ACTIVE")
                 .roles(Set.of("ROLE_BUSINESS_OWNER")).branchIds(Set.of(branch.getId())).build();
         user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
         String auth = "Bearer " + tokens.generateToken(user);
         String productBody = "{\"code\":\"CAFE\",\"name\":\"Cafe\",\"category\":\"Drink\",\"unit\":\"cup\",\"basePrice\":25000,\"itemType\":\"PRODUCT\",\"isActive\":true}";
         String product = mvc.perform(post("/api/v1/catalog/items").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
@@ -99,6 +101,7 @@ class OrderPostgresIntegrationTest {
         User other = User.builder().tenantId(tenant.getId()).username("other").fullName("Other").status("ACTIVE")
                 .roles(Set.of("ROLE_STAFF")).branchIds(Set.of()).build();
         other.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, other);
         mvc.perform(get("/api/v1/orders/" + orderId).header("Authorization", "Bearer " + tokens.generateToken(other)))
                 .andExpect(status().isNotFound());
         var order = orders.findById(UUID.fromString(orderId)).orElseThrow();

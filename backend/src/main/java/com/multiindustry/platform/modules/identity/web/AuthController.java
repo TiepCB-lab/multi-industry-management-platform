@@ -3,6 +3,8 @@ package com.multiindustry.platform.modules.identity.web;
 import com.multiindustry.platform.common.exception.TenantAccessDeniedException;
 import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.common.security.TenantContextHolder;
+import com.multiindustry.platform.common.security.AuthenticatedSessionService;
+import com.multiindustry.platform.common.security.JwtTokenProvider;
 import com.multiindustry.platform.modules.identity.dto.LoginRequest;
 import com.multiindustry.platform.modules.identity.dto.LoginResponse;
 import com.multiindustry.platform.modules.identity.dto.UserProfileResponse;
@@ -19,9 +21,13 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthenticatedSessionService sessions;
+    private final JwtTokenProvider tokens;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthenticatedSessionService sessions, JwtTokenProvider tokens) {
         this.authService = authService;
+        this.sessions = sessions;
+        this.tokens = tokens;
     }
 
     /**
@@ -43,5 +49,12 @@ public class AuthController {
 
         UserProfileResponse response = authService.getCurrentUserProfile(context.userId(), context.tenantId());
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@RequestHeader("Authorization") String authorization) {
+        String token = authorization.substring("Bearer ".length()).trim();
+        sessions.revoke(token, tokens.extractAllClaims(token));
+        return ResponseEntity.noContent().build();
     }
 }

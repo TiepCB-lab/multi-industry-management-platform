@@ -6,6 +6,7 @@ import lombok.*;
 import java.util.Set;
 import java.util.UUID;
 import java.util.HashSet;
+import java.time.OffsetDateTime;
 
 /**
  * Thực thể Người dùng (User) - Quản lý tài khoản, mật khẩu băm BCrypt và vai
@@ -38,6 +39,12 @@ public class User extends BaseEntity {
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "ACTIVE";
+
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts;
+
+    @Column(name = "locked_until")
+    private OffsetDateTime lockedUntil;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
