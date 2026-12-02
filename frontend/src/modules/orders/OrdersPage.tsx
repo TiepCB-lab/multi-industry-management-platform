@@ -381,11 +381,10 @@ function PaymentModal({
               <button
                 key={method}
                 disabled={submitting}
-                className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-xs font-medium ${
-                  isSelected
-                    ? 'border-teal-600 bg-teal-50 text-teal-800'
-                    : 'border-slate-200 text-slate-500'
-                }`}
+                className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-xs font-medium ${isSelected
+                  ? 'border-teal-600 bg-teal-50 text-teal-800'
+                  : 'border-slate-200 text-slate-500'
+                  }`}
                 onClick={() => setPaymentMethod(method)}
               >
                 <Icon size={20} />
@@ -843,16 +842,14 @@ function OrdersPosView({
           <button
             key={order.id}
             onClick={() => chooseOrder(order.id)}
-            className={`flex shrink-0 items-center gap-3 rounded-xl border px-4 py-3 text-sm transition-colors ${
-              selected?.id === order.id
-                ? 'border-teal-600 bg-teal-50 text-teal-800'
-                : 'border-slate-200 bg-white text-slate-500 hover:border-teal-300'
-            }`}
+            className={`flex shrink-0 items-center gap-3 rounded-xl border px-4 py-3 text-sm transition-colors ${selected?.id === order.id
+              ? 'border-teal-600 bg-teal-50 text-teal-800'
+              : 'border-slate-200 bg-white text-slate-500 hover:border-teal-300'
+              }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                order.status === 'PENDING_PAYMENT' ? 'bg-amber-500' : 'bg-teal-500'
-              }`}
+              className={`h-1.5 w-1.5 rounded-full ${order.status === 'PENDING_PAYMENT' ? 'bg-amber-500' : 'bg-teal-500'
+                }`}
             />
             <span className="font-semibold">
               {resources.find((item) => item.id === order.resourceId)?.name || 'Mang đi'}
