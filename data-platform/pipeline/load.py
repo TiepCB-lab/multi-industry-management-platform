@@ -64,16 +64,37 @@ def load_dimensions(target: Any, dims: dict) -> None:
 
     # 1. dim_tenant
     if "tenants" in dims and not dims["tenants"].empty:
+        tenant_records = [
+            {
+                "tenant_id": r["tenant_id"],
+                "tenant_name": r["tenant_name"],
+                "industry_type": r.get("industry_type"),
+                "is_active": bool(r.get("is_active", True)),
+            }
+            for r in dims["tenants"].to_dict(orient="records")
+        ]
         q_tenant = text("""
-            INSERT INTO analytics.dim_tenant (tenant_id, tenant_name, is_active)
-            VALUES (:tenant_id, :tenant_name, TRUE)
+            INSERT INTO analytics.dim_tenant (tenant_id, tenant_name, industry_type, is_active)
+            VALUES (:tenant_id, :tenant_name, :industry_type, :is_active)
             ON CONFLICT (tenant_id) DO UPDATE SET
-                tenant_name = EXCLUDED.tenant_name;
+                tenant_name = EXCLUDED.tenant_name,
+                industry_type = COALESCE(EXCLUDED.industry_type, analytics.dim_tenant.industry_type),
+                is_active = EXCLUDED.is_active;
         """)
-        _execute_upsert(target, q_tenant, dims["tenants"].to_dict(orient="records"))
+        _execute_upsert(target, q_tenant, tenant_records)
 
     # 2. dim_branch
     if "branches" in dims and not dims["branches"].empty:
+        branch_records = [
+            {
+                "branch_id": r["branch_id"],
+                "tenant_id": r["tenant_id"],
+                "branch_name": r["branch_name"],
+                "city": r.get("city"),
+                "is_active": bool(r.get("is_active", True)),
+            }
+            for r in dims["branches"].to_dict(orient="records")
+        ]
         q_branch = text("""
             INSERT INTO analytics.dim_branch (branch_id, tenant_id, branch_name, city, is_active)
             VALUES (:branch_id, :tenant_id, :branch_name, :city, :is_active)
@@ -82,7 +103,7 @@ def load_dimensions(target: Any, dims: dict) -> None:
                 city = EXCLUDED.city,
                 is_active = EXCLUDED.is_active;
         """)
-        _execute_upsert(target, q_branch, dims["branches"].to_dict(orient="records"))
+        _execute_upsert(target, q_branch, branch_records)
 
     # 3. dim_resource
     if "resources" in dims and not dims["resources"].empty:

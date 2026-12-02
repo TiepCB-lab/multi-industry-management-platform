@@ -6,14 +6,20 @@ Module biến đổi dữ liệu (Transform) và kiểm định chất lượng 
 - Đầy đủ unit test bao phủ các tình huống biên.
 """
 import logging
-from typing import Optional
+from typing import Iterable, Optional
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh"
+DATE_KEY_FORMAT = "%Y%m%d"
+COL_DATE_KEY = "date_key"
+COL_TENANT_ID = "tenant_id"
+COL_BRANCH_ID = "branch_id"
+COL_ORDER_ID = "order_id"
+COL_STATUS = "status"
 
 
 def to_tz_series(series: pd.Series, tz: str = DEFAULT_TIMEZONE) -> pd.Series:
@@ -86,7 +92,7 @@ def generate_dim_dates(start_date=None, end_date=None) -> pd.DataFrame:
     dates = pd.date_range(start=start_date, end=end_date)
     records = []
     for dt in dates:
-        date_key = int(dt.strftime("%Y%m%d"))
+        date_key = int(dt.strftime(DATE_KEY_FORMAT))
         records.append({
             "date_key": date_key,
             "full_date": dt.date(),
@@ -96,6 +102,38 @@ def generate_dim_dates(start_date=None, end_date=None) -> pd.DataFrame:
             "quarter": (dt.month - 1) // 3 + 1,
             "year": dt.year,
             "is_weekend": dt.dayofweek >= 5
+        })
+    return pd.DataFrame(records)
+
+
+def generate_dim_dates_from_keys(date_keys: Iterable[int]) -> pd.DataFrame:
+    """
+    Sinh bảng chiều dim_date cho toàn bộ tập date_key (YYYYMMDD) xuất hiện trong dữ liệu Fact.
+    """
+    unique_dates = set()
+    for raw_key in date_keys:
+        try:
+            key_int = int(raw_key)
+            dt = datetime.strptime(str(key_int), "%Y%m%d").date()
+            unique_dates.add(dt)
+        except (ValueError, TypeError):
+            continue
+
+    if not unique_dates:
+        return pd.DataFrame()
+
+    records = []
+    for dt in sorted(unique_dates):
+        ts = pd.Timestamp(dt)
+        records.append({
+            "date_key": int(dt.strftime(DATE_KEY_FORMAT)),
+            "full_date": dt,
+            "day_of_week": ts.dayofweek + 1,
+            "day_name": ts.strftime("%A"),
+            "month": dt.month,
+            "quarter": (dt.month - 1) // 3 + 1,
+            "year": dt.year,
+            "is_weekend": ts.dayofweek >= 5,
         })
     return pd.DataFrame(records)
 
@@ -118,7 +156,7 @@ def transform_daily_revenue(orders_df: pd.DataFrame, timezone: str = DEFAULT_TIM
 
     # Chuẩn hóa múi giờ sang timezone hoạt động (Asia/Ho_Chi_Minh) để lấy date_key chính xác
     df["created_at_local"] = to_tz_series(df["created_at"], tz=timezone)
-    df["date_key"] = df["created_at_local"].dt.strftime("%Y%m%d").astype(int)
+    df["date_key"] = df["created_at_local"].dt.strftime(DATE_KEY_FORMAT).astype(int)
 
     # Đảm bảo các cột số học có kiểu float chuẩn
     for col in ["subtotal", "time_charge", "tax_amount", "discount_amount", "total_amount"]:
@@ -172,12 +210,124 @@ def transform_daily_revenue(orders_df: pd.DataFrame, timezone: str = DEFAULT_TIM
             "completed_orders_count": int(completed_count),
             "cancelled_orders_count": int(cancelled_count),
             "average_order_value": round(float(avg_order), 2),
-            "updated_at": datetime.now()
+            "updated_at": datetime.now(dt_timezone.utc)
         })
 
     revenue_fact_df = pd.DataFrame(results)
     logger.info("Đã biến đổi %d bản ghi fact_daily_revenue", len(revenue_fact_df))
     return revenue_fact_df
+
+
+def _group_paid_records(
+    payments_df: Optional[pd.DataFrame],
+    timezone_name: str
+) -> dict[tuple[str, str, int], pd.DataFrame]:
+    """Nhóm các thanh toán SUCCESS theo (tenant_id, branch_id, date_key) tại múi giờ vận hành."""
+    if payments_df is None or payments_df.empty:
+        return {}
+
+    pdf = payments_df.copy()
+    if "payment_status" in pdf.columns:
+        pdf = pdf[pdf["payment_status"] == "SUCCESS"]
+    if pdf.empty:
+        return {}
+
+    pdf["recorded_at_local"] = to_tz_series(pdf["recorded_at"], tz=timezone_name)
+    pdf[COL_DATE_KEY] = pdf["recorded_at_local"].dt.strftime(DATE_KEY_FORMAT).astype(int)
+    for col in ("amount_paid", "subtotal", "time_charge"):
+        pdf[col] = pd.to_numeric(pdf[col], errors="coerce").fillna(0.0) if col in pdf.columns else 0.0
+
+    return {
+        (str(key[0]), str(key[1]), int(key[2])): grp
+        for key, grp in pdf.groupby([COL_TENANT_ID, COL_BRANCH_ID, COL_DATE_KEY])
+    }
+
+
+def _count_cancelled_orders(
+    cancelled_orders_df: Optional[pd.DataFrame],
+    timezone_name: str
+) -> dict[tuple[str, str, int], int]:
+    """Đếm số đơn hàng CANCELLED theo (tenant_id, branch_id, date_key) tại múi giờ vận hành."""
+    if cancelled_orders_df is None or cancelled_orders_df.empty:
+        return {}
+
+    cdf = cancelled_orders_df.copy()
+    if COL_STATUS in cdf.columns:
+        cdf = cdf[cdf[COL_STATUS] == "CANCELLED"]
+    if cdf.empty:
+        return {}
+
+    date_source_col = "cancelled_at" if "cancelled_at" in cdf.columns else "updated_at"
+    cdf["cancelled_local"] = to_tz_series(cdf[date_source_col], tz=timezone_name)
+    cdf[COL_DATE_KEY] = cdf["cancelled_local"].dt.strftime(DATE_KEY_FORMAT).astype(int)
+
+    counts: dict[tuple[str, str, int], int] = {}
+    for key, grp in cdf.groupby([COL_TENANT_ID, COL_BRANCH_ID, COL_DATE_KEY]):
+        count = grp[COL_ORDER_ID].nunique() if COL_ORDER_ID in grp.columns else len(grp)
+        counts[(str(key[0]), str(key[1]), int(key[2]))] = int(count)
+    return counts
+
+
+def _build_daily_revenue_row(
+    key: tuple[str, str, int],
+    paid_group: Optional[pd.DataFrame],
+    cancelled_count: int,
+    now_utc: datetime
+) -> dict:
+    """Tổng hợp một dòng fact_daily_revenue cho một cặp (tenant_id, branch_id, date_key)."""
+    tenant_id, branch_id, date_key = key
+    if paid_group is not None and not paid_group.empty:
+        total_rev = float(paid_group["amount_paid"].sum())
+        unique_orders = paid_group.drop_duplicates(subset=[COL_ORDER_ID]) if COL_ORDER_ID in paid_group.columns else paid_group
+        completed_count = len(unique_orders)
+        prod_rev = float(unique_orders["subtotal"].sum())
+        time_rev = float(unique_orders["time_charge"].sum())
+    else:
+        total_rev = 0.0
+        completed_count = 0
+        prod_rev = 0.0
+        time_rev = 0.0
+
+    if total_rev < 0:
+        logger.warning("Cảnh báo Data Quality: Doanh thu âm tại chi nhánh %s ngày %s", branch_id, date_key)
+        total_rev = 0.0
+
+    avg_order = (total_rev / completed_count) if completed_count > 0 else 0.0
+    return {
+        COL_DATE_KEY: date_key,
+        COL_TENANT_ID: tenant_id,
+        COL_BRANCH_ID: branch_id,
+        "total_revenue": round(total_rev, 2),
+        "product_revenue": round(prod_rev, 2),
+        "time_service_revenue": round(time_rev, 2),
+        "completed_orders_count": int(completed_count),
+        "cancelled_orders_count": int(cancelled_count),
+        "average_order_value": round(avg_order, 2),
+        "updated_at": now_utc,
+    }
+
+
+def transform_daily_revenue_from_payments(
+    payments_df: pd.DataFrame,
+    cancelled_orders_df: Optional[pd.DataFrame] = None,
+    timezone_name: str = DEFAULT_TIMEZONE
+) -> pd.DataFrame:
+    """
+    Tổng hợp fact_daily_revenue dựa trên ngày thanh toán thành công (payment_records.recorded_at)
+    theo múi giờ Asia/Ho_Chi_Minh, đồng bộ 100% với Dashboard và script đối soát SQL.
+    """
+    paid_groups = _group_paid_records(payments_df, timezone_name)
+    cancelled_counts = _count_cancelled_orders(cancelled_orders_df, timezone_name)
+    all_keys = sorted(set(paid_groups.keys()) | set(cancelled_counts.keys()))
+    if not all_keys:
+        return pd.DataFrame()
+
+    now_utc = datetime.now(dt_timezone.utc)
+    results = [
+        _build_daily_revenue_row(key, paid_groups.get(key), cancelled_counts.get(key, 0), now_utc)
+        for key in all_keys
+    ]
+    return pd.DataFrame(results)
 
 
 def _split_session_into_slices(row, timezone: str) -> list[dict]:
@@ -209,7 +359,7 @@ def _split_session_into_slices(row, timezone: str) -> list[dict]:
         next_midnight: pd.Timestamp = cur.normalize() + pd.Timedelta(days=1)
         slice_end: pd.Timestamp = min(target_end, next_midnight)
         slice_minutes = (slice_end - cur).total_seconds() / 60.0
-        date_key = int(cur.strftime("%Y%m%d"))
+        date_key = int(cur.strftime(DATE_KEY_FORMAT))
 
         slices.append({
             "tenant_id": tenant_id,
@@ -254,7 +404,7 @@ def _aggregate_resource_group(
         "total_occupied_hours": float(occupied_hours),
         "occupancy_rate_percentage": float(occupancy_rate),
         "session_count": int(session_count),
-        "updated_at": datetime.now()
+        "updated_at": datetime.now(dt_timezone.utc)
     }
 
 
@@ -333,7 +483,7 @@ def transform_product_sales(
 
     # Chuẩn hóa múi giờ sang timezone hoạt động để gán date_key nhất quán
     merged["order_created_at_local"] = to_tz_series(merged["order_created_at"], tz=timezone)
-    merged["date_key"] = merged["order_created_at_local"].dt.strftime("%Y%m%d").astype(int)
+    merged["date_key"] = merged["order_created_at_local"].dt.strftime(DATE_KEY_FORMAT).astype(int)
     merged["quantity"] = pd.to_numeric(merged["quantity"], errors="coerce").fillna(0)
     merged["total_price"] = pd.to_numeric(merged["total_price"], errors="coerce").fillna(0.0)
 
@@ -352,9 +502,41 @@ def transform_product_sales(
             "catalog_item_id": catalog_item_id,
             "quantity_sold": qty_sold,
             "total_sales_amount": total_sales,
-            "updated_at": datetime.now()
+            "updated_at": datetime.now(dt_timezone.utc)
         })
 
     sales_fact_df = pd.DataFrame(results)
     logger.info("Đã biến đổi %d bản ghi fact_product_sales_daily", len(sales_fact_df))
     return sales_fact_df
+
+
+def transform_product_sales_from_paid_items(
+    paid_items_df: pd.DataFrame,
+    timezone_name: str = DEFAULT_TIMEZONE
+) -> pd.DataFrame:
+    """
+    Tổng hợp fact_product_sales_daily dựa trên ngày thanh toán thành công (paid_at)
+    theo múi giờ Asia/Ho_Chi_Minh.
+    """
+    if paid_items_df is None or paid_items_df.empty:
+        return pd.DataFrame()
+
+    df = paid_items_df.copy()
+    df["paid_at_local"] = to_tz_series(df["paid_at"], tz=timezone_name)
+    df["date_key"] = df["paid_at_local"].dt.strftime(DATE_KEY_FORMAT).astype(int)
+    df["quantity"] = pd.to_numeric(df["quantity"], errors="coerce").fillna(0)
+    df["total_price"] = pd.to_numeric(df["total_price"], errors="coerce").fillna(0.0)
+
+    now_utc = datetime.now(dt_timezone.utc)
+    results = []
+    for (branch_id, catalog_item_id, date_key), group in df.groupby(["branch_id", "catalog_item_id", "date_key"]):
+        results.append({
+            "date_key": int(date_key),
+            "tenant_id": str(group["tenant_id"].iloc[0]),
+            "branch_id": str(branch_id),
+            "catalog_item_id": str(catalog_item_id),
+            "quantity_sold": int(group["quantity"].sum()),
+            "total_sales_amount": round(float(group["total_price"].sum()), 2),
+            "updated_at": now_utc,
+        })
+    return pd.DataFrame(results)

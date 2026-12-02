@@ -29,16 +29,22 @@ for p in (DATA_PLATFORM_DIR, PIPELINE_DIR):
 try:
     from pipeline.transform import (  # type: ignore[import-not-found]
         transform_daily_revenue,
+        transform_daily_revenue_from_payments,
         transform_resource_utilization,
         transform_product_sales,
+        transform_product_sales_from_paid_items,
         generate_dim_dates,
+        generate_dim_dates_from_keys,
     )
 except ImportError:
     from transform import (  # type: ignore[import-not-found]
         transform_daily_revenue,
+        transform_daily_revenue_from_payments,
         transform_resource_utilization,
         transform_product_sales,
+        transform_product_sales_from_paid_items,
         generate_dim_dates,
+        generate_dim_dates_from_keys,
     )
 
 import pandas as pd
@@ -456,6 +462,77 @@ class TestGenerateDimDates(unittest.TestCase):
             end_date=datetime(2026, 11, 15).date()
         )
         self.assertTrue(result.iloc[0]["is_weekend"])
+
+    def test_generate_dim_dates_from_keys_covers_all_dates(self):
+        result = generate_dim_dates_from_keys([20261114, 20261113, 20261114, -1])
+        self.assertEqual(result["date_key"].tolist(), [20261113, 20261114])
+
+
+class TestPaymentGrainRevenue(unittest.TestCase):
+
+    def test_cross_day_order_attributed_to_payment_recorded_at(self):
+        # Đơn tạo ngày 14/11 nhưng thanh toán lúc 01:00 VN ngày 15/11 (18:00 UTC ngày 14/11)
+        payments = pd.DataFrame([
+            {
+                "payment_id": "pay-1",
+                "order_id": "ord-1",
+                "tenant_id": "t1",
+                "branch_id": "b1",
+                "amount_paid": 125000.0,
+                "payment_status": "SUCCESS",
+                "recorded_at": datetime(2026, 11, 14, 18, 0, 0, tzinfo=timezone.utc),
+                "subtotal": 100000.0,
+                "time_charge": 25000.0,
+            },
+            {
+                "payment_id": "pay-2",
+                "order_id": "ord-2",
+                "tenant_id": "t1",
+                "branch_id": "b1",
+                "amount_paid": 60000.0,
+                "payment_status": "SUCCESS",
+                "recorded_at": datetime(2026, 11, 15, 4, 0, 0, tzinfo=timezone.utc),
+                "subtotal": 60000.0,
+                "time_charge": 0.0,
+            },
+        ])
+        cancelled = pd.DataFrame([
+            {
+                "order_id": "ord-3",
+                "tenant_id": "t1",
+                "branch_id": "b1",
+                "status": "CANCELLED",
+                "cancelled_at": datetime(2026, 11, 15, 5, 0, 0, tzinfo=timezone.utc),
+            }
+        ])
+        result = transform_daily_revenue_from_payments(payments, cancelled)
+        self.assertEqual(len(result), 1)
+        row = result.iloc[0]
+        self.assertEqual(row["date_key"], 20261115)
+        self.assertEqual(row["total_revenue"], 185000.0)
+        self.assertEqual(row["product_revenue"], 160000.0)
+        self.assertEqual(row["time_service_revenue"], 25000.0)
+        self.assertEqual(row["completed_orders_count"], 2)
+        self.assertEqual(row["cancelled_orders_count"], 1)
+        self.assertEqual(row["average_order_value"], 92500.0)
+
+    def test_product_sales_attributed_to_paid_at(self):
+        paid_items = pd.DataFrame([
+            {
+                "order_item_id": "oi-1",
+                "order_id": "ord-1",
+                "tenant_id": "t1",
+                "branch_id": "b1",
+                "catalog_item_id": "cat-1",
+                "quantity": 2,
+                "total_price": 110000.0,
+                "paid_at": datetime(2026, 11, 14, 18, 0, 0, tzinfo=timezone.utc),
+            }
+        ])
+        result = transform_product_sales_from_paid_items(paid_items)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["date_key"], 20261115)
+        self.assertEqual(result.iloc[0]["quantity_sold"], 2)
 
 
 if __name__ == "__main__":
