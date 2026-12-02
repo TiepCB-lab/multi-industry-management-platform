@@ -8,6 +8,7 @@ import { LoginPage } from '@/modules/auth/LoginPage';
 import { ResourcesPage } from '@/modules/resources/ResourcesPage';
 import { CatalogPage } from '@/modules/catalog/CatalogPage';
 import { SettingsPage } from '@/modules/settings/SettingsPage';
+import { StaffAccountsPage } from '@/modules/team/StaffAccountsPage';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60 * 1000, refetchOnWindowFocus: false, retry: 1 } } });
 function ProtectedRoute() {
@@ -30,7 +31,7 @@ export function App() {
       <Route path="/orders" element={<PendingIntegration name="Bán hàng & đơn hàng" />} />
       <Route path="/reports" element={<PendingIntegration name="Báo cáo & phân tích" />} />
       <Route path="/catalog" element={<CatalogPage />} />
-      <Route path="/team" element={<PendingIntegration name="Nhân viên" />} />
+      <Route path="/team" element={<StaffAccountsPage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Route>

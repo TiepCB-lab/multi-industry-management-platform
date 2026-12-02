@@ -50,13 +50,15 @@ export function selectBranch(id: string) {
 
 export function restoreProfile(profile: CurrentUser, expectedToken: string) {
   const session = readSession();
-  if (!session || session.accessToken !== expectedToken) return;
+  if (!session || session.accessToken !== expectedToken) return false;
   if (profile.status !== 'ACTIVE' || typeof profile.username !== 'string' || typeof profile.fullName !== 'string' ||
       typeof profile.tenantId !== 'string' || !Array.isArray(profile.branchIds) ||
       !profile.branchIds.every(id => typeof id === 'string')) throw new Error('Hồ sơ phiên không hợp lệ.');
+  const activeBranchId = session.activeBranchId && profile.branchIds.includes(session.activeBranchId)
+    ? session.activeBranchId : profile.branchIds[0] ?? null;
   writeSession({ ...session, username: profile.username, fullName: profile.fullName, tenantId: profile.tenantId,
-    branchIds: profile.branchIds, activeBranchId: session.activeBranchId && profile.branchIds.includes(session.activeBranchId)
-      ? session.activeBranchId : profile.branchIds[0] ?? null });
+    branchIds: profile.branchIds, activeBranchId });
+  return session.activeBranchId !== null && session.activeBranchId !== activeBranchId;
 }
 
 export function endSession() { writeSession(null); }
