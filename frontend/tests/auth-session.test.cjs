@@ -51,11 +51,13 @@ test('restoring uses current server branches and ignores stale profile responses
   const auth = await loadSession();
   auth.startSession({ accessToken: 'first', expiresIn: 60, username: 'u', fullName: 'User', tenantId: 'tenant', branchIds: ['a', 'b'] });
   auth.selectBranch('b');
-  auth.restoreProfile({ status: 'ACTIVE', username: 'u', fullName: 'Updated', tenantId: 'tenant', branchIds: ['a'] }, 'first');
+  assert.equal(auth.restoreProfile({ status: 'ACTIVE', username: 'u', fullName: 'Updated', tenantId: 'tenant', branchIds: ['a'] }, 'first'), true);
   assert.equal(auth.readSession().activeBranchId, 'a');
   assert.equal(auth.readSession().fullName, 'Updated');
+  assert.equal(auth.restoreProfile({ status: 'ACTIVE', username: 'u', fullName: 'Updated', tenantId: 'tenant', branchIds: [] }, 'first'), true);
+  assert.equal(auth.readSession().activeBranchId, null);
   auth.startSession({ accessToken: 'second', expiresIn: 60, username: 'other', fullName: 'Other', tenantId: 'other', branchIds: [] });
-  auth.restoreProfile({ status: 'ACTIVE', username: 'u', fullName: 'Stale', tenantId: 'tenant', branchIds: ['a'] }, 'first');
+  assert.equal(auth.restoreProfile({ status: 'ACTIVE', username: 'u', fullName: 'Stale', tenantId: 'tenant', branchIds: ['a'] }, 'first'), false);
   assert.equal(auth.readSession().username, 'other');
 });
 
@@ -75,6 +77,11 @@ test('API attaches the selected branch and clears only the matching session on 4
   const config = requestHandler({ url: '/orders', headers: {} });
   assert.equal(config.headers.Authorization, 'Bearer current');
   assert.equal(config.headers['X-Branch-Id'], 'branch-a');
+  for (const url of ['/auth/me', '/auth/logout']) {
+    const recovery = requestHandler({ url, headers: {} });
+    assert.equal(recovery.headers.Authorization, 'Bearer current');
+    assert.equal(recovery.headers['X-Branch-Id'], undefined);
+  }
   const loginConfig = requestHandler({ url: '/auth/login', headers: {} });
   assert.equal(loginConfig.headers.Authorization, undefined);
   await assert.rejects(errorHandler({ response: { status: 401, data: {} }, config: { headers: { Authorization: 'Bearer old' } }, message: 'unauthorized' }));

@@ -56,6 +56,18 @@ test('resource page reads only the currently selected branch cache', async () =>
   assert.doesNotMatch(branchB, /Bàn chi nhánh A/);
 });
 
+test('resource labels follow the industry returned by the server', async () => {
+  for (const [type, noun] of [['TABLE_FNB', 'bàn'], ['TABLE_BILLIARDS', 'bàn'], ['ROOM_KARAOKE', 'phòng']]) {
+    const html = await renderPage('resources', 'branch-a', client => {
+      client.setQueryData(['allowed-resource-type', 'tenant-a'], type);
+      client.setQueryData(['resources', 'tenant-a', 'branch-a'], []);
+    });
+    assert.match(html, new RegExp(`Quản lý ${noun}`));
+    assert.match(html, new RegExp(`Thêm ${noun}`));
+    assert.match(html, new RegExp(`Chi nhánh chưa có ${noun}`));
+  }
+});
+
 test('both pages show a retryable error when the server request fails', async () => {
   const fail = key => async client => {
     await client.fetchQuery({ queryKey: key, queryFn: async () => { throw new Error('Máy chủ không khả dụng'); }, retry: false }).catch(() => {});

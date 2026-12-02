@@ -24,6 +24,7 @@ function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branc
   const key = ['resources', tenantId, branchId];
   const query = useQuery({ queryKey: key, queryFn: () => listResources(branchId) });
   const industry = useQuery({ queryKey: ['allowed-resource-type', tenantId], queryFn: getAllowedResourceType });
+  const resourceName = industry.data === 'ROOM_KARAOKE' ? 'phòng' : industry.data ? 'bàn' : 'bàn/phòng';
   const [search, setSearch] = useState(initialSearch);
   const [editing, setEditing] = useState<{ id?: string; value: ResourceRequest } | null>(null);
   const save = useMutation({
@@ -43,18 +44,18 @@ function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branc
     save.mutate({ ...editing, value: { ...editing.value, code: editing.value.code.trim(), name: editing.value.name.trim() } });
   }
   return <div className="stack">
-    <PageHeader eyebrow="VẬN HÀNH CHI NHÁNH" title="Bàn & phòng" description="Danh sách của chi nhánh đang chọn." actions={<Button disabled={!industry.data} onClick={() => open()}><Plus size={17} /> Thêm bàn / phòng</Button>} />
+    <PageHeader eyebrow="VẬN HÀNH CHI NHÁNH" title={`Quản lý ${resourceName}`} description={`Danh sách ${resourceName} của chi nhánh đang chọn.`} actions={<Button disabled={!industry.data} onClick={() => open()}><Plus size={17} /> Thêm {resourceName}</Button>} />
     {industry.isPending && <output className="panel block p-5">Đang kiểm tra ngành doanh nghiệp...</output>}
     {industry.isError && <div role="alert" className="panel p-5">Không xác định được ngành: {industry.error.message} <Button variant="secondary" onClick={() => void industry.refetch()}>Thử lại</Button></div>}
     <section className="panel">
-      <div className="toolbar"><SearchInput value={search} onChange={setSearch} placeholder="Tìm mã, tên bàn hoặc phòng..." /></div>
-      {query.isPending && <output className="block p-5">Đang tải bàn/phòng...</output>}
+      <div className="toolbar"><SearchInput value={search} onChange={setSearch} placeholder={`Tìm mã, tên ${resourceName}...`} /></div>
+      {query.isPending && <output className="block p-5">Đang tải {resourceName}...</output>}
       {query.isError && <div className="p-5" role="alert">
-        <p>Không tải được bàn/phòng: {query.error.message}</p>
+        <p>Không tải được {resourceName}: {query.error.message}</p>
         <Button variant="secondary" onClick={() => void query.refetch()}>Thử lại</Button>
       </div>}
       {query.isSuccess && (visible.length === 0
-        ? <EmptyState title={items.length ? 'Không tìm thấy bàn/phòng' : 'Chi nhánh chưa có bàn/phòng'} description={items.length ? 'Thử từ khóa khác.' : 'Thêm bàn hoặc phòng đầu tiên.'} />
+        ? <EmptyState title={items.length ? `Không tìm thấy ${resourceName}` : `Chi nhánh chưa có ${resourceName}`} description={items.length ? 'Thử từ khóa khác.' : `Thêm ${resourceName} đầu tiên.`} />
         : <div className="table-wrap"><table className="data-table">
           <thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Sức chứa</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{visible.map(item => <tr key={item.id}>
@@ -73,13 +74,13 @@ function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branc
           </tr>)}</tbody>
         </table></div>)}
     </section>
-    {editing && <Modal title={editing.id ? 'Chỉnh sửa bàn / phòng' : 'Thêm bàn / phòng'} onClose={() => { if (!save.isPending) setEditing(null); }}><form className="stack" onSubmit={submit}>
-      <label className="field"><span className="label">Mã bàn / phòng *</span><input className="input" required maxLength={50} value={editing.value.code} onChange={e => setEditing({ ...editing, value: { ...editing.value, code: e.target.value } })} /></label>
-      <label className="field"><span className="label">Tên bàn / phòng *</span><input className="input" required maxLength={100} value={editing.value.name} onChange={e => setEditing({ ...editing, value: { ...editing.value, name: e.target.value } })} /></label>
+    {editing && <Modal title={editing.id ? `Chỉnh sửa ${resourceName}` : `Thêm ${resourceName}`} onClose={() => { if (!save.isPending) setEditing(null); }}><form className="stack" onSubmit={submit}>
+      <label className="field"><span className="label">Mã {resourceName} *</span><input className="input" required maxLength={50} value={editing.value.code} onChange={e => setEditing({ ...editing, value: { ...editing.value, code: e.target.value } })} /></label>
+      <label className="field"><span className="label">Tên {resourceName} *</span><input className="input" required maxLength={100} value={editing.value.name} onChange={e => setEditing({ ...editing, value: { ...editing.value, name: e.target.value } })} /></label>
       <div className="form-grid"><label className="field"><span className="label">Loại *</span><select className="select" value={editing.value.resourceType} disabled><option value={editing.value.resourceType}>{types[editing.value.resourceType]}</option></select></label><label className="field"><span className="label">Sức chứa *</span><input className="input" type="number" min="1" step="1" required value={editing.value.capacity} onChange={e => setEditing({ ...editing, value: { ...editing.value, capacity: e.target.valueAsNumber } })} /></label></div>
       {editing.id && <label className="field"><span className="label">Trạng thái</span><select className="select" value={editing.value.status} onChange={e => setEditing({ ...editing, value: { ...editing.value, status: e.target.value as ResourceRequest['status'] } })}>{Object.entries(statuses).filter(([value]) => value !== 'OCCUPIED').map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
       {save.isError && <p role="alert" className="text-rose-700">{save.error.message}</p>}
-      <div className="flex justify-end gap-2"><Button variant="secondary" disabled={save.isPending} onClick={() => setEditing(null)}>Hủy</Button><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Đang lưu...' : 'Lưu bàn / phòng'}</Button></div>
+      <div className="flex justify-end gap-2"><Button variant="secondary" disabled={save.isPending} onClick={() => setEditing(null)}>Hủy</Button><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Đang lưu...' : `Lưu ${resourceName}`}</Button></div>
     </form></Modal>}
   </div>;
 }

@@ -1,19 +1,28 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { endSession, readSession, restoreProfile, selectBranch, SESSION_CHANGED, SESSION_KEY, startSession, type AuthSession } from './session';
-import { getCurrentUser, logoutCurrentToken } from './authApi';
+import { getCurrentUser, logoutCurrentToken, type CurrentUser } from './authApi';
 
-const AuthContext = createContext<{ session: AuthSession | null; restoring: boolean; login: typeof startSession; logout: () => Promise<void>; selectBranch: typeof selectBranch } | null>(null);
+const AuthContext = createContext<{ session: AuthSession | null; restoring: boolean; branchNotice: boolean; reconcileProfile: (profile: CurrentUser, token: string) => void; login: typeof startSession; logout: () => Promise<void>; selectBranch: typeof selectBranch } | null>(null);
 
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const initialSession = useRef(readSession());
   const [session, setSession] = useState<AuthSession | null>(initialSession.current);
   const [restoring, setRestoring] = useState(!!initialSession.current);
+  const [branchNotice, setBranchNotice] = useState(false);
+  const reconcileProfile = (profile: CurrentUser, token: string) => {
+    if (restoreProfile(profile, token)) setBranchNotice(true);
+  };
   const queryClient = useQueryClient();
   const previousScope = useRef(`${session?.accessToken ?? ''}:${session?.activeBranchId ?? ''}`);
+  const previousToken = useRef(session?.accessToken);
   useEffect(() => {
     const sync = () => {
       const nextSession = readSession();
+      if (nextSession?.accessToken !== previousToken.current) {
+        previousToken.current = nextSession?.accessToken;
+        setBranchNotice(false);
+      }
       const nextScope = `${nextSession?.accessToken ?? ''}:${nextSession?.activeBranchId ?? ''}`;
       if (nextScope !== previousScope.current) {
         queryClient.clear();
@@ -31,7 +40,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     if (!token) return;
     let active = true;
     getCurrentUser().then(profile => {
-      if (active) restoreProfile(profile, token);
+      if (active) reconcileProfile(profile, token);
     }).catch(() => {
       if (active && readSession()?.accessToken === token) endSession();
     }).finally(() => { if (active) setRestoring(false); });
@@ -58,7 +67,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     catch { window.alert('Không thể đăng xuất. Vui lòng kiểm tra kết nối và thử lại.'); return; }
     if (readSession()?.accessToken === token) endSession();
   };
-  const value = useMemo(() => ({ session, restoring, login: startSession, logout, selectBranch }), [session, restoring]);
+  const value = useMemo(() => ({ session, restoring, branchNotice, reconcileProfile, login: startSession, logout, selectBranch }), [session, restoring, branchNotice]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
