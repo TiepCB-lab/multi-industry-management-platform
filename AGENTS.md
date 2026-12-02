@@ -14,6 +14,12 @@ Graphify is the project's code-graph tool. Use the globally installed `graphify`
 - Keep the generated `graphify-out/` local and do not add it to commits unless explicitly requested.
 <!-- graphify:end -->
 
+# Phương pháp làm việc Ponytail
+
+- Sử dụng skill `ponytail` cùng Graphify trong mỗi nhiệm vụ của dự án; đọc hướng dẫn skill hiện có trước khi áp dụng và điều chỉnh theo phạm vi công việc được giao.
+- Ưu tiên tái sử dụng code, thành phần, công cụ và kiểm thử phù hợp đã có; chọn thay đổi đơn giản nhất đáp ứng đầy đủ yêu cầu để giảm thời gian và tránh phát sinh phần không cần thiết.
+- Không đánh đổi tính đúng đắn, bảo mật, kiểm thử cần thiết hoặc quality gate để giảm thời gian. Nếu Ponytail hoặc Graphify không khả dụng, báo rõ giới hạn và tiếp tục theo các chỉ dẫn còn áp dụng.
+
 # Phát triển theo feature
 
 - Bắt đầu từ [trạng thái hiện tại](docs/development/CURRENT_STATE.md), [feature đang chọn](docs/development/ACTIVE_FEATURE.md) và [roadmap](docs/development/FEATURE_ROADMAP.md); thực hiện theo [workflow](docs/development/FEATURE_WORKFLOW.md) và [Definition of Done](docs/development/DEFINITION_OF_DONE.md).
