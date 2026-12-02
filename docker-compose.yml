@@ -45,7 +45,7 @@ services:
       dockerfile: Dockerfile
     container_name: mimp_frontend
     ports:
-      - "${FRONTEND_PORT:-5173}:80"
+      - "${FRONTEND_PORT:-5173}:8080"
     depends_on:
       - backend
     networks:
