@@ -1,10 +1,11 @@
 import { useState, type SubmitEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { useAuth } from '@/modules/auth/AuthContext';
+import { getProfile } from '@/shared/api/managementApi';
 import { Badge, Button, EmptyState, Modal, PageHeader, SearchInput } from '@/shared/components/ui';
-import { money } from '@/shared/store/workspace';
-import { createCatalogItem, listCatalogItems, updateCatalogItem, type CatalogItemDto, type CatalogItemRequest } from './catalogApi';
+import { createCatalogItem, deleteCatalogItemPermanently, listCatalogItems, updateCatalogItem, type CatalogItemDto, type CatalogItemRequest } from './catalogApi';
+import { formatThousands, parseThousands, suggestCatalogCode } from './catalogForm';
 
 const blank = (): CatalogItemRequest => ({ code: '', name: '', category: '', unit: '', basePrice: 0, itemType: 'PRODUCT', isActive: true });
 
@@ -14,31 +15,50 @@ export function CatalogPage() {
 }
 
 function CatalogContent({ tenantId }: Readonly<{ tenantId: string }>) {
+  const { session } = useAuth();
   const queryClient = useQueryClient();
   const key = ['catalog', tenantId];
   const query = useQuery({ queryKey: key, queryFn: listCatalogItems, enabled: !!tenantId });
+  const profile = useQuery({ queryKey: ['profile', tenantId, session?.username], queryFn: getProfile, enabled: !!session });
+  const canManage = profile.data?.roles.includes('ROLE_BUSINESS_OWNER') ?? false;
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<{ id?: string; value: CatalogItemRequest } | null>(null);
+  const [codeEdited, setCodeEdited] = useState(false);
+  const [priceInput, setPriceInput] = useState('');
+  const [priceError, setPriceError] = useState(false);
+  const [deleting, setDeleting] = useState<CatalogItemDto | null>(null);
+  const [confirmation, setConfirmation] = useState('');
   const save = useMutation({
     mutationFn: ({ id, value }: { id?: string; value: CatalogItemRequest }) => id ? updateCatalogItem(id, value) : createCatalogItem(value),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: key }); setEditing(null); },
   });
+  const remove = useMutation({
+    mutationFn: deleteCatalogItemPermanently,
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: key }); setDeleting(null); setConfirmation(''); },
+  });
   const items = query.data ?? [];
+  const categories = [...new Set(items.map(item => item.category.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
   const visible = items.filter(item => `${item.code} ${item.name} ${item.category}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')));
 
   function open(item?: CatalogItemDto) {
     save.reset();
+    setCodeEdited(false);
+    setPriceInput(item ? formatThousands(item.basePrice) : '');
+    setPriceError(false);
     setEditing(item ? { id: item.id, value: { code: item.code, name: item.name, category: item.category, unit: item.unit, basePrice: item.basePrice, itemType: item.itemType, isActive: item.isActive } } : { value: blank() });
   }
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing || save.isPending) return;
+    if (!canManage || !editing || save.isPending) return;
     const value = editing.value;
-    save.mutate({ ...editing, value: { ...value, code: value.code.trim(), name: value.name.trim(), category: value.category.trim(), unit: value.unit.trim() } });
+    const basePrice = parseThousands(priceInput);
+    if (basePrice === null) { setPriceError(true); return; }
+    save.mutate({ ...editing, value: { ...value, basePrice, code: value.code.trim(), name: value.name.trim(), category: value.category.trim(), unit: value.unit.trim() } });
   }
 
   return <div className="stack">
-    <PageHeader eyebrow="QUẢN LÝ KINH DOANH" title="Danh mục sản phẩm" description="Danh mục dùng chung trong doanh nghiệp." actions={<Button onClick={() => open()}><Plus size={17} /> Thêm sản phẩm</Button>} />
+    <PageHeader eyebrow="QUẢN LÝ KINH DOANH" title="Danh mục sản phẩm và dịch vụ" description="Danh mục dùng chung trong doanh nghiệp." actions={canManage ? <Button onClick={() => open()}><Plus size={17} /> Thêm mặt hàng</Button> : undefined} />
+    {profile.isError && <div role="alert">Không kiểm tra được quyền quản lý danh mục. <Button variant="secondary" onClick={() => void profile.refetch()}>Thử lại</Button></div>}
     <section className="panel">
       <div className="toolbar"><SearchInput value={search} onChange={setSearch} placeholder="Tìm mã, tên, nhóm sản phẩm..." /></div>
       {query.isPending && <output className="block p-5">Đang tải danh mục...</output>}
@@ -47,27 +67,35 @@ function CatalogContent({ tenantId }: Readonly<{ tenantId: string }>) {
         <Button variant="secondary" onClick={() => void query.refetch()}>Thử lại</Button>
       </div>}
       {query.isSuccess && (visible.length === 0
-        ? <EmptyState title={items.length ? 'Không tìm thấy sản phẩm' : 'Chưa có sản phẩm'} description={items.length ? 'Thử từ khóa khác.' : 'Thêm sản phẩm đầu tiên cho doanh nghiệp.'} />
+        ? <EmptyState title={items.length ? 'Không tìm thấy mặt hàng' : 'Chưa có sản phẩm hoặc dịch vụ'} description={items.length ? 'Thử từ khóa khác.' : canManage ? 'Thêm mặt hàng đầu tiên cho doanh nghiệp.' : 'Danh mục của doanh nghiệp hiện đang trống.'} />
         : <div className="table-wrap"><table className="data-table">
-          <thead><tr><th>Mã</th><th>Sản phẩm</th><th>Nhóm</th><th>Loại</th><th>Giá bán</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th>Mã</th><th>Mặt hàng</th><th>Nhóm</th><th>Loại</th><th>Giá bán</th><th>Trạng thái</th>{canManage && <th>Thao tác</th>}</tr></thead>
           <tbody>{visible.map(item => <tr key={item.id}>
             <td>{item.code}</td><td>{item.name}</td><td>{item.category}</td>
             <td>{item.itemType === 'SERVICE' ? 'Dịch vụ' : 'Sản phẩm'}</td>
-            <td>{money(item.basePrice)} / {item.unit}</td>
+            <td>{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 2 }).format(item.basePrice)} / {item.unit}</td>
             <td><Badge tone={item.isActive ? 'green' : 'neutral'}>{item.isActive ? 'Đang kinh doanh' : 'Tạm ngưng'}</Badge></td>
-            <td><Button variant="ghost" size="sm" onClick={() => open(item)}><Pencil size={14} /> Sửa</Button></td>
+            {canManage && <td><Button variant="ghost" size="sm" onClick={() => open(item)}><Pencil size={14} /> Sửa</Button> <Button variant="ghost" size="sm" onClick={() => { remove.reset(); setConfirmation(''); setDeleting(item); }}><Trash2 size={14} /> Xóa</Button></td>}
           </tr>)}</tbody>
         </table></div>)}
     </section>
-    {editing && <Modal title={editing.id ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm'} onClose={() => { if (!save.isPending) setEditing(null); }}><form className="stack" onSubmit={submit}>
-      <label className="field"><span className="label">Mã sản phẩm *</span><input className="input" required maxLength={50} value={editing.value.code} onChange={e => setEditing({ ...editing, value: { ...editing.value, code: e.target.value } })} /></label>
+    {canManage && editing && <Modal title={editing.id ? 'Chỉnh sửa mặt hàng' : 'Thêm mặt hàng'} onClose={() => { if (!save.isPending) setEditing(null); }}><form className="stack" onSubmit={submit}>
+      <label className="field"><span className="label">Mã sản phẩm *</span><input className="input" required maxLength={50} value={editing.value.code} onChange={e => { setCodeEdited(true); setEditing({ ...editing, value: { ...editing.value, code: e.target.value } }); }} /><span className="muted text-xs">Mã được gợi ý theo nhóm đã có; bạn có thể tự sửa.</span></label>
       <label className="field"><span className="label">Tên sản phẩm *</span><input className="input" required maxLength={255} value={editing.value.name} onChange={e => setEditing({ ...editing, value: { ...editing.value, name: e.target.value } })} /></label>
-      <div className="form-grid"><label className="field"><span className="label">Nhóm sản phẩm *</span><input className="input" required maxLength={100} value={editing.value.category} onChange={e => setEditing({ ...editing, value: { ...editing.value, category: e.target.value } })} /></label><label className="field"><span className="label">Đơn vị *</span><input className="input" required maxLength={30} value={editing.value.unit} onChange={e => setEditing({ ...editing, value: { ...editing.value, unit: e.target.value } })} /></label></div>
-      <div className="form-grid"><label className="field"><span className="label">Giá bán *</span><input className="input" type="number" min="0" max="9999999999999.99" step="0.01" required value={editing.value.basePrice} onChange={e => setEditing({ ...editing, value: { ...editing.value, basePrice: e.target.valueAsNumber } })} /></label><label className="field"><span className="label">Loại *</span><select className="select" value={editing.value.itemType} onChange={e => setEditing({ ...editing, value: { ...editing.value, itemType: e.target.value as CatalogItemRequest['itemType'] } })}><option value="PRODUCT">Sản phẩm</option><option value="SERVICE">Dịch vụ</option></select></label></div>
+      <div className="form-grid"><label className="field"><span className="label">Nhóm sản phẩm *</span><input className="input" list="catalog-categories" required maxLength={100} value={editing.value.category} onChange={e => { const category = e.target.value; setEditing({ ...editing, value: { ...editing.value, category, code: !editing.id && !codeEdited ? suggestCatalogCode(category, items) : editing.value.code } }); }} /><datalist id="catalog-categories">{categories.map(category => <option key={category} value={category} />)}</datalist><span className="muted text-xs">Chọn nhóm đã có hoặc nhập tên nhóm mới.</span></label><label className="field"><span className="label">Đơn vị *</span><input className="input" required maxLength={30} value={editing.value.unit} onChange={e => setEditing({ ...editing, value: { ...editing.value, unit: e.target.value } })} /></label></div>
+      <div className="form-grid"><label className="field"><span className="label">Giá bán (nghìn đồng) *</span><input className="input" type="text" inputMode="decimal" required value={priceInput} onChange={e => { setPriceInput(e.target.value); setPriceError(false); }} aria-invalid={priceError} aria-describedby="catalog-price-help" /><span id="catalog-price-help" className="muted text-xs">Ví dụ: 25 = 25.000 đ; 25,5 = 25.500 đ.{parseThousands(priceInput) !== null && ` Giá: ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 2 }).format(parseThousands(priceInput)!)}`}</span>{priceError && <span role="alert">Nhập giá không âm, tối đa 5 chữ số sau dấu thập phân.</span>}</label><label className="field"><span className="label">Loại *</span><select className="select" value={editing.value.itemType} onChange={e => setEditing({ ...editing, value: { ...editing.value, itemType: e.target.value as CatalogItemRequest['itemType'] } })}><option value="PRODUCT">Sản phẩm</option><option value="SERVICE">Dịch vụ</option></select></label></div>
       <label><input type="checkbox" checked={editing.value.isActive} onChange={e => setEditing({ ...editing, value: { ...editing.value, isActive: e.target.checked } })} /> Đang kinh doanh</label>
       {save.isError && <p role="alert" className="text-rose-700">{save.error.message}</p>}
       <div className="flex justify-end gap-2"><Button variant="secondary" disabled={save.isPending} onClick={() => setEditing(null)}>Hủy</Button><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Đang lưu...' : 'Lưu sản phẩm'}</Button></div>
     </form></Modal>}
+    {canManage && deleting && <Modal title="Xóa vĩnh viễn mặt hàng" description="Hành động này không thể hoàn tác." onClose={() => { if (!remove.isPending) setDeleting(null); }}>
+      <form className="stack" onSubmit={event => { event.preventDefault(); if (!remove.isPending && confirmation === deleting.code) remove.mutate(deleting.id); }}>
+        <p>Bạn đang xóa <strong>{deleting.name}</strong> ({deleting.code}). Mặt hàng đã xuất hiện trong đơn hàng không thể xóa; hãy ngừng kinh doanh để giữ lịch sử.</p>
+        <label className="field"><span className="label">Nhập mã <strong>{deleting.code}</strong> để xác nhận</span><input className="input" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" /></label>
+        {remove.isError && <p role="alert">{remove.error.message}</p>}
+        <div className="flex justify-end gap-2"><Button variant="secondary" disabled={remove.isPending} onClick={() => setDeleting(null)}>Hủy</Button><Button variant="danger" type="submit" disabled={remove.isPending || confirmation !== deleting.code}>{remove.isPending ? 'Đang xóa...' : 'Xóa vĩnh viễn'}</Button></div>
+      </form>
+    </Modal>}
   </div>;
 }
 

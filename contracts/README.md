@@ -47,6 +47,7 @@ Tài liệu này định nghĩa chi tiết hợp đồng giao tiếp giữa Fron
 | `POST` | `/api/v1/catalog/items` | `BUSINESS_OWNER` | Tạo mới mặt hàng/dịch vụ (201 Created). Trả 409 nếu trùng mã code. |
 | `PUT` | `/api/v1/catalog/items/{id}` | `BUSINESS_OWNER` | Cập nhật thông tin mặt hàng. |
 | `DELETE` | `/api/v1/catalog/items/{id}` | `BUSINESS_OWNER` | Ngưng hoạt động (deactivate) mặt hàng (204 No Content). |
+| `DELETE` | `/api/v1/catalog/items/{id}/permanent` | `BUSINESS_OWNER` | Xóa vĩnh viễn mặt hàng chưa được tham chiếu trong đơn hàng (204); trả 409 nếu đã có lịch sử đơn hàng, 404 nếu không thuộc tenant. |
 
 **Schema CatalogItemRequest:**
 ```json

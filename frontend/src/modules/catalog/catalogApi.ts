@@ -70,3 +70,7 @@ export async function deactivateCatalogItem(id: string): Promise<void> {
   await apiClient.delete(`/catalog/items/${id}`);
 }
 
+export async function deleteCatalogItemPermanently(id: string): Promise<void> {
+  await apiClient.delete(`/catalog/items/${id}/permanent`);
+}
+

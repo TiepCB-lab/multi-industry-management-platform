@@ -1,12 +1,15 @@
 package com.multiindustry.platform.modules.catalog.service;
 
 import com.multiindustry.platform.common.exception.DuplicateCodeException;
+import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.modules.catalog.domain.CatalogItem;
 import com.multiindustry.platform.modules.catalog.dto.CatalogItemRequest;
 import com.multiindustry.platform.modules.catalog.repository.CatalogItemRepository;
 import java.util.List;
 import java.util.UUID;
+import java.sql.SQLException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,6 +52,22 @@ public class CatalogService {
         CatalogItem item = get(tenantId, id);
         item.setIsActive(false);
         items.save(item);
+    }
+
+    public void deletePermanently(UUID tenantId, UUID id) {
+        CatalogItem item = get(tenantId, id);
+        try {
+            items.delete(item);
+            items.flush();
+        } catch (DataIntegrityViolationException ex) {
+            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                if (cause instanceof SQLException sql && "23503".equals(sql.getSQLState())) {
+                    throw new IllegalStateTransitionException(
+                            "Không thể xóa mặt hàng đã có trong đơn hàng. Bạn có thể ngừng kinh doanh mặt hàng này.");
+                }
+            }
+            throw ex;
+        }
     }
 
     private void checkCode(UUID tenantId, String code, UUID id) {

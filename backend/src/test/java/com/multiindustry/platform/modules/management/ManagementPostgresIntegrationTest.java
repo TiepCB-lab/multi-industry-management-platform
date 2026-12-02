@@ -40,6 +40,30 @@ class ManagementPostgresIntegrationTest {
  String branchBody(String code) { return "{\"code\":\""+code+"\",\"name\":\"Branch\",\"isActive\":true}"; }
  String itemBody(String code, String price, String name) { return "{\"code\":\""+code+"\",\"name\":\""+name+"\",\"category\":\"Drink\",\"unit\":\"cup\",\"basePrice\":"+price+",\"itemType\":\"PRODUCT\",\"isActive\":true}"; }
  String id(String body) { return json.readTree(body).get("id").asText(); }
+ @Test void permanentCatalogDeletionEnforcesScopeAndPreservesOrders() throws Exception {
+  UUID tenant=UUID.randomUUID(), otherTenant=UUID.randomUUID(), branch=UUID.randomUUID();
+  jdbc.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'FNB_RESTAURANT','ACTIVE')",tenant,tenant.toString(),"Catalog test");
+  jdbc.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'FNB_RESTAURANT','ACTIVE')",otherTenant,otherTenant.toString(),"Other tenant");
+  jdbc.update("INSERT INTO branches(id,tenant_id,code,name,is_active) VALUES (?,?,?,? ,true)",branch,tenant,"MAIN","Main");
+  String owner=token(tenant,"ROLE_BUSINESS_OWNER",Set.of(branch));
+  String staff=token(tenant,"ROLE_STAFF",Set.of(branch));
+  String foreign=token(otherTenant,"ROLE_BUSINESS_OWNER",Set.of());
+  String body=mvc.perform(post("/api/v1/catalog/items").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(itemBody("UNUSED","125.50","Unused"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String unused=id(body);
+  mvc.perform(delete("/api/v1/catalog/items/"+unused+"/permanent").header("Authorization",staff)).andExpect(status().isForbidden());
+  mvc.perform(delete("/api/v1/catalog/items/"+unused+"/permanent").header("Authorization",foreign)).andExpect(status().isNotFound());
+  mvc.perform(delete("/api/v1/catalog/items/"+unused+"/permanent").header("Authorization",owner)).andExpect(status().isNoContent());
+  mvc.perform(get("/api/v1/catalog/items/"+unused).header("Authorization",owner)).andExpect(status().isNotFound());
+  body=mvc.perform(post("/api/v1/catalog/items").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(itemBody("SOLD","125.50","Sold"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String sold=id(body);
+  body=mvc.perform(post("/api/v1/orders").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content("{\"branchId\":\""+branch+"\"}")).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String order=id(body);
+  mvc.perform(post("/api/v1/orders/"+order+"/items").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content("{\"catalogItemId\":\""+sold+"\",\"quantity\":1}")).andExpect(status().isOk());
+  mvc.perform(delete("/api/v1/catalog/items/"+sold+"/permanent").header("Authorization",owner)).andExpect(status().isConflict())
+    .andExpect(jsonPath("$.detail").value("Không thể xóa mặt hàng đã có trong đơn hàng. Bạn có thể ngừng kinh doanh mặt hàng này."));
+  mvc.perform(get("/api/v1/orders/"+order).header("Authorization",owner)).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].itemName").value("Sold")).andExpect(jsonPath("$.items[0].unitPrice").value(125.50));
+  assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM catalog_items WHERE id = ?",Integer.class,UUID.fromString(sold)));
+ }
  @Test void legacyIndustryIsVisibleButNotSilentlyClassified() throws Exception {
   UUID tenant=UUID.randomUUID();
   jdbc.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'ENTERTAINMENT','ACTIVE')",tenant,tenant.toString(),"Legacy test");

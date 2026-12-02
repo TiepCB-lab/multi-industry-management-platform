@@ -169,6 +169,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; font: 10px var(--font
 .tab.active { background: #fff; color: #2b5540; box-shadow: none; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 12px; }
 .field > span, .label { font-size: 12px; font-weight: 500; color: #495e50; }
+.field > span.muted { font-size: 12px; font-weight: 400; line-height: 1.5; color: #65746d; }
 .input, .select, .textarea { width: 100%; border: 1px solid var(--control); border-radius: 7px; background: #fff; color: #344f3e; padding: 10px 12px; font-size: 12px; min-height: 39px; }
 .select { padding-right: 25px; }
 .textarea { min-height: 86px; resize: vertical; }

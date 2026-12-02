@@ -39,8 +39,23 @@ async function renderPage(page, branchId, seed) {
 test('catalog and resources show loading and server empty states', async () => {
   assert.match(await renderPage('catalog', 'branch-a'), /Đang tải danh mục/);
   assert.match(await renderPage('resources', 'branch-a'), /Đang tải bàn\/phòng/);
-  assert.match(await renderPage('catalog', 'branch-a', client => client.setQueryData(['catalog', 'tenant-a'], [])), /Chưa có sản phẩm/);
+  assert.match(await renderPage('catalog', 'branch-a', client => client.setQueryData(['catalog', 'tenant-a'], [])), /Chưa có sản phẩm hoặc dịch vụ/);
   assert.match(await renderPage('resources', 'branch-a', client => client.setQueryData(['resources', 'tenant-a', 'branch-a'], [])), /Chi nhánh chưa có bàn\/phòng/);
+});
+
+test('catalog editing follows current role and displays fractional prices', async () => {
+  const seed = role => client => {
+    client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: [role] });
+    client.setQueryData(['catalog', 'tenant-a'], [{ id: 'item', code: 'TEA', name: 'Trà', category: 'Nước', unit: 'ly', basePrice: 125.5, itemType: 'PRODUCT', isActive: true }]);
+  };
+  const owner = await renderPage('catalog', 'branch-a', seed('ROLE_BUSINESS_OWNER'));
+  const staff = await renderPage('catalog', 'branch-a', seed('ROLE_STAFF'));
+  assert.match(owner, /Thêm mặt hàng/);
+  assert.match(owner, /> Sửa</);
+  assert.match(owner, /> Xóa</);
+  assert.match(owner, /125,5/);
+  assert.doesNotMatch(staff, /Thêm mặt hàng|> Sửa<|> Xóa</);
+  assert.match(staff, /125,5/);
 });
 
 test('resource page reads only the currently selected branch cache', async () => {
