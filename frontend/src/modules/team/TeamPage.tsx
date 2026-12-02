@@ -12,6 +12,11 @@ const roles = {
   STAFF: { label: 'Nhân viên', description: 'Phục vụ, nhận món và quản lý bàn/phòng.', icon: UserRound, color: '#bf8c4e' },
 };
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase();
+const isEmail = (value: string) => {
+  const at = value.indexOf('@');
+  const dot = value.lastIndexOf('.');
+  return at > 0 && at === value.lastIndexOf('@') && dot > at + 1 && dot < value.length - 1 && !/\s/.test(value);
+};
 
 export function TeamPage() {
   const { state, branchId, branch, actions } = useWorkspace();
@@ -26,7 +31,7 @@ export function TeamPage() {
   function save(event: FormEvent) {
     event.preventDefault();
     if (!editing) return;
-    if (!editing.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editing.email.trim())) { setError('Vui lòng nhập họ tên và một địa chỉ email hợp lệ.'); return; }
+    if (!editing.name.trim() || !isEmail(editing.email.trim())) { setError('Vui lòng nhập họ tên và một địa chỉ email hợp lệ.'); return; }
     if (!editing.branchIds.length) { setError('Chọn ít nhất một chi nhánh làm việc.'); return; }
     if (state.members.some(member => member.id !== editing.id && member.email.toLowerCase() === editing.email.trim().toLowerCase())) { setError('Email này đã có trong danh sách nhân sự.'); return; }
     if (!state.members.some(member => member.id !== editing.id && member.role === 'OWNER' && member.active) && !(editing.role === 'OWNER' && editing.active)) { setError('Cần giữ ít nhất một chủ doanh nghiệp đang hoạt động.'); return; }
@@ -53,11 +58,11 @@ export function TeamPage() {
     <section><div className="mb-4 flex items-center gap-2"><ShieldCheck size={18} className="text-slate-500" /><h2 className="section-heading">Phạm vi vai trò dự kiến</h2></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Object.entries(roles).map(([key, role]) => <div className="panel p-5" key={key}><div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl" style={{ color: role.color, background: `${role.color}15` }}><role.icon size={20} /></div><h3 className="text-sm font-semibold text-slate-800">{role.label}</h3><p className="mt-2 text-xs leading-5 text-slate-500">{role.description}</p></div>)}</div><p className="mt-3 text-xs text-slate-400">Hồ sơ mẫu chưa tạo tài khoản đăng nhập hoặc gửi email mời. Quyền truy cập thực tế sẽ do backend xác thực.</p></section>
     {editing && <Modal title={state.members.some(m => m.id === editing.id) ? 'Chỉnh sửa hồ sơ nhân sự' : 'Thêm nhân sự'} description="Thiết lập thông tin và chi nhánh làm việc cho thành viên." onClose={() => setEditing(null)}>
       <form className="stack" onSubmit={save}>
-        <label className="field"><span className="label">Họ và tên *</span><input className="input" autoFocus required maxLength={80} value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} placeholder="Ví dụ: Nguyễn Minh Anh" /></label>
+        <label className="field"><span className="label">Họ và tên *</span><input className="input" required maxLength={80} value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} placeholder="Ví dụ: Nguyễn Minh Anh" /></label>
         <label className="field"><span className="label">Email *</span><div className="relative"><Mail size={16} className="pointer-events-none absolute left-3 top-3 text-slate-400" /><input className="input !pl-10" type="email" required value={editing.email} onChange={e => setEditing({ ...editing, email: e.target.value })} placeholder="nhanvien@example.com" /></div></label>
         <label className="field"><span className="label">Vai trò</span><select className="select" value={editing.role} onChange={e => setEditing({ ...editing, role: e.target.value as Member['role'] })}>{Object.entries(roles).map(([key, role]) => <option key={key} value={key}>{role.label}</option>)}</select><span className="mt-1 text-xs text-slate-500">{roles[editing.role].description}</span></label>
         <fieldset className="field"><legend className="label mb-2">Chi nhánh làm việc *</legend><div className="space-y-2">{state.branches.map(item => <label key={item.id} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 ${editing.branchIds.includes(item.id) ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200'}`}><div className="flex items-center gap-3"><Store size={18} className="text-slate-400" /><div><div className="text-sm font-medium">{item.name}</div><div className="mt-1 text-xs text-slate-400">{item.address}</div></div></div><input className="h-4 w-4 accent-emerald-600" type="checkbox" checked={editing.branchIds.includes(item.id)} onChange={e => setEditing({ ...editing, branchIds: e.target.checked ? [...editing.branchIds, item.id] : editing.branchIds.filter(id => id !== item.id) })} /></label>)}</div></fieldset>
-        <label className="flex items-center justify-between rounded-xl bg-slate-50 p-4"><div><div className="text-sm font-semibold">Hồ sơ đang hoạt động</div><div className="mt-1 text-xs text-slate-500">Tắt khi thành viên tạm ngưng làm việc.</div></div><input type="checkbox" className="h-5 w-5 accent-emerald-600" checked={editing.active} onChange={e => setEditing({ ...editing, active: e.target.checked })} /></label>
+        <label className="flex items-center justify-between rounded-xl bg-slate-50 p-4"><span><span className="block text-sm font-semibold">Hồ sơ đang hoạt động</span><span className="mt-1 block text-xs text-slate-500">Tắt khi thành viên tạm ngưng làm việc.</span></span><input type="checkbox" className="h-5 w-5 accent-emerald-600" checked={editing.active} onChange={e => setEditing({ ...editing, active: e.target.checked })} /></label>
         {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><Button variant="secondary" type="button" onClick={() => setEditing(null)}>Hủy</Button><Button type="submit"><Check size={16} /> Lưu hồ sơ<ChevronRight size={15} /></Button></div>
       </form>
