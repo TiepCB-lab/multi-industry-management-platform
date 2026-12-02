@@ -1,5 +1,9 @@
 # Hiện trạng audit
 
+## Active Feature — F02
+
+Ngày 02/12/2026: người dùng xác nhận F03 **VERIFIED** và yêu cầu chuyển sang F04. Active feature là [F04 — danh mục và snapshot giá](features/F04-catalog-and-price-snapshot.md), đang AUDIT / SPECIFY; chưa VERIFIED. Bằng chứng lịch sử F03 tại [F03](features/F03-authorization-and-isolation.md) và [ACTIVE_FEATURE](ACTIVE_FEATURE.md). Các giới hạn xác minh và Sonar còn mở tại [known issues](KNOWN_ISSUES.md); quyết định VERIFIED không làm phát sinh bằng chứng mới. F01, F02 đã VERIFIED; System Admin provisioning vẫn hoãn. Lịch sử bên dưới mô tả các thời điểm trước.
+
 ## Active Feature — F01
 
 **Trạng thái hiện tại 01/12/2026: VERIFIED**, theo quyết định người dùng hoàn thành khi checklist 11 mục đạt đủ và bằng chứng 11/11 tại [ACTIVE_FEATURE](ACTIVE_FEATURE.md). Đã chờ đủ 15 phút thực, không sửa thời hạn khóa; đăng nhập sau hạn HTTP 200 và DB reset counter. VERIFIED giới hạn vào checklist và source đã kiểm thử trong commit `110a509`/`afa6549`; F02 chưa được kích hoạt. KI-13 và KI-20 vẫn mở; không khẳng định Sonar project Quality Gate đã đạt.
