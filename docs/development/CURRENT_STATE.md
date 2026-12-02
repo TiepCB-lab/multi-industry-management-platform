@@ -1,8 +1,10 @@
 # Hiện trạng audit
 
+Ngày 02/12: sửa một số findings SonarCloud trong working tree; đã kiểm tra build, 19 test frontend, proxy và backend non-root trên PostgreSQL test riêng. Backend chính đã build lại, health UP. SonarCloud chưa quét lại code mới; Sonar CLI/IDE chưa xác nhận phân tích từng file, migration V14 có cảnh báo dùng quy tắc Oracle cần triage (KI-23, KI-29). Không reset database, không đổi trạng thái issue trên cloud.
+
 ## Active Feature — F02
 
-Ngày 02/12/2026: người dùng xác nhận F03 **VERIFIED** và yêu cầu chuyển sang F04. Active feature là [F04 — danh mục và snapshot giá](features/F04-catalog-and-price-snapshot.md), đang AUDIT / SPECIFY; chưa VERIFIED. Bằng chứng lịch sử F03 tại [F03](features/F03-authorization-and-isolation.md) và [ACTIVE_FEATURE](ACTIVE_FEATURE.md). Các giới hạn xác minh và Sonar còn mở tại [known issues](KNOWN_ISSUES.md); quyết định VERIFIED không làm phát sinh bằng chứng mới. F01, F02 đã VERIFIED; System Admin provisioning vẫn hoãn. Lịch sử bên dưới mô tả các thời điểm trước.
+Ngày 02/12/2026: người dùng xác nhận F03 **VERIFIED** và yêu cầu chuyển sang F04. Active feature là [F04 — danh mục và snapshot giá](features/F04-catalog-and-price-snapshot.md), đang IMPLEMENT / VERIFY, chờ người dùng kiểm tra UI; chưa VERIFIED. Bằng chứng lịch sử F03 tại [F03](features/F03-authorization-and-isolation.md) và [ACTIVE_FEATURE](ACTIVE_FEATURE.md). Các giới hạn xác minh và Sonar còn mở tại [known issues](KNOWN_ISSUES.md); quyết định VERIFIED không làm phát sinh bằng chứng mới. F01, F02 đã VERIFIED; System Admin provisioning vẫn hoãn. Lịch sử bên dưới mô tả các thời điểm trước.
 
 ## Active Feature — F01
 
