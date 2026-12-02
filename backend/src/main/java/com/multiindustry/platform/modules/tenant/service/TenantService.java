@@ -1,9 +1,11 @@
 package com.multiindustry.platform.modules.tenant.service;
 
 import com.multiindustry.platform.common.exception.DuplicateCodeException;
+import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.modules.tenant.domain.Tenant;
 import com.multiindustry.platform.modules.tenant.domain.TenantStatus;
+import com.multiindustry.platform.modules.tenant.domain.IndustryType;
 import com.multiindustry.platform.modules.tenant.dto.TenantRequest;
 import com.multiindustry.platform.modules.tenant.repository.TenantRepository;
 import java.util.UUID;
@@ -20,6 +22,9 @@ public class TenantService {
     }
 
     public Tenant create(TenantRequest request) {
+        if (request.industryType() == IndustryType.ENTERTAINMENT) {
+            throw new BusinessRuleException("Cần chọn ngành bi-a hoặc karaoke cụ thể");
+        }
         String code = request.code().trim();
         if (tenants.existsByCode(code)) {
             throw new DuplicateCodeException("Mã doanh nghiệp đã tồn tại");

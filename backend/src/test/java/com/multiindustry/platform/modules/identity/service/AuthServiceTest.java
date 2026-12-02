@@ -30,6 +30,7 @@ class AuthServiceTest {
                 .roles(roles).branchIds(branches).build();
         user.setId(userId);
         when(users.findByIdAndTenantId(userId, tenantId)).thenReturn(Optional.of(user));
+        when(users.findTenantBranchIds(userId, tenantId)).thenReturn(java.util.List.of(branchId));
 
         var profile = service.getCurrentUserProfile(userId, tenantId);
         branches.clear();

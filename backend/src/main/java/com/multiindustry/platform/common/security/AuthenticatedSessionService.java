@@ -38,8 +38,12 @@ public class AuthenticatedSessionService {
         if (revoked == null || revoked != 0) return Optional.empty();
         return users.findByIdAndTenantId(userId, tenantId)
                 .filter(user -> "ACTIVE".equalsIgnoreCase(user.getStatus()))
+                .filter(user -> {
+                    Object version = claims.get("auth_version");
+                    return version == null ? user.getAuthVersion() == 0 : version instanceof Number number && number.longValue() == user.getAuthVersion();
+                })
                 .map(user -> {
-                    List<UUID> branches = List.copyOf(user.getBranchIds());
+                    List<UUID> branches = users.findTenantBranchIds(userId, tenantId);
                     UUID branch = branches.isEmpty() ? null : branches.get(0);
                     if (requestedBranch != null && branches.contains(requestedBranch)) {
                         branch = requestedBranch;

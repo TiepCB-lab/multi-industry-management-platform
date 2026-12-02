@@ -152,10 +152,13 @@ class ManagementDashboardPostgresTest {
         String dashboard = "/api/v1/analytics/dashboard";
         mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", owner)
                 .header("X-Branch-Id", otherBranch.toString()).header("X-Tenant-Id", otherTenant.toString()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").value(100));
+                .andExpect(status().isForbidden());
         mvc.perform(get(dashboard).param("branchId", otherBranch.toString()).header("Authorization", owner)
                 .header("X-Branch-Id", otherBranch.toString()))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
+        mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", owner)
+                .header("X-Branch-Id", branch.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revenue").value(100));
         int signature = owner.lastIndexOf('.') + 1;
         String tampered = owner.substring(0, signature) + (owner.charAt(signature) == 'A' ? 'B' : 'A') + owner.substring(signature + 1);
         mvc.perform(get(dashboard).param("branchId", branch.toString()).header("Authorization", tampered))

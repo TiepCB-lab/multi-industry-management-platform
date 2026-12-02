@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.util.Collection;
 
 /**
  * Thành phần chịu trách nhiệm tạo, phân tích và xác thực JSON Web Token (JJWT
@@ -43,11 +44,15 @@ public class JwtTokenProvider {
      * Sinh JWT access token từ thực thể User.
      */
     public String generateToken(User user) {
+        return generateToken(user, user.getBranchIds());
+    }
+
+    public String generateToken(User user, Collection<UUID> allowedBranches) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expirationSeconds * 1000L);
 
-        List<String> branchIdStrings = user.getBranchIds() != null
-                ? user.getBranchIds().stream().map(UUID::toString).toList()
+        List<String> branchIdStrings = allowedBranches != null
+                ? allowedBranches.stream().map(UUID::toString).toList()
                 : List.of();
         List<String> rolesList = user.getRoles() != null
                 ? new ArrayList<>(user.getRoles())
@@ -61,6 +66,7 @@ public class JwtTokenProvider {
                 .claim("full_name", user.getFullName())
                 .claim("roles", rolesList)
                 .claim("branch_ids", branchIdStrings)
+                .claim("auth_version", user.getAuthVersion())
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(getSigningKey(), Jwts.SIG.HS256)

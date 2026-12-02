@@ -9,7 +9,9 @@ import com.multiindustry.platform.modules.identity.dto.LoginRequest;
 import com.multiindustry.platform.modules.identity.dto.LoginResponse;
 import com.multiindustry.platform.modules.identity.dto.UserProfileResponse;
 import com.multiindustry.platform.modules.identity.service.AuthService;
+import com.multiindustry.platform.modules.identity.service.StaffAccountService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,11 +25,13 @@ public class AuthController {
     private final AuthService authService;
     private final AuthenticatedSessionService sessions;
     private final JwtTokenProvider tokens;
+    private final StaffAccountService staffAccounts;
 
-    public AuthController(AuthService authService, AuthenticatedSessionService sessions, JwtTokenProvider tokens) {
+    public AuthController(AuthService authService, AuthenticatedSessionService sessions, JwtTokenProvider tokens, StaffAccountService staffAccounts) {
         this.authService = authService;
         this.sessions = sessions;
         this.tokens = tokens;
+        this.staffAccounts = staffAccounts;
     }
 
     /**
@@ -57,4 +61,13 @@ public class AuthController {
         sessions.revoke(token, tokens.extractAllClaims(token));
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/password")
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePassword request) {
+        TenantContext context = TenantContextHolder.getContext().orElseThrow(() -> new TenantAccessDeniedException("Yêu cầu chưa được xác thực"));
+        staffAccounts.changePassword(context.tenantId(), context.userId(), request.currentPassword(), request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    public record ChangePassword(@NotBlank String currentPassword, @NotBlank String newPassword) { }
 }
