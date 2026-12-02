@@ -153,7 +153,7 @@ export function FloorPlanView({ matchingIds, focusZone, focusKey, onResourceSele
     setPending(null);
   }
 
-  return <div className={`floor-view ${editing ? 'floor-view-editing' : ''}`} onKeyDown={(event) => {
+  return <div className={`floor-view ${editing ? 'floor-view-editing' : ''}`} role="region" aria-label="Sơ đồ bàn và phòng" tabIndex={0} onKeyDown={(event) => {
     if (editing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !(event.target as HTMLElement).closest('input, textarea, select')) { event.preventDefault(); undo(); }
   }}>
     <div className="floor-toolbar">

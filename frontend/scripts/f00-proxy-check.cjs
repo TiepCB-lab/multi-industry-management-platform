@@ -1,7 +1,8 @@
 // Run in an isolated network namespace with the F00 backend on localhost:8080.
 const { spawn } = require('node:child_process');
 const net = require('node:net');
-(async () => {
+const path = require('node:path');
+async function main() {
   let app;
   try {
     await new Promise((resolve, reject) => {
@@ -9,7 +10,7 @@ const net = require('node:net');
       probe.once('error', reject);
       probe.listen(5173, '0.0.0.0', () => probe.close(resolve));
     });
-    app = spawn('npm', ['run', 'dev'], { stdio: 'ignore' });
+    app = spawn(process.execPath, [path.join(__dirname, '../node_modules/vite/bin/vite.js'), '--host', '0.0.0.0'], { stdio: 'ignore' });
     let response;
     for (let i = 0; i < 60; i++) {
       if (app.exitCode !== null) throw new Error('Vite exited before becoming ready');
@@ -25,4 +26,5 @@ const net = require('node:net');
     if (login !== 200 || health.status !== 'UP' || direct !== 401 || proxied !== 401) process.exitCode = 1;
   } catch (error) { console.error(error.message); process.exitCode = 1; }
   finally { app?.kill('SIGTERM'); }
-})();
+}
+main().catch(error => { console.error(error.message); process.exitCode = 1; });
