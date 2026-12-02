@@ -44,7 +44,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = resolveToken(request);
             if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
                 try {
-                    authenticateRequest(token, request);
+                    if (!authenticateRequest(token, request)) {
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/problem+json");
+                        response.setCharacterEncoding("UTF-8");
+                        response.getWriter().write("{\"status\":403,\"detail\":\"Chi nhánh không khả dụng hoặc bạn không có quyền truy cập.\"}");
+                        return;
+                    }
                 } catch (JwtException | IllegalArgumentException _) {
                     // Invalid or expired tokens remain unauthenticated.
                 }
@@ -57,20 +63,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
-    private void authenticateRequest(String token, HttpServletRequest request) {
+    private boolean authenticateRequest(String token, HttpServletRequest request) {
         Claims claims = jwtTokenProvider.extractAllClaims(token);
-
-        UUID requestedBranch = null;
+        var resolved = sessions.resolve(token, claims, null);
+        if (resolved.isEmpty()) return true;
+        var context = resolved.get();
+        String header = request.getHeader("X-Branch-Id");
+        UUID requestedBranch;
         try {
-            String header = request.getHeader("X-Branch-Id");
-            if (StringUtils.hasText(header)) requestedBranch = UUID.fromString(header.trim());
+            requestedBranch = header == null ? null : UUID.fromString(header.trim());
         } catch (IllegalArgumentException _) {
-            // Invalid headers do not grant branch access.
+            return false;
         }
-        sessions.resolve(token, claims, requestedBranch).ifPresent(context -> {
-            TenantContextHolder.setContext(context);
-            setSecurityAuthentication(context.username(), context.roles(), request);
-        });
+        if (requestedBranch != null) {
+            if (!context.isBranchAccessible(requestedBranch)) return false;
+            context = new TenantContext(context.tenantId(), context.branchIds(), requestedBranch, context.userId(), context.username(), context.roles());
+        }
+        TenantContextHolder.setContext(context);
+        setSecurityAuthentication(context.username(), context.roles(), request);
+        return true;
     }
 
     private void setSecurityAuthentication(String username, List<String> roles, HttpServletRequest request) {

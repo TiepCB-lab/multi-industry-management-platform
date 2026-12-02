@@ -51,7 +51,8 @@ public class BranchController {
     @PostMapping
     @PreAuthorize("hasRole('BUSINESS_OWNER')")
     public ResponseEntity<Branch> create(@Valid @RequestBody BranchRequest request) {
-        Branch branch = branches.create(TenantContextHolder.getRequiredTenantId(), request);
+        TenantContext context = context();
+        Branch branch = branches.create(TenantContextHolder.getRequiredTenantId(), context.userId(), request);
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
                 .buildAndExpand(branch.getId()).toUri()).body(branch);
     }

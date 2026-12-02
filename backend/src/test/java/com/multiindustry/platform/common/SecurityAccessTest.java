@@ -65,6 +65,9 @@ public class SecurityAccessTest {
     private AuthService authService;
 
     @MockitoBean
+    private com.multiindustry.platform.modules.identity.service.StaffAccountService staffAccounts;
+
+    @MockitoBean
     private com.multiindustry.platform.common.security.AuthenticatedSessionService sessions;
 
     @org.junit.jupiter.api.BeforeEach

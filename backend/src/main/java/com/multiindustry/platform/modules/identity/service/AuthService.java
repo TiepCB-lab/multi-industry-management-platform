@@ -67,7 +67,8 @@ public class AuthService {
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
 
-        String token = jwtTokenProvider.generateToken(user);
+        Set<UUID> branchIds = Set.copyOf(userRepository.findTenantBranchIds(user.getId(), user.getTenantId()));
+        String token = jwtTokenProvider.generateToken(user, branchIds);
 
         return LoginResponse.builder()
                 .accessToken(token)
@@ -78,7 +79,7 @@ public class AuthService {
                 .fullName(user.getFullName())
                 .tenantId(user.getTenantId())
                 .roles(user.getRoles())
-                .branchIds(user.getBranchIds())
+                .branchIds(branchIds)
                 .build();
     }
 
@@ -98,7 +99,7 @@ public class AuthService {
                 .status(user.getStatus())
                 .tenantId(user.getTenantId())
                 .roles(Set.copyOf(user.getRoles()))
-                .branchIds(Set.copyOf(user.getBranchIds()))
+                .branchIds(Set.copyOf(userRepository.findTenantBranchIds(userId, tenantId)))
                 .build();
     }
 }

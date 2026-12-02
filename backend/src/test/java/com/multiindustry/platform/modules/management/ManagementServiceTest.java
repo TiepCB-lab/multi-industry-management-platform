@@ -8,6 +8,8 @@ import com.multiindustry.platform.modules.tenant.domain.*;
 import com.multiindustry.platform.modules.tenant.dto.*;
 import com.multiindustry.platform.modules.tenant.repository.*;
 import com.multiindustry.platform.modules.tenant.service.*;
+import com.multiindustry.platform.modules.identity.domain.User;
+import com.multiindustry.platform.modules.identity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.*;
@@ -22,20 +24,26 @@ class ManagementServiceTest {
   assertThrows(DuplicateCodeException.class,()->new TenantService(repo).create(new TenantRequest(" A ","Business",IndustryType.FNB_RESTAURANT)));
   verify(repo,never()).saveAndFlush(any());
  }
+ @Test void tenantCannotBeCreatedWithAmbiguousLegacyIndustry() {
+  TenantRepository repo=mock(TenantRepository.class);
+  assertThrows(BusinessRuleException.class,()->new TenantService(repo).create(new TenantRequest("LEGACY","Business",IndustryType.ENTERTAINMENT)));
+  verify(repo,never()).saveAndFlush(any());
+ }
  @Test void branchRejectsDuplicateAndCrossTenantUpdate() {
-  BranchRepository repo=mock(BranchRepository.class); BranchService service=new BranchService(repo);
+  BranchRepository repo=mock(BranchRepository.class); UserRepository users=mock(UserRepository.class); UUID owner=UUID.randomUUID(); when(users.findByIdAndTenantId(owner,tenant)).thenReturn(Optional.of(User.builder().build())); BranchService service=new BranchService(repo,users);
   Branch duplicate=Branch.builder().tenantId(tenant).code("A").name("A").isActive(true).build(); duplicate.setId(UUID.randomUUID());
   when(repo.findByTenantIdAndCode(tenant,"A")).thenReturn(Optional.of(duplicate));
   var request=new BranchRequest("A","Name",null,null,true);
-  assertThrows(DuplicateCodeException.class,()->service.create(tenant,request));
+  assertThrows(DuplicateCodeException.class,()->service.create(tenant,owner,request));
   UUID other=UUID.randomUUID(); when(repo.findByIdAndTenantId(other,tenant)).thenReturn(Optional.empty());
   assertThrows(ResourceNotFoundException.class,()->service.update(tenant,other,request));
   verify(repo,never()).saveAndFlush(any());
  }
  @Test void branchCreationUsesAuthenticatedTenant() {
-  BranchRepository repo=mock(BranchRepository.class); BranchService service=new BranchService(repo);
-  when(repo.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-  Branch branch=service.create(tenant,new BranchRequest(" HQ "," Headquarters ",null,null,true));
+  BranchRepository repo=mock(BranchRepository.class); UserRepository users=mock(UserRepository.class); UUID owner=UUID.randomUUID(); User user=User.builder().build(); when(users.findByIdAndTenantId(owner,tenant)).thenReturn(Optional.of(user)); BranchService service=new BranchService(repo,users);
+  UUID branchId=UUID.randomUUID(); when(repo.saveAndFlush(any())).thenAnswer(call -> { Branch saved=call.getArgument(0); saved.setId(branchId); return saved; });
+  Branch branch=service.create(tenant,owner,new BranchRequest(" HQ "," Headquarters ",null,null,true));
+  assertTrue(user.getBranchIds().contains(branchId));
   assertEquals(tenant,branch.getTenantId()); assertEquals("HQ",branch.getCode()); assertEquals("Headquarters",branch.getName());
  }
  @Test void catalogCreatesScopedItemAndRejectsDuplicatesAndCrossTenant() {

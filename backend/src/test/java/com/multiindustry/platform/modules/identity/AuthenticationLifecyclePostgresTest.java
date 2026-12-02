@@ -149,6 +149,156 @@ class AuthenticationLifecyclePostgresTest {
         String token = "Bearer " + json.readTree(login("test-password", 200)).get("accessToken").asText();
         mvc.perform(get("/api/v1/auth/me").header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.branchIds[0]").value(branch.toString()));
         db.update("DELETE FROM user_branches WHERE user_id = ? AND branch_id = ?", user, branch);
+        mvc.perform(get("/api/v1/resources").param("branchId", branch.toString()).header("Authorization", token).header("X-Branch-Id", branch.toString())).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/auth/me").header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.branchIds").isEmpty());
+    }
+
+    @Test
+    void changingBranchIdDoesNotGrantResourceAccess() throws Exception {
+        UUID tenant = db.queryForObject("SELECT tenant_id FROM users WHERE id = ?", UUID.class, user);
+        UUID allowed = UUID.randomUUID();
+        UUID denied = UUID.randomUUID();
+        db.update("INSERT INTO branches(id,tenant_id,code,name) VALUES (?,?,?,?)", allowed, tenant, allowed.toString(), "Allowed");
+        db.update("INSERT INTO branches(id,tenant_id,code,name) VALUES (?,?,?,?)", denied, tenant, denied.toString(), "Denied");
+        db.update("INSERT INTO user_branches(user_id,branch_id) VALUES (?,?)", user, allowed);
+        String token = "Bearer " + json.readTree(login("test-password", 200)).get("accessToken").asText();
+        mvc.perform(get("/api/v1/resources").param("branchId", denied.toString())
+                .header("X-Branch-Id", denied.toString()).header("Authorization", token))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/resources").param("branchId", allowed.toString())
+                .header("X-Branch-Id", denied.toString()).header("Authorization", token))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/resources").param("branchId", allowed.toString())
+                .header("X-Branch-Id", "not-a-uuid").header("Authorization", token)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content("{}")
+                .header("X-Branch-Id", denied.toString()).header("Authorization", token)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/resources").param("branchId", allowed.toString())
+                .header("X-Branch-Id", allowed.toString()).header("Authorization", token)).andExpect(status().isOk());
+    }
+
+    @Test
+    void ownerCreatesScopedStaffAccountsAndOthersCannot() throws Exception {
+        UUID tenant = db.queryForObject("SELECT tenant_id FROM users WHERE id = ?", UUID.class, user);
+        UUID branch = UUID.randomUUID();
+        UUID otherTenant = UUID.randomUUID();
+        UUID foreign = UUID.randomUUID();
+        db.update("INSERT INTO branches(id,tenant_id,code,name) VALUES (?,?,?,?)", branch, tenant, branch.toString(), "Staff branch");
+        db.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'FNB_RESTAURANT','ACTIVE')", otherTenant, otherTenant.toString(), "Other");
+        db.update("INSERT INTO branches(id,tenant_id,code,name) VALUES (?,?,?,?)", foreign, otherTenant, foreign.toString(), "Other branch");
+        db.update("INSERT INTO user_branches(user_id,branch_id) VALUES (?,?)", user, branch);
+        String staffToken = "Bearer " + json.readTree(login("test-password", 200)).get("accessToken").asText();
+        String newLogin = "staff-" + UUID.randomUUID();
+        String password = "temporary-password";
+        var payload = new java.util.HashMap<String, Object>();
+        payload.put("username", newLogin); payload.put("fullName", "Test staff"); payload.put("password", password);
+        payload.put("role", "ROLE_STAFF"); payload.put("branchIds", java.util.List.of(branch));
+        mvc.perform(post("/api/v1/staff-accounts").header("Authorization", staffToken).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload))).andExpect(status().isForbidden());
+        db.update("UPDATE user_roles SET role = 'ROLE_BUSINESS_OWNER' WHERE user_id = ?", user);
+        String created = mvc.perform(post("/api/v1/staff-accounts").header("Authorization", staffToken).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertFalse(created.contains(password));
+        assertTrue(passwords.matches(password, db.queryForObject("SELECT password_hash FROM users WHERE username = ?", String.class, newLogin)));
+        var credentials = json.writeValueAsString(java.util.Map.of("username", newLogin, "password", password));
+        String staffResponse = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(credentials)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals(branch.toString(), json.readTree(staffResponse).get("branchIds").get(0).asText());
+        mvc.perform(post("/api/v1/staff-accounts").header("Authorization", staffToken).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload))).andExpect(status().isConflict());
+        payload.put("username", "manager-" + UUID.randomUUID()); payload.put("role", "ROLE_BRANCH_MANAGER"); payload.put("branchIds", java.util.List.of(foreign));
+        mvc.perform(post("/api/v1/staff-accounts").header("Authorization", staffToken).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload))).andExpect(status().isBadRequest());
+        payload.put("branchIds", java.util.List.of(branch));
+        mvc.perform(post("/api/v1/staff-accounts").header("Authorization", staffToken).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload))).andExpect(status().isCreated());
+        var managerCredentials = json.writeValueAsString(java.util.Map.of("username", payload.get("username"), "password", password));
+        String managerResponse = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(managerCredentials)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String managerToken = "Bearer " + json.readTree(managerResponse).get("accessToken").asText();
+        assertEquals("ROLE_BRANCH_MANAGER", json.readTree(managerResponse).get("roles").get(0).asText());
+        mvc.perform(get("/api/v1/staff-accounts").header("Authorization", managerToken)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/staff-accounts").header("Authorization", staffToken)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        payload.put("username", "owner-" + UUID.randomUUID()); payload.put("role", "ROLE_BUSINESS_OWNER");
+        mvc.perform(post("/api/v1/staff-accounts").header("Authorization", staffToken).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void staffLifecycleEnforcesTenantPermissionsAndInvalidatesSessions() throws Exception {
+        UUID tenant = db.queryForObject("SELECT tenant_id FROM users WHERE id = ?", UUID.class, user);
+        UUID branch = UUID.randomUUID();
+        db.update("INSERT INTO branches(id,tenant_id,code,name) VALUES (?,?,?,?)", branch, tenant, branch.toString(), "Lifecycle branch");
+        db.update("INSERT INTO user_branches(user_id,branch_id) VALUES (?,?)", user, branch);
+        db.update("UPDATE user_roles SET role='ROLE_BUSINESS_OWNER' WHERE user_id = ?", user);
+        String owner = "Bearer " + json.readTree(login("test-password", 200)).get("accessToken").asText();
+        String employee = "employee-" + UUID.randomUUID();
+        var create = java.util.Map.of("username", employee, "fullName", "Employee", "password", "password-one", "role", "ROLE_STAFF", "branchIds", java.util.List.of(branch));
+        String body = mvc.perform(post("/api/v1/staff-accounts").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(create))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String employeeId = json.readTree(body).get("id").asText();
+        var outsider = com.multiindustry.platform.modules.identity.domain.User.builder().tenantId(UUID.randomUUID()).username("outside").fullName("Outside").status("ACTIVE").roles(java.util.Set.of("ROLE_BUSINESS_OWNER")).branchIds(java.util.Set.of()).build();
+        outsider.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, outsider);
+        String outsiderToken = "Bearer " + tokens.generateToken(outsider);
+        var initial = json.writeValueAsString(java.util.Map.of("username", employee, "password", "password-one"));
+        String token = "Bearer " + json.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(initial)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+        var update = java.util.Map.of("role", "ROLE_BRANCH_MANAGER", "status", "ACTIVE", "branchIds", java.util.List.of());
+        mvc.perform(put("/api/v1/staff-accounts/" + employeeId).header("Authorization", outsiderToken).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/staff-accounts/" + employeeId + "/password").header("Authorization", outsiderToken).contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"password-two\"}")).andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/staff-accounts/" + employeeId).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/staff-accounts/" + UUID.randomUUID()).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/staff-accounts/" + employeeId).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.roles[0]").value("ROLE_BRANCH_MANAGER")).andExpect(jsonPath("$.branchIds").isEmpty());
+        mvc.perform(get("/api/v1/resources").header("Authorization", token).header("X-Branch-Id", branch.toString()).param("branchId", branch.toString())).andExpect(status().isForbidden());
+        var reset = json.writeValueAsString(java.util.Map.of("password", "password-two"));
+        mvc.perform(put("/api/v1/staff-accounts/" + employeeId + "/password").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(reset)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", token)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(initial)).andExpect(status().isBadRequest());
+        var next = json.writeValueAsString(java.util.Map.of("username", employee, "password", "password-two"));
+        String newToken = "Bearer " + json.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(next)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+        var wrong = json.writeValueAsString(java.util.Map.of("currentPassword", "incorrect", "newPassword", "password-three"));
+        mvc.perform(put("/api/v1/auth/password").header("Authorization", newToken).contentType(MediaType.APPLICATION_JSON).content(wrong)).andExpect(status().isBadRequest());
+        var change = json.writeValueAsString(java.util.Map.of("currentPassword", "password-two", "newPassword", "password-three"));
+        mvc.perform(put("/api/v1/auth/password").header("Authorization", newToken).contentType(MediaType.APPLICATION_JSON).content(change)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", newToken)).andExpect(status().isUnauthorized());
+        var last = json.writeValueAsString(java.util.Map.of("username", employee, "password", "password-three"));
+        String latest = "Bearer " + json.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(last)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+        var inactive = java.util.Map.of("role", "ROLE_STAFF", "status", "INACTIVE", "branchIds", java.util.List.of());
+        mvc.perform(put("/api/v1/staff-accounts/" + employeeId).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(inactive))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", latest)).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/v1/staff-accounts/" + employeeId).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", latest)).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/v1/staff-accounts/" + user).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(inactive))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void foreignTenantBranchMembershipDoesNotGrantAccess() throws Exception {
+        UUID foreignTenant = UUID.randomUUID();
+        UUID foreignBranch = UUID.randomUUID();
+        db.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'FNB_RESTAURANT','ACTIVE')", foreignTenant, foreignTenant.toString(), "F03 other tenant");
+        db.update("INSERT INTO branches(id,tenant_id,code,name) VALUES (?,?,?,?)", foreignBranch, foreignTenant, foreignBranch.toString(), "F03 other branch");
+        db.update("INSERT INTO user_branches(user_id,branch_id) VALUES (?,?)", user, foreignBranch);
+        var response = json.readTree(login("test-password", 200));
+        assertTrue(response.get("branchIds").isEmpty());
+        String rawToken = response.get("accessToken").asText();
+        assertTrue(tokens.extractAllClaims(rawToken).get("branch_ids", java.util.List.class).isEmpty());
+        String token = "Bearer " + rawToken;
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.branchIds").isEmpty());
+        mvc.perform(get("/api/v1/resources").param("branchId", foreignBranch.toString()).header("Authorization", token))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/branches/" + foreignBranch).header("Authorization", token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void disabledBranchIsRemovedFromCurrentAndNewSessions() throws Exception {
+        UUID tenant = db.queryForObject("SELECT tenant_id FROM users WHERE id = ?", UUID.class, user);
+        UUID branch = UUID.randomUUID();
+        db.update("INSERT INTO branches(id,tenant_id,code,name) VALUES (?,?,?,?)", branch, tenant, branch.toString(), "F03 inactive branch");
+        db.update("INSERT INTO user_branches(user_id,branch_id) VALUES (?,?)", user, branch);
+        String oldToken = "Bearer " + json.readTree(login("test-password", 200)).get("accessToken").asText();
+        db.update("UPDATE branches SET is_active = FALSE WHERE id = ?", branch);
+        mvc.perform(get("/api/v1/resources").param("branchId", branch.toString()).header("Authorization", oldToken).header("X-Branch-Id", branch.toString()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", oldToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.branchIds").isEmpty());
+        mvc.perform(get("/api/v1/resources").param("branchId", branch.toString()).header("Authorization", oldToken))
+                .andExpect(status().isNotFound());
+        var response = json.readTree(login("test-password", 200));
+        assertTrue(response.get("branchIds").isEmpty());
+        assertTrue(tokens.extractAllClaims(response.get("accessToken").asText()).get("branch_ids", java.util.List.class).isEmpty());
     }
 }

@@ -40,6 +40,22 @@ class ManagementPostgresIntegrationTest {
  String branchBody(String code) { return "{\"code\":\""+code+"\",\"name\":\"Branch\",\"isActive\":true}"; }
  String itemBody(String code, String price, String name) { return "{\"code\":\""+code+"\",\"name\":\""+name+"\",\"category\":\"Drink\",\"unit\":\"cup\",\"basePrice\":"+price+",\"itemType\":\"PRODUCT\",\"isActive\":true}"; }
  String id(String body) { return json.readTree(body).get("id").asText(); }
+ @Test void legacyIndustryIsVisibleButNotSilentlyClassified() throws Exception {
+  UUID tenant=UUID.randomUUID();
+  jdbc.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'ENTERTAINMENT','ACTIVE')",tenant,tenant.toString(),"Legacy test");
+  String owner=token(tenant,"ROLE_BUSINESS_OWNER",Set.of());
+  mvc.perform(get("/api/v1/tenants/"+tenant).header("Authorization",owner)).andExpect(status().isOk()).andExpect(jsonPath("$.industryType").value("ENTERTAINMENT"));
+  mvc.perform(get("/api/v1/resources/allowed-type").header("Authorization",owner)).andExpect(status().isBadRequest());
+  assertEquals("ENTERTAINMENT",jdbc.queryForObject("SELECT industry_type FROM tenants WHERE id = ?",String.class,tenant));
+ }
+ @Test void supportedIndustriesRoundTripWithoutReclassification() throws Exception {
+  for (String industry : java.util.List.of("FNB_RESTAURANT", "ENTERTAINMENT_BILLIARDS", "ENTERTAINMENT_KARAOKE")) {
+   UUID tenant=UUID.randomUUID();
+   jdbc.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,?,'ACTIVE')",tenant,tenant.toString(),"Industry test",industry);
+   String owner=token(tenant,"ROLE_BUSINESS_OWNER",Set.of());
+   mvc.perform(get("/api/v1/tenants/"+tenant).header("Authorization",owner)).andExpect(status().isOk()).andExpect(jsonPath("$.industryType").value(industry));
+  }
+ }
  @Test void tenantBranchAndCatalogEnforceScopeAndValidationOnPostgres() throws Exception {
   String admin=token(UUID.randomUUID(),"ROLE_SYSTEM_ADMIN",Set.of());
   String suffix=UUID.randomUUID().toString().substring(0,8);
@@ -51,6 +67,8 @@ class ManagementPostgresIntegrationTest {
   String ownerA=token(a,"ROLE_BUSINESS_OWNER",Set.of()); String ownerB=token(b,"ROLE_BUSINESS_OWNER",Set.of());
   body=mvc.perform(post("/api/v1/branches").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody("HQ"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
   String branch=id(body);
+  mvc.perform(get("/api/v1/auth/me").header("Authorization",ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.branchIds[0]").value(branch));
+  assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM user_branches WHERE branch_id = ?", Integer.class, UUID.fromString(branch)));
   mvc.perform(put("/api/v1/branches/"+branch).header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"HQ\",\"name\":\"Updated Branch\",\"isActive\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated Branch"));
   mvc.perform(get("/api/v1/branches").header("Authorization",ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
   mvc.perform(post("/api/v1/branches").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody("HQ"))).andExpect(status().isConflict());
