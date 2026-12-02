@@ -60,4 +60,11 @@ public class CatalogController {
         items.deactivate(TenantContextHolder.getRequiredTenantId(), id);
         return ResponseEntity.noContent().build();
     }
+
+    @DeleteMapping("/{id}/permanent")
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    public ResponseEntity<Void> deletePermanently(@PathVariable UUID id) {
+        items.deletePermanently(TenantContextHolder.getRequiredTenantId(), id);
+        return ResponseEntity.noContent().build();
+    }
 }
