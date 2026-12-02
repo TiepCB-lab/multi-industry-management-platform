@@ -133,11 +133,14 @@ class TestExtractFunctionsWithMockDB(unittest.TestCase):
         self.assertIn("branches", res)
         self.assertIn("resources", res)
         self.assertIn("catalog", res)
+        # KI-01: public.branches không có cột city; không được select trực tiếp b.city
+        branches_sql = str(mock_read_sql.call_args_list[1][0][0])
+        self.assertIn("CAST(NULL AS VARCHAR(100)) AS city", branches_sql)
 
     @patch("extract.pd.read_sql_query")
     def test_database_connection_failure_raises_exception(self, mock_read_sql):
         # Giả lập CSDL bị ngắt kết nối
-        mock_read_sql.side_effect = OperationalError("connection refused", {}, None)
+        mock_read_sql.side_effect = OperationalError("connection refused", {}, OSError("connection refused"))
         last_extracted = datetime(2026, 11, 15, 10, 0, 0, tzinfo=timezone.utc)
 
         with self.assertRaises(OperationalError):

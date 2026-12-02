@@ -276,16 +276,18 @@ class TestPipelineOrchestrationAndExitCodes(unittest.TestCase):
     @patch("main.start_batch_log")
     @patch("main.finish_batch_log")
     @patch("main.extract_dimension_sources")
-    @patch("main.extract_incremental_orders")
-    @patch("main.extract_incremental_sessions")
-    @patch("main.extract_order_items")
+    @patch("main.extract_affected_revenue_groups")
+    @patch("main.extract_revenue_source_for_groups")
+    @patch("main.extract_paid_order_items_for_groups")
+    @patch("main.extract_affected_sessions_full_days")
     @patch("main.load_batch_idempotent")
     def test_run_etl_pipeline_success_returns_zero(
         self,
         mock_load,
-        mock_extract_items,
         mock_extract_sessions,
-        mock_extract_orders,
+        mock_extract_items,
+        mock_extract_rev_sources,
+        mock_affected_groups,
         mock_dims,
         mock_finish,
         mock_start,
@@ -295,9 +297,10 @@ class TestPipelineOrchestrationAndExitCodes(unittest.TestCase):
         mock_last_ts.return_value = datetime(2026, 11, 15, 0, 0, 0, tzinfo=timezone.utc)
         mock_start.return_value = uuid.uuid4()
         mock_dims.return_value = {}
-        mock_extract_orders.return_value = pd.DataFrame()
-        mock_extract_sessions.return_value = pd.DataFrame()
+        mock_affected_groups.return_value = []
+        mock_extract_rev_sources.return_value = (pd.DataFrame(), pd.DataFrame())
         mock_extract_items.return_value = pd.DataFrame()
+        mock_extract_sessions.return_value = (pd.DataFrame(), set())
         mock_load.return_value = (0, 0, 0)
 
         cutoff = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)

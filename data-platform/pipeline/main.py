@@ -24,16 +24,24 @@ except ImportError:
         return query
 
 from extract import (
+    compute_extraction_window,
     extract_incremental_orders,
     extract_order_items,
     extract_incremental_sessions,
-    extract_dimension_sources
+    extract_dimension_sources,
+    extract_affected_revenue_groups,
+    extract_revenue_source_for_groups,
+    extract_paid_order_items_for_groups,
+    extract_affected_sessions_full_days
 )
 from transform import (
     generate_dim_dates,
+    generate_dim_dates_from_keys,
     transform_daily_revenue,
+    transform_daily_revenue_from_payments,
     transform_resource_utilization,
-    transform_product_sales
+    transform_product_sales,
+    transform_product_sales_from_paid_items
 )
 from quality_checks import run_data_quality_gate
 from load import (
@@ -194,25 +202,33 @@ def run_etl_pipeline(
 
     try:
         # 2. Giai đoạn TRÍCH XUẤT (EXTRACT) với Watermark & Cutoff Window
+        start_time, cutoff_time = compute_extraction_window(
+            last_extracted_time, current_cutoff, replay_window_minutes
+        )
         dims = extract_dimension_sources(engine)
-        orders_df = extract_incremental_orders(engine, last_extracted_time, current_cutoff, replay_window_minutes)
-        sessions_df = extract_incremental_sessions(engine, last_extracted_time, current_cutoff, replay_window_minutes)
+        affected_groups = extract_affected_revenue_groups(engine, start_time, cutoff_time)
+        payments_df, cancelled_df = extract_revenue_source_for_groups(engine, affected_groups, cutoff_time)
+        paid_items_df = extract_paid_order_items_for_groups(engine, affected_groups, cutoff_time)
+        sessions_df, _ = extract_affected_sessions_full_days(engine, start_time, cutoff_time)
 
-        order_ids = orders_df["order_id"].tolist() if not orders_df.empty else []
-        items_df = extract_order_items(engine, order_ids)
-
-        records_extracted = len(orders_df) + len(sessions_df) + len(items_df)
+        records_extracted = len(payments_df) + len(cancelled_df) + len(sessions_df) + len(paid_items_df)
 
         # 3. Giai đoạn BIẾN ĐỔI (TRANSFORM)
-        dim_dates_df = generate_dim_dates()
-        revenue_fact_df = transform_daily_revenue(orders_df)
+        revenue_fact_df = transform_daily_revenue_from_payments(payments_df, cancelled_df)
         util_fact_df = transform_resource_utilization(sessions_df)
-        sales_fact_df = transform_product_sales(items_df, orders_df)
+        sales_fact_df = transform_product_sales_from_paid_items(paid_items_df)
 
         # 4. Giai đoạn KIỂM ĐỊNH CHẤT LƯỢNG DỮ LIỆU (DATA QUALITY GATE)
         clean_rev, clean_util, clean_sales, violations = run_data_quality_gate(
             revenue_fact_df, util_fact_df, sales_fact_df, dims
         )
+
+        # Đảm bảo dim_date luôn bao phủ mọi date_key có trong Fact (tránh lỗi FK)
+        date_keys: set[int] = set()
+        for df in (clean_rev, clean_util, clean_sales):
+            if not df.empty and "date_key" in df.columns:
+                date_keys.update(int(k) for k in df["date_key"].tolist())
+        dim_dates_df = generate_dim_dates_from_keys(date_keys)
 
         # 5. Giai đoạn NẠP LŨY THỪA NGUYÊN TỬ (ATOMIC IDEMPOTENT LOAD)
         c_rev, c_util, c_sales = load_batch_idempotent(
@@ -228,7 +244,7 @@ def run_etl_pipeline(
             "SUCCESS",
             records_extracted,
             records_loaded,
-            checkpoint_timestamp=current_cutoff,
+            checkpoint_timestamp=cutoff_time,
             error_message=err_note
         )
         logger.info("=== HOÀN TẤT MẺ ETL THÀNH CÔNG: %d bản ghi trích xuất, %d bản ghi nạp vào Data Mart ===", records_extracted, records_loaded)
