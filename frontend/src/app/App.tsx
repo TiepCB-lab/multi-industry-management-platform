@@ -9,15 +9,15 @@ import { ResourcesPage } from '@/modules/resources/ResourcesPage';
 import { CatalogPage } from '@/modules/catalog/CatalogPage';
 import { SettingsPage } from '@/modules/settings/SettingsPage';
 import { StaffAccountsPage } from '@/modules/team/StaffAccountsPage';
+import { OrdersPage } from '@/modules/orders/OrdersPage';
+import { SessionsPage } from '@/modules/sessions/SessionsPage';
+import { LiveReportsPage } from '@/modules/reports/LiveReportsPage';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60 * 1000, refetchOnWindowFocus: false, retry: 1 } } });
 function ProtectedRoute() {
   const { session, restoring } = useAuth();
   if (restoring) return <p>Đang xác thực phiên…</p>;
   return session ? <Outlet /> : <Navigate to="/login" replace />;
-}
-function PendingIntegration({ name }: Readonly<{ name: string }>) {
-  return <section className="panel p-6"><h1>{name}</h1><p>Chức năng đang được kết nối với dữ liệu của chi nhánh. Vui lòng quay lại sau.</p></section>;
 }
 export function App() {
   return <QueryClientProvider client={queryClient}><AuthProvider><NavigationGuardProvider><BrowserRouter><Routes>
@@ -27,9 +27,9 @@ export function App() {
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/resources" element={<ResourcesPage />} />
-      <Route path="/sessions" element={<PendingIntegration name="Phiên sử dụng" />} />
-      <Route path="/orders" element={<PendingIntegration name="Bán hàng & đơn hàng" />} />
-      <Route path="/reports" element={<PendingIntegration name="Báo cáo & phân tích" />} />
+      <Route path="/sessions" element={<SessionsPage />} />
+      <Route path="/orders" element={<OrdersPage />} />
+      <Route path="/reports" element={<LiveReportsPage />} />
       <Route path="/catalog" element={<CatalogPage />} />
       <Route path="/team" element={<StaffAccountsPage />} />
       <Route path="/settings" element={<SettingsPage />} />

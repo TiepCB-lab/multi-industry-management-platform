@@ -110,7 +110,7 @@ class EntertainmentEndToEndAC02Test {
         String auth = bearerToken(fx.tenant(), fx.branch(), "ROLE_CASHIER");
 
         // 1. Mở phiên Bàn Bida 01
-        String startBody = String.format("{\"resourceId\":\"%s\",\"branchId\":\"%s\"}", fx.resource(), fx.branch());
+        String startBody = String.format("{\"resourceId\":\"%s\",\"branchId\":\"%s\",\"pricingPolicyId\":\"%s\"}", fx.resource(), fx.branch(), fx.policy());
         String createdJson = mvc.perform(post("/api/v1/sessions/start")
                         .header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -121,8 +121,8 @@ class EntertainmentEndToEndAC02Test {
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode sessionNode = json.readTree(createdJson);
-        String sessionId = sessionNode.get("id").asText();
-        String orderId = sessionNode.get("orderId").asText();
+        String sessionId = sessionNode.get("id").asString();
+        String orderId = sessionNode.get("orderId").asString();
         assertNotNull(orderId, "Phiên phải tự động gắn với 1 Order mở (DEC-01)");
 
         // Kiểm tra bàn chuyển sang OCCUPIED ngay lập tức
@@ -215,7 +215,7 @@ class EntertainmentEndToEndAC02Test {
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode pay = json.readTree(payResult);
-        assertTrue(pay.get("transactionReference").asText().startsWith("TXN-SIM-"),
+        assertTrue(pay.get("transactionReference").asString().startsWith("TXN-SIM-"),
                 "Mã giao dịch mô phỏng phải có prefix TXN-SIM-");
 
         // 6. Xác minh bàn được giải phóng về AVAILABLE
@@ -246,8 +246,8 @@ class EntertainmentEndToEndAC02Test {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertEquals(pay.get("paymentId").asText(),
-                json.readTree(retryResult).get("paymentId").asText(),
+        assertEquals(pay.get("paymentId").asString(),
+                json.readTree(retryResult).get("paymentId").asString(),
                 "Thanh toán lại cùng Idempotency-Key phải trả về cùng paymentId mà không tạo thêm giao dịch");
     }
 
@@ -259,7 +259,7 @@ class EntertainmentEndToEndAC02Test {
         String auth = bearerToken(fx.tenant(), fx.branch(), "ROLE_BRANCH_MANAGER");
 
         // Mở phiên
-        String startBody = String.format("{\"resourceId\":\"%s\",\"branchId\":\"%s\"}", fx.resource(), fx.branch());
+        String startBody = String.format("{\"resourceId\":\"%s\",\"branchId\":\"%s\",\"pricingPolicyId\":\"%s\"}", fx.resource(), fx.branch(), fx.policy());
         String createdJson = mvc.perform(post("/api/v1/sessions/start")
                         .header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -268,8 +268,8 @@ class EntertainmentEndToEndAC02Test {
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode sessionNode = json.readTree(createdJson);
-        String sessionId = sessionNode.get("id").asText();
-        String orderId = sessionNode.get("orderId").asText();
+        String sessionId = sessionNode.get("id").asString();
+        String orderId = sessionNode.get("orderId").asString();
 
         // Hủy phiên khi chưa gọi món
         mvc.perform(post("/api/v1/sessions/" + sessionId + "/cancel")

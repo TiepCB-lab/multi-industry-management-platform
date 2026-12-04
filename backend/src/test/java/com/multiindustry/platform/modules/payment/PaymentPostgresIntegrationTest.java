@@ -49,6 +49,44 @@ class PaymentPostgresIntegrationTest {
     }
 
     @Test
+    void roundsOnlyFinalPaymentAndPreservesLineAmounts() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "R" + tenant, "Test", "FNB_RESTAURANT", "ACTIVE");
+        db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", branch, tenant, "HQ", "HQ");
+        String auth = token(tenant, branch, "ROLE_CASHIER");
+        String created = mvc.perform(post("/api/v1/orders").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"branchId\":\"" + branch + "\"}")).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID order = UUID.fromString(json.readTree(created).get("id").asString());
+        db.update("update orders set subtotal=46501.50,time_charge=5966.67,total_amount=52468.17,status='PENDING_PAYMENT' where id=?", order);
+        mvc.perform(get("/api/v1/orders/" + order).header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmount").value(52468.17)).andExpect(jsonPath("$.payableAmount").value(52469))
+                .andExpect(jsonPath("$.roundingAdjustment").value(0.83));
+        String path = "/api/v1/orders/" + order + "/payments";
+        String body = "{\"paymentMethod\":\"CASH\",\"amountPaid\":52469}";
+        mvc.perform(post(path).header("Authorization", auth).header("Idempotency-Key", "rounded-payment")
+                .contentType(MediaType.APPLICATION_JSON).content(body.replace("52469", "52468.17"))).andExpect(status().isBadRequest());
+        mvc.perform(post(path).header("Authorization", auth).header("Idempotency-Key", "rounded-payment")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.amountPaid").value(52469));
+        mvc.perform(post(path).header("Authorization", auth).header("Idempotency-Key", "rounded-payment")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/orders/" + order).header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.payableAmount").value(52469)).andExpect(jsonPath("$.roundingAdjustment").value(0.83))
+                .andExpect(jsonPath("$.subtotal").value(46501.5)).andExpect(jsonPath("$.timeCharge").value(5966.67));
+        assertEquals(1, db.queryForObject("select count(*) from payment_records where order_id=?", Integer.class, order));
+    }
+
+    @Test
+    void payableRoundingKeepsWholeAmountsAndHistoricalCompletedOrders() {
+        var order = new com.multiindustry.platform.modules.order.domain.Order();
+        order.setTotalAmount(new java.math.BigDecimal("52468.00"));
+        assertEquals(0, order.payableAmount().compareTo(new java.math.BigDecimal("52468")));
+        order.setTotalAmount(new java.math.BigDecimal("52468.01"));
+        assertEquals(0, order.payableAmount().compareTo(new java.math.BigDecimal("52469")));
+        order.setStatus(com.multiindustry.platform.modules.order.domain.OrderStatus.COMPLETED);
+        assertEquals(0, order.payableAmount().compareTo(new java.math.BigDecimal("52468.01")));
+    }
+
+    @Test
     void paymentIsAtomicAndRetriesCannotDuplicate() throws Exception {
         UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), resource = UUID.randomUUID(), product = UUID.randomUUID();
         db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "T" + tenant, "Test", "FNB_RESTAURANT", "ACTIVE");
@@ -59,7 +97,7 @@ class PaymentPostgresIntegrationTest {
         String created = mvc.perform(post("/api/v1/orders").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + resource + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String orderId = json.readTree(created).get("id").asText();
+        String orderId = json.readTree(created).get("id").asString();
         String paymentPath = "/api/v1/orders/" + orderId + "/payments";
         String body = "{\"paymentMethod\":\"CASH\",\"amountPaid\":25000}";
         mvc.perform(post(paymentPath).header("Authorization", auth).header("Idempotency-Key", "before-checkout")
@@ -98,7 +136,7 @@ class PaymentPostgresIntegrationTest {
             start.countDown();
             var firstResult = json.readTree(first.get(30, TimeUnit.SECONDS));
             var secondResult = json.readTree(second.get(30, TimeUnit.SECONDS));
-            assertEquals(firstResult.get("paymentId").asText(), secondResult.get("paymentId").asText());
+            assertEquals(firstResult.get("paymentId").asString(), secondResult.get("paymentId").asString());
             assertTrue(firstResult.get("resourceReleased").asBoolean());
         }
         assertEquals(1, db.queryForObject("select count(*) from payment_records where order_id=?", Integer.class, UUID.fromString(orderId)));

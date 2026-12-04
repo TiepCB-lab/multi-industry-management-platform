@@ -15,13 +15,13 @@ test('mixed resource configuration is not silently identified as one template', 
   assert.equal(hasTemplateChanges('FNB', '', mixed), true);
 });
 
-test('existing resource details survive a change to its price policy', () => {
+test('configuration retains resource details without assigning a default price', () => {
   const current = { ...fnb, enabledModules: { moduleSessions: true, moduleOrders: true },
     resourceTypes: [{ code: 'TABLE_BILLIARDS', supportsSession: true, defaultPricingPolicyId: 'p1', name: 'Bàn bi-a' }], fsmRules: [end, cancel] };
   assert.equal(hasTemplateChanges('BILLIARDS', 'p1', current), false);
   const updated = buildTemplate('BILLIARDS', 'p2', current);
   assert.equal(updated.resourceTypes[0].name, 'Bàn bi-a');
-  assert.equal(updated.resourceTypes[0].defaultPricingPolicyId, 'p2');
+  assert.equal(updated.resourceTypes[0].defaultPricingPolicyId, undefined);
   assert.equal(current.resourceTypes[0].defaultPricingPolicyId, 'p1');
   assert.deepEqual(updated.fsmRules, [end, cancel]);
 });

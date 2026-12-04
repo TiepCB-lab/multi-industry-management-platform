@@ -58,7 +58,7 @@ class IndustryResourcePostgresTest {
                 String response = mvc.perform(post("/api/v1/resources").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(payload))
                         .andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
                 if (expected == 201) {
-                    String id = json.readTree(response).get("id").asText();
+                    String id = json.readTree(response).get("id").asString();
                     String other = type.equals("TABLE_FNB") ? "TABLE_BILLIARDS" : "TABLE_FNB";
                     mvc.perform(put("/api/v1/resources/" + id).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
                             .content(resource(branch, type, other))).andExpect(status().isBadRequest());
@@ -67,7 +67,7 @@ class IndustryResourcePostgresTest {
                 String draft = mvc.perform(post("/api/v1/configurations/drafts").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":\"v1." + java.util.Arrays.asList(allTypes).indexOf(type) + "\",\"schemaData\":" + schema + "}"))
                         .andExpect(status().is(type.equals(types[i]) ? 200 : 400)).andReturn().getResponse().getContentAsString();
-                if (type.equals(types[i])) validDraft = json.readTree(draft).get("id").asText();
+                if (type.equals(types[i])) validDraft = json.readTree(draft).get("id").asString();
             }
             mvc.perform(post("/api/v1/configurations/" + validDraft + "/activate").header("Authorization", owner)).andExpect(status().isOk());
             mvc.perform(post("/api/v1/resources").header("Authorization", staff).contentType(MediaType.APPLICATION_JSON)

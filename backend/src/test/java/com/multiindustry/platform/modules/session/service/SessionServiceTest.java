@@ -63,7 +63,7 @@ class SessionServiceTest {
         when(sessions.save(any())).thenAnswer(inv -> inv.getArgument(0));
         Order order = new Order(tenant, branch, "ORD"); order.setId(orderId);
         when(orders.createOrder(tenant, branch, resourceId, sessionId, null)).thenReturn(order);
-        Session result = service.startSession(resourceId, context, branch);
+        Session result = service.startSession(resourceId, policyId, context, branch);
         assertEquals(orderId, result.getOrderId());
         assertEquals(now, result.getStartTime());
         assertEquals(ResourceStatus.OCCUPIED, resource.getStatus());
@@ -73,7 +73,7 @@ class SessionServiceTest {
     void testStartSession_ResourceNotAvailable_ThrowsException() {
         resource.occupy(UUID.randomUUID());
         when(resources.findByIdAndTenantIdForUpdate(resourceId, tenant)).thenReturn(Optional.of(resource));
-        assertThrows(IllegalStateTransitionException.class, () -> service.startSession(resourceId, context, branch));
+        assertThrows(IllegalStateTransitionException.class, () -> service.startSession(resourceId, UUID.randomUUID(), context, branch));
         verify(sessions, never()).saveAndFlush(any());
     }
 

@@ -23,6 +23,9 @@ test('suggests the next code for a known group without colliding with another gr
   assert.equal(suggestCatalogCode('Đồ uống', items), 'DRINK-04');
   assert.equal(suggestCatalogCode('Nhóm mới', items), '');
   assert.equal(suggestCatalogCode('Đồ uống', [...items, { category: 'Đồ uống', code: 'TEA-01' }, { category: 'Đồ uống', code: 'TEA-02' }]), '');
+  assert.equal(suggestCatalogCode('Khác', [{ category: 'Khác', code: 'A12-009' }]), 'A12-010');
+  assert.equal(suggestCatalogCode('Khác', [{ category: 'Khác', code: '123' }]), '124');
+  assert.equal(suggestCatalogCode('Khác', [{ category: 'Khác', code: 'A\n01' }]), '');
 });
 
 test('converts thousands and preserves existing fractional VND values', async () => {

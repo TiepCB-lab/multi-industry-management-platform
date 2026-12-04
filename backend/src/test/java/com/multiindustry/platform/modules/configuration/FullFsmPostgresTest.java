@@ -61,7 +61,7 @@ class FullFsmPostgresTest {
                 .content("{\"branchId\":\"" + branch + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         String session = responseId(mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + billiards + "\"}"))
+                .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + billiards + "\",\"pricingPolicyId\":\"" + policy + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         assertEquals(Boolean.TRUE, db.queryForObject("select s.configuration_snapshot=o.configuration_snapshot from sessions s join orders o on o.id=s.order_id where s.id=?", Boolean.class, UUID.fromString(session)));
         String v2 = draft(auth, "v2.0", schema(policy, false), 200);
@@ -74,7 +74,7 @@ class FullFsmPostgresTest {
                 """, 200);
         mvc.perform(post("/api/v1/configurations/" + disabled + "/activate").header("Authorization", auth)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + newTable + "\"}"))
+                .content("{\"branchId\":\"" + branch + "\",\"resourceId\":\"" + newTable + "\",\"pricingPolicyId\":\"" + policy + "\"}"))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/v1/sessions/" + session + "/cancel").header("Authorization", auth)).andExpect(status().isOk());
         mvc.perform(get("/api/v1/sessions/" + session).header("Authorization", auth))
@@ -96,7 +96,7 @@ class FullFsmPostgresTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(status)).andReturn().getResponse().getContentAsString();
         return status == 200 ? responseId(response) : null;
     }
-    private String responseId(String response) { return json.readTree(response).get("id").asText(); }
+    private String responseId(String response) { return json.readTree(response).get("id").asString(); }
     private String rule(String event, String from, String to) { return "{\"from\":\"" + from + "\",\"event\":\"" + event + "\",\"to\":\"" + to + "\"}"; }
     private String schema(UUID policy, boolean optional) {
         String[] required = { rule("END_SESSION", "ACTIVE", "COMPLETED"), rule("MODIFY_ITEMS", "OPEN", "OPEN"),

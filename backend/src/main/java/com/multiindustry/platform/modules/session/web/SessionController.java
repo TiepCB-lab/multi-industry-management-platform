@@ -31,7 +31,7 @@ public class SessionController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
     public SessionResponseDto startSession(@Valid @RequestBody StartSessionRequest request) {
-        return SessionResponseDto.fromEntity(sessions.startSession(request.resourceId(), context(), request.branchId()));
+        return SessionResponseDto.fromEntity(sessions.startSession(request.resourceId(), request.pricingPolicyId(), context(), request.branchId()));
     }
 
     @PostMapping("/{id}/end")

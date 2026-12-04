@@ -124,6 +124,17 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<Order> list(TenantContext context, UUID branchId, OrderStatus status) {
+        requireBranch(context, branchId);
+        if (branches.findByIdAndTenantId(branchId, context.tenantId()).isEmpty()) throw notFound();
+        List<Order> result = status == null
+                ? orderRepository.findAllByTenantIdAndBranchIdOrderByCreatedAtDesc(context.tenantId(), branchId)
+                : orderRepository.findAllByTenantIdAndBranchIdAndStatusOrderByCreatedAtDesc(context.tenantId(), branchId, status);
+        result.forEach(order -> Hibernate.initialize(order.getItems()));
+        return result;
+    }
+
+    @Transactional(readOnly = true)
     public Order get(TenantContext context, UUID orderId) {
         Order order = orderRepository.findByIdAndTenantId(orderId, context.tenantId())
                 .orElseThrow(OrderService::notFound);

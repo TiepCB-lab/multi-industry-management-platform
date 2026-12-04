@@ -118,7 +118,7 @@ class FnbEndToEndAC01Test {
                 .andExpect(jsonPath("$.totalAmount").value(0))
                 .andReturn().getResponse().getContentAsString();
 
-        String orderId = json.readTree(createdJson).get("id").asText();
+        String orderId = json.readTree(createdJson).get("id").asString();
 
         // Bàn phải chuyển sang OCCUPIED ngay sau khi tạo đơn
         assertEquals("OCCUPIED",
@@ -146,8 +146,8 @@ class FnbEndToEndAC01Test {
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode item1Node = json.readTree(afterItem1).get("items").get(0);
-        String itemId = item1Node.get("id").asText();
-        assertEquals("Phở bò đặc biệt", item1Node.get("itemName").asText(),
+        String itemId = item1Node.get("id").asString();
+        assertEquals("Phở bò đặc biệt", item1Node.get("itemName").asString(),
                 "Snapshot tên sản phẩm phải đúng");
 
         db.update("UPDATE catalog_items SET base_price=95000 WHERE id=?", fx.product());
@@ -215,7 +215,7 @@ class FnbEndToEndAC01Test {
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode pay = json.readTree(payResult);
-        assertTrue(pay.get("transactionReference").asText().startsWith("TXN-SIM-"),
+        assertTrue(pay.get("transactionReference").asString().startsWith("TXN-SIM-"),
                 "transactionReference phải có prefix TXN-SIM-");
 
         // 7. Xác minh bàn đã AVAILABLE
@@ -238,8 +238,8 @@ class FnbEndToEndAC01Test {
                         .content(payBody))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertEquals(pay.get("paymentId").asText(),
-                json.readTree(retryResult).get("paymentId").asText(),
+        assertEquals(pay.get("paymentId").asString(),
+                json.readTree(retryResult).get("paymentId").asString(),
                 "Retry với cùng key phải trả lại cùng paymentId");
     }
 
@@ -264,7 +264,7 @@ class FnbEndToEndAC01Test {
                         .content(String.format("{\"branchId\":\"%s\",\"resourceId\":\"%s\"}", fx.branch(), fx.resource())))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        String orderId = json.readTree(createdJson).get("id").asText();
+        String orderId = json.readTree(createdJson).get("id").asString();
 
         mvc.perform(post("/api/v1/orders/" + orderId + "/items")
                         .header("Authorization", auth)
@@ -314,7 +314,7 @@ class FnbEndToEndAC01Test {
                         .content(String.format("{\"branchId\":\"%s\"}", fx.branch())))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        String orderId = json.readTree(createdJson).get("id").asText();
+        String orderId = json.readTree(createdJson).get("id").asString();
 
         // Thêm 2 loại số lượng khác nhau
         mvc.perform(post("/api/v1/orders/" + orderId + "/items")

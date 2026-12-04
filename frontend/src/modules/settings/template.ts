@@ -28,7 +28,7 @@ export function currentTemplate(current?: ConfigurationData): TemplateChoice {
   return 'CUSTOM';
 }
 
-export function buildTemplate(template: Template, policyId: string, current?: ConfigurationData): ConfigurationData {
+export function buildTemplate(template: Template, _policyId: string, current?: ConfigurationData): ConfigurationData {
   const sessions = template !== 'FNB';
   const retained = (current?.fsmRules ?? []).filter(rule => !sessionEvents.has(rule.event));
   const orderRules = retained.filter(rule => ['MODIFY_ITEMS', 'CHECKOUT_REQUEST', 'PAYMENT_SUCCESS', 'CANCEL_ORDER'].includes(rule.event));
@@ -39,14 +39,13 @@ export function buildTemplate(template: Template, policyId: string, current?: Co
   }
   const previous = current?.resourceTypes.find(resource => resource.code === codes[template]);
   const resource = { ...previous, code: codes[template], supportsSession: sessions };
-  if (sessions) resource.defaultPricingPolicyId = policyId;
-  else delete resource.defaultPricingPolicyId;
+  delete resource.defaultPricingPolicyId;
   return { ...current, enabledModules: { ...current?.enabledModules, moduleSessions: sessions },
     resourceTypes: [resource], fsmRules: [...retained, ...sessionRules] };
 }
 
-export function hasTemplateChanges(template: TemplateChoice, policyId: string, current?: ConfigurationData): boolean {
+export function hasTemplateChanges(template: TemplateChoice, _policyId: string, current?: ConfigurationData): boolean {
   if (template === 'CUSTOM') return false;
   if (!current || currentTemplate(current) !== template) return true;
-  return template !== 'FNB' && current.resourceTypes[0].defaultPricingPolicyId !== policyId;
+  return false;
 }

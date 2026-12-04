@@ -1,6 +1,7 @@
 package com.multiindustry.platform.modules.order.web;
 
 import com.multiindustry.platform.common.exception.TenantAccessDeniedException;
+import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.common.security.TenantContextHolder;
 import com.multiindustry.platform.modules.order.domain.Order;
@@ -39,6 +40,12 @@ public class OrderController {
     @GetMapping("/{id}")
     public OrderResponse get(@PathVariable UUID id) { return response(orders.get(context(), id)); }
 
+    @GetMapping
+    public List<OrderResponse> list(@RequestParam(required = false) UUID branchId, @RequestParam(required = false) OrderStatus status) {
+        if (branchId == null) throw new BusinessRuleException("Vui lòng chọn chi nhánh");
+        return orders.list(context(), branchId, status).stream().map(OrderController::response).toList();
+    }
+
     @PostMapping("/{id}/checkout")
     public OrderResponse checkout(@PathVariable UUID id) { return response(orders.checkout(context(), id)); }
 
@@ -69,9 +76,11 @@ public class OrderController {
     }
 
     private static OrderResponse response(Order o) {
+        BigDecimal beforeRounding = o.getSubtotal().add(o.getTimeCharge()).add(o.getTaxAmount()).subtract(o.getDiscountAmount());
         return new OrderResponse(o.getId(), o.getOrderNumber(), o.getTenantId(), o.getBranchId(), o.getResourceId(),
                 o.getSessionId(), o.getStatus(), o.getItems().stream().map(ItemResponse::from).toList(), o.getSubtotal(),
-                o.getTimeCharge(), o.getTaxAmount(), o.getDiscountAmount(), o.getTotalAmount(), o.getCreatedAt(), o.getUpdatedAt());
+                o.getTimeCharge(), o.getTaxAmount(), o.getDiscountAmount(), o.getTotalAmount(), o.payableAmount(),
+                o.payableAmount().subtract(beforeRounding), o.getCreatedAt(), o.getUpdatedAt());
     }
 
     public record CreateOrder(UUID branchId, UUID resourceId) { }
@@ -86,5 +95,6 @@ public class OrderController {
     }
     public record OrderResponse(UUID id, String orderNumber, UUID tenantId, UUID branchId, UUID resourceId, UUID sessionId,
             OrderStatus status, List<ItemResponse> items, BigDecimal subtotal, BigDecimal timeCharge, BigDecimal taxAmount,
-            BigDecimal discountAmount, BigDecimal totalAmount, OffsetDateTime createdAt, OffsetDateTime updatedAt) { }
+            BigDecimal discountAmount, BigDecimal totalAmount, BigDecimal payableAmount, BigDecimal roundingAdjustment,
+            OffsetDateTime createdAt, OffsetDateTime updatedAt) { }
 }

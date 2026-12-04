@@ -2,6 +2,7 @@ package com.multiindustry.platform.modules.order.domain;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,10 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "orders")
 public class Order {
+
+    public BigDecimal payableAmount() {
+        return status == OrderStatus.COMPLETED ? totalAmount : totalAmount.setScale(0, RoundingMode.CEILING);
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

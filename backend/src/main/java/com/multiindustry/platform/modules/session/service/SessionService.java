@@ -63,7 +63,7 @@ public class SessionService {
         this.industryPolicy = industryPolicy;
     }
 
-    public Session startSession(UUID resourceId, TenantContext context, UUID branchId) {
+    public Session startSession(UUID resourceId, UUID pricingPolicyId, TenantContext context, UUID branchId) {
         UUID tenantId = tenant(context);
         OperationalResource resource = resources.findByIdAndTenantIdForUpdate(resourceId, tenantId).orElseThrow(SessionService::notFound);
         requireAccess(context, resource.getBranchId());
@@ -73,9 +73,9 @@ public class SessionService {
                 || sessions.existsByResourceIdAndStatus(resourceId, SessionStatus.ACTIVE)) {
             throw new IllegalStateTransitionException("Bàn/phòng không sẵn sàng mở phiên");
         }
-        if (resource.getPricingPolicyId() == null) throw new BusinessRuleException("Bàn/phòng chưa có bảng giá hoạt động");
-        PricingPolicy policy = policies.findByIdAndTenantId(resource.getPricingPolicyId(), tenantId)
-                .filter(PricingPolicy::isActive).orElseThrow(() -> new BusinessRuleException("Bàn/phòng chưa có bảng giá hoạt động"));
+        if (pricingPolicyId == null) throw new BusinessRuleException("Vui lòng chọn bảng giá hoạt động");
+        PricingPolicy policy = policies.findByIdAndTenantId(pricingPolicyId, tenantId)
+                .filter(PricingPolicy::isActive).orElseThrow(() -> new BusinessRuleException("Bảng giá không tồn tại hoặc không hoạt động"));
         if (policy.getStrategyType() != PricingStrategyType.TIME_BASED || policy.getRatePerUnit() == null
                 || policy.getRatePerUnit().signum() < 0 || policy.getUnitDurationMinutes() <= 0
                 || policy.getMinimumDurationMinutes() < 0 || policy.getRoundingMode() == null) {
@@ -89,7 +89,7 @@ public class SessionService {
             boolean allowed = data.path("enabledModules").path("moduleSessions").asBoolean();
             boolean resourceAllowed = false;
             for (var type : data.path("resourceTypes")) {
-                if (resource.getResourceType().name().equals(type.path("code").asText()) && type.path("supportsSession").asBoolean()) resourceAllowed = true;
+                if (resource.getResourceType().name().equals(type.path("code").asString()) && type.path("supportsSession").asBoolean()) resourceAllowed = true;
             }
             if (!allowed || !resourceAllowed) throw new IllegalStateTransitionException("Cấu hình không cho phép mở phiên cho bàn/phòng này");
             session.setConfigurationSnapshot(config.getSchemaData());

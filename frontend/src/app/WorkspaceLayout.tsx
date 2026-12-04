@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getBranches, getProfile, getTenant } from '@/shared/api/managementApi';
+import { getBranches, getMyBranches, getProfile, getTenant } from '@/shared/api/managementApi';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Bell, BookOpen, ChartNoAxesCombined, CircleHelp, Command, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, Search, Settings2, ShoppingBag, Timer, Users, X } from 'lucide-react';
 import { useAuth } from '@/modules/auth/AuthContext';
@@ -24,18 +24,26 @@ const baseNavigation = [
 export function WorkspaceLayout() {
   const navigationGuard = useNavigationGuard();
   const { session, logout, selectBranch, branchNotice, reconcileProfile } = useAuth();
-  const profile = useQuery({ queryKey: ['profile', session?.tenantId, session?.username], queryFn: getProfile, enabled: !!session, refetchInterval: 30000 });
+  const profile = useQuery({ queryKey: ['profile', session?.tenantId, session?.username], queryFn: getProfile, enabled: !!session, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: 'always' });
   const roles = profile.data?.roles ?? [];
+  const roleName = roles.includes('ROLE_BUSINESS_OWNER') ? 'Chủ doanh nghiệp'
+    : roles.includes('ROLE_BRANCH_MANAGER') ? 'Quản lý chi nhánh'
+    : roles.includes('ROLE_CASHIER') ? 'Thu ngân'
+    : roles.includes('ROLE_STAFF') ? 'Nhân viên'
+    : roles.includes('ROLE_SYSTEM_ADMIN') ? 'Quản trị hệ thống' : null;
   const canViewTenant = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_SYSTEM_ADMIN'].includes(role));
   const canViewBranches = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role));
   const tenant = useQuery({ queryKey: ['tenant', session?.tenantId], queryFn: () => getTenant(session!.tenantId), enabled: !!session && canViewTenant });
   const branches = useQuery({ queryKey: ['branches', session?.tenantId], queryFn: getBranches, enabled: !!session && canViewBranches });
+  const myBranches = useQuery({ queryKey: ['my-branches', session?.tenantId, session?.username, session?.branchIds.join(',')], queryFn: getMyBranches, enabled: !!session, retry: false });
   const resourceType = useQuery({ queryKey: ['allowed-resource-type', session?.tenantId], queryFn: getAllowedResourceType, enabled: !!session });
-  const navigation = baseNavigation.filter(item => item.path !== '/team' || roles.includes('ROLE_BUSINESS_OWNER')).map(item => item.path === '/resources'
+  const navigation = baseNavigation.filter(item => (item.path !== '/team' || roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role))) &&
+    (item.path !== '/settings' || roles.includes('ROLE_BUSINESS_OWNER')) &&
+    (item.path !== '/sessions' || resourceType.data === 'TABLE_BILLIARDS' || resourceType.data === 'ROOM_KARAOKE')).map(item => item.path === '/resources'
     ? { ...item, label: resourceType.data === 'ROOM_KARAOKE' ? 'Quản lý phòng' : resourceType.data ? 'Quản lý bàn' : item.label }
     : item);
   const loadingTenant = profile.isPending || (canViewTenant && tenant.isPending);
-  const loadingBranches = profile.isPending || (canViewBranches && branches.isPending);
+  const loadingBranches = profile.isPending || myBranches.isPending;
   const businessName = tenant.data?.name ?? (profile.isError || tenant.isError ? 'Không tải được doanh nghiệp' : 'Doanh nghiệp');
   useEffect(() => { if (profile.data && session?.accessToken) reconcileProfile(profile.data, session.accessToken); }, [profile.data, session?.accessToken]);
   const initials = session?.fullName?.trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toUpperCase() || 'U';
@@ -64,16 +72,16 @@ export function WorkspaceLayout() {
       <NavLink to="/dashboard" className="brand"><span className="brand-mark"><span /><span /><span /><span /></span><span>mimp<span className="brand-period">.</span><small>BUSINESS WORKSPACE</small></span></NavLink>
       <div className="business-card">{loadingTenant ? <><span className="business-avatar identity-placeholder" aria-hidden="true" /><div><output className="identity-placeholder identity-placeholder-name" aria-label="Đang tải doanh nghiệp" /><span className="identity-placeholder identity-placeholder-subtitle" aria-hidden="true" /></div></> : <><span className="business-avatar">{businessName.charAt(0).toUpperCase()}</span><div><strong>{businessName}</strong><small>Không gian doanh nghiệp</small></div><span className="business-dot" /></>}</div>
       <nav aria-label="Điều hướng chính" className="main-nav">{navigation.map(({ path, label, icon: Icon, group }) => <div key={path}>{group && <div className="nav-group">{group}</div>}<NavLink to={path} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Icon size={19} strokeWidth={1.8} /><span>{label}</span></NavLink></div>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><span className="help-card-icon"><BookOpen size={21} /></span><strong>Một nơi. Mọi hoạt động.</strong><p>Bắt đầu làm quen với không gian quản lý của bạn.</p><button onClick={() => setOverlay('help')}>Hướng dẫn nhanh <ArrowUpRight size={15} /></button></div><div className="sidebar-user"><span className="avatar">{initials}</span><div><strong>{session?.fullName}</strong><small>{session?.username}</small><button onClick={() => setChangePasswordOpen(true)}>Đổi mật khẩu</button></div><button className="icon-button" title="Đăng xuất" aria-label="Đăng xuất" onClick={() => navigationGuard.request(logout)}><LogOut size={17} /></button></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><span className="help-card-icon"><BookOpen size={21} /></span><strong>Một nơi. Mọi hoạt động.</strong><p>Bắt đầu làm quen với không gian quản lý của bạn.</p><button onClick={() => setOverlay('help')}>Hướng dẫn nhanh <ArrowUpRight size={15} /></button></div><div className="sidebar-user"><span className="avatar">{initials}</span><div><strong>{session?.fullName}</strong><small>{roleName ?? (profile.isError ? 'Không tải được vai trò' : profile.isSuccess ? 'Chưa xác định vai trò' : 'Đang kiểm tra vai trò…')}</small><button onClick={() => setChangePasswordOpen(true)}>Đổi mật khẩu</button></div><button className="icon-button" title="Đăng xuất" aria-label="Đăng xuất" onClick={() => navigationGuard.request(logout)}><LogOut size={17} /></button></div></div>
     </aside>
     <div className="workspace-right">
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Mở menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={21} /></button><span className="topbar-section">Không gian làm việc</span><span className="breadcrumb-slash">/</span><strong>{current?.label}</strong></div><div className="topbar-actions"><button className="global-search" onClick={() => setOverlay('search')}><Search size={17} /><span>Tìm kiếm nhanh</span><kbd>Ctrl K</kbd></button><span className="topbar-divider" /><button className="icon-button" aria-label="Trợ giúp" onClick={() => setOverlay('help')}><CircleHelp size={20} /></button><button className="icon-button notification-button" aria-label="Nhật ký hoạt động" onClick={() => setOverlay('notifications')}><Bell size={20} /></button><span className="avatar avatar-small">{initials}</span></div></header>
       <div className="contextbar">
-        <div className="branch-current"><span className="branch-current-label">CHI NHÁNH ĐANG LÀM VIỆC</span><div className="branch-picker">{loadingBranches && session?.branchIds.length ? <output className="identity-placeholder identity-placeholder-branch" aria-label="Đang tải chi nhánh" /> : <select aria-label="Chi nhánh được cấp quyền" value={session?.activeBranchId ?? ''} onChange={(event) => { const id = event.target.value; navigationGuard.request(() => selectBranch(id)); }} disabled={!session?.branchIds.length}>{!session?.branchIds.length && <option value="">Chưa được cấp chi nhánh</option>}{session?.branchIds.map(id => <option key={id} value={id}>{branches.data?.find(branch => branch.id === id)?.name ?? `Chi nhánh (${id.slice(0, 8)})`}</option>)}</select>}</div></div>
+        <div className="branch-current"><span className="branch-current-label">CHI NHÁNH ĐANG LÀM VIỆC</span><div className="branch-picker">{loadingBranches && session?.branchIds.length ? <output className="identity-placeholder identity-placeholder-branch" aria-label="Đang tải chi nhánh" /> : <select aria-label="Chi nhánh được cấp quyền" value={session?.activeBranchId ?? ''} onChange={(event) => { const id = event.target.value; navigationGuard.request(() => selectBranch(id)); }} disabled={!session?.branchIds.length}>{!session?.branchIds.length && <option value="">Chưa được cấp chi nhánh</option>}{session?.branchIds.map(id => <option key={id} value={id}>{myBranches.data?.find(branch => branch.id === id)?.name ?? 'Không tải được tên chi nhánh'}</option>)}</select>}</div></div>
         {roles.includes('ROLE_BUSINESS_OWNER') && <div className="branch-actions"><button className="button button-secondary button-sm" disabled={!branches.data} onClick={() => setManageBranchOpen(true)}>Quản lý chi nhánh</button><button className="button button-primary button-sm" onClick={() => setCreateBranchOpen(true)}>+ Thêm chi nhánh</button></div>}
-        {branches.isError && <span role="alert">Không tải được tên chi nhánh.</span>}{tenant.isError && <span role="alert">Không tải được tên doanh nghiệp.</span>}{tenant.data?.industryType === 'ENTERTAINMENT' && <span role="alert">Ngành doanh nghiệp chưa được phân loại. Vui lòng liên hệ quản trị để xác định bi-a hoặc karaoke.</span>}
+        {(myBranches.isError || branches.isError) && <span role="alert">Không tải được tên chi nhánh.</span>}{tenant.isError && <span role="alert">Không tải được tên doanh nghiệp.</span>}{tenant.data?.industryType === 'ENTERTAINMENT' && <span role="alert">Ngành doanh nghiệp chưa được phân loại. Vui lòng liên hệ quản trị để xác định bi-a hoặc karaoke.</span>}
       </div>
-      {branchNotice && <div role="alert">Chi nhánh đang chọn không còn khả dụng. Đã chuyển sang chi nhánh còn quyền nếu có.</div>}
+      {branchNotice && <div className="branch-notice" role="alert">Chi nhánh đang chọn không còn khả dụng. Đã chuyển sang chi nhánh còn quyền nếu có.</div>}
       <main ref={main} id="main-content" className="main-content" key={`${session?.tenantId}:${session?.activeBranchId}`}><Outlet /></main>
       <footer className="workspace-footer"><span>MIMP Workspace <span>© {new Date().getFullYear()}</span></span><span>Được thiết kế cho một ngày làm việc nhẹ nhàng hơn.</span></footer>
     </div>
