@@ -208,6 +208,8 @@ def run_etl_pipeline(
         dims = extract_dimension_sources(engine)
         affected_groups = extract_affected_revenue_groups(engine, start_time, cutoff_time)
         payments_df, cancelled_df = extract_revenue_source_for_groups(engine, affected_groups, cutoff_time)
+        if not payments_df.empty and (payments_df["amount_paid"].isna().any() or (payments_df["amount_paid"] < 0).any()):
+            raise ValueError("Dữ liệu thanh toán có số tiền không hợp lệ; mẻ chưa được nạp")
         paid_items_df = extract_paid_order_items_for_groups(engine, affected_groups, cutoff_time)
         sessions_df, _ = extract_affected_sessions_full_days(engine, start_time, cutoff_time)
 
@@ -222,6 +224,8 @@ def run_etl_pipeline(
         clean_rev, clean_util, clean_sales, violations = run_data_quality_gate(
             revenue_fact_df, util_fact_df, sales_fact_df, dims
         )
+        if violations:
+            raise ValueError(f"Quality Gate thất bại: {len(violations)} vi phạm; mẻ chưa được nạp")
 
         # Đảm bảo dim_date luôn bao phủ mọi date_key có trong Fact (tránh lỗi FK)
         date_keys: set[int] = set()
@@ -237,7 +241,6 @@ def run_etl_pipeline(
         records_loaded = c_rev + c_util + c_sales
 
         # 6. Ghi nhận thành công & cập nhật checkpoint
-        err_note = f"Quality Gate: {len(violations)} warnings" if violations else None
         finish_batch_log(
             engine,
             batch_id,
@@ -245,7 +248,7 @@ def run_etl_pipeline(
             records_extracted,
             records_loaded,
             checkpoint_timestamp=cutoff_time,
-            error_message=err_note
+            error_message=None
         )
         logger.info("=== HOÀN TẤT MẺ ETL THÀNH CÔNG: %d bản ghi trích xuất, %d bản ghi nạp vào Data Mart ===", records_extracted, records_loaded)
         return 0
