@@ -276,6 +276,29 @@ class TestPipelineOrchestrationAndExitCodes(unittest.TestCase):
     @patch("main.start_batch_log")
     @patch("main.finish_batch_log")
     @patch("main.extract_dimension_sources")
+    @patch("main.extract_affected_revenue_groups", return_value=[])
+    @patch("main.extract_revenue_source_for_groups", return_value=(pd.DataFrame(), pd.DataFrame()))
+    @patch("main.extract_paid_order_items_for_groups", return_value=pd.DataFrame())
+    @patch("main.extract_affected_sessions_full_days", return_value=(pd.DataFrame(), set()))
+    @patch("main.load_batch_idempotent")
+    @patch("main.run_data_quality_gate", return_value=(pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), ["invalid fact"]))
+    def test_quality_violation_fails_batch_without_loading_or_checkpoint(
+        self, mock_quality, mock_load, mock_sessions, mock_items, mock_revenue, mock_groups,
+        mock_dims, mock_finish, mock_start, mock_last, mock_engine
+    ):
+        mock_last.return_value = datetime(2026, 11, 15, tzinfo=timezone.utc)
+        mock_start.return_value = uuid.uuid4()
+        mock_dims.return_value = {}
+        self.assertEqual(run_etl_pipeline(current_cutoff=datetime(2026, 11, 16, tzinfo=timezone.utc)), 1)
+        mock_load.assert_not_called()
+        self.assertEqual(mock_finish.call_args.args[2], "FAILED")
+        self.assertIsNone(mock_finish.call_args.kwargs.get("checkpoint_timestamp"))
+
+    @patch("main.get_database_engine")
+    @patch("main.get_last_successful_timestamp")
+    @patch("main.start_batch_log")
+    @patch("main.finish_batch_log")
+    @patch("main.extract_dimension_sources")
     @patch("main.extract_affected_revenue_groups")
     @patch("main.extract_revenue_source_for_groups")
     @patch("main.extract_paid_order_items_for_groups")
