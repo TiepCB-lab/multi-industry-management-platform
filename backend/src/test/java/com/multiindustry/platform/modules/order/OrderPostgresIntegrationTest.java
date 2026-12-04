@@ -144,6 +144,14 @@ class OrderPostgresIntegrationTest {
                 .roles(Set.of("ROLE_STAFF")).branchIds(Set.of()).build();
         other.setId(UUID.randomUUID());
         com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, other);
+        mvc.perform(get("/api/v1/orders").param("branchId", branch.getId().toString()).param("status", "OPEN")
+                .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.id=='" + orderId + "')].items[0].quantity").value(3));
+        mvc.perform(get("/api/v1/orders").param("branchId", branch.getId().toString())
+                .header("Authorization", "Bearer " + tokens.generateToken(other)))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/orders/" + orderId).header("Authorization", "Bearer " + tokens.generateToken(other)))
                 .andExpect(status().isNotFound());
         var order = orders.findById(UUID.fromString(orderId)).orElseThrow();

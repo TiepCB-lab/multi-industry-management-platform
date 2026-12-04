@@ -5,7 +5,10 @@ import { NavigationGuardProvider } from '@/shared/store/navigationGuard';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { DashboardPage } from '@/modules/dashboard/DashboardPage';
 import { LoginPage } from '@/modules/auth/LoginPage';
+import { OrdersPage } from '@/modules/orders/OrdersPage';
+import { ReportsPage } from '@/modules/reports/ReportsPage';
 import { ResourcesPage } from '@/modules/resources/ResourcesPage';
+import { SessionsPage } from '@/modules/sessions/SessionsPage';
 import { CatalogPage } from '@/modules/catalog/CatalogPage';
 import { SettingsPage } from '@/modules/settings/SettingsPage';
 import { StaffAccountsPage } from '@/modules/team/StaffAccountsPage';
@@ -30,6 +33,7 @@ export function App() {
       <Route path="/sessions" element={<SessionsPage />} />
       <Route path="/orders" element={<OrdersPage />} />
       <Route path="/reports" element={<LiveReportsPage />} />
+      <Route path="/reports" element={<ReportsPage />} />
       <Route path="/catalog" element={<CatalogPage />} />
       <Route path="/team" element={<StaffAccountsPage />} />
       <Route path="/settings" element={<SettingsPage />} />
