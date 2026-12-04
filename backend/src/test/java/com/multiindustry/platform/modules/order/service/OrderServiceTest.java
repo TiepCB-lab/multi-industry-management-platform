@@ -101,4 +101,16 @@ class OrderServiceTest {
         assertEquals(resourceId, service.createSale(context, branch, resourceId).getResourceId());
         assertEquals(ResourceStatus.OCCUPIED, resource.getStatus());
     }
+
+    @Test
+    void listsOrdersFilteredByBranchAndStatusWithinScope() {
+        when(orders.findByTenantIdAndBranchIdOrderByCreatedAtDesc(tenant, branch)).thenReturn(List.of(order));
+        when(orders.findByTenantIdAndBranchIdAndStatusOrderByCreatedAtDesc(tenant, branch, OrderStatus.OPEN))
+                .thenReturn(List.of(order));
+
+        UUID foreignBranch = UUID.randomUUID();
+        assertEquals(1, service.listOrders(context, null, null).size());
+        assertEquals(1, service.listOrders(context, branch, OrderStatus.OPEN).size());
+        assertThrows(ResourceNotFoundException.class, () -> service.listOrders(context, foreignBranch, null));
+    }
 }

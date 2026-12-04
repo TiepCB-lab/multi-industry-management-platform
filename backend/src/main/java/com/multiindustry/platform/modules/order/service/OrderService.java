@@ -35,6 +35,8 @@ import org.hibernate.Hibernate;
 @Transactional
 public class OrderService {
 
+    private static final String EVENT_MODIFY_ITEMS = "MODIFY_ITEMS";
+
     private final OrderRepository orderRepository;
     private final CatalogService catalogService;
     private final OperationalResourceRepository resources;
@@ -124,6 +126,19 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<Order> listOrders(TenantContext context, UUID branchId, OrderStatus status) {
+        UUID effectiveBranchId = branchId != null ? branchId : context.currentBranchId();
+        requireBranch(context, effectiveBranchId);
+        List<Order> result = status != null
+                ? orderRepository.findByTenantIdAndBranchIdAndStatusOrderByCreatedAtDesc(
+                        context.tenantId(), effectiveBranchId, status)
+                : orderRepository.findByTenantIdAndBranchIdOrderByCreatedAtDesc(
+                        context.tenantId(), effectiveBranchId);
+        result.forEach(order -> Hibernate.initialize(order.getItems()));
+        return result;
+    }
+
+    @Transactional(readOnly = true)
     public Order get(TenantContext context, UUID orderId) {
         Order order = orderRepository.findByIdAndTenantId(orderId, context.tenantId())
                 .orElseThrow(OrderService::notFound);
@@ -135,7 +150,7 @@ public class OrderService {
     public Order addItem(TenantContext context, UUID orderId, UUID catalogItemId, int quantity) {
         requireQuantity(quantity);
         Order order = lockedOpen(context, orderId);
-        requireTransition(order.getConfigurationSnapshot(), "MODIFY_ITEMS");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_MODIFY_ITEMS);
         CatalogItem product = catalogService.get(context.tenantId(), catalogItemId);
         if (!Boolean.TRUE.equals(product.getIsActive()))
             throw new IllegalStateTransitionException("Mặt hàng đã ngừng bán");
@@ -198,7 +213,7 @@ public class OrderService {
     public Order updateItem(TenantContext context, UUID orderId, UUID itemId, int quantity) {
         requireQuantity(quantity);
         Order order = lockedOpen(context, orderId);
-        requireTransition(order.getConfigurationSnapshot(), "MODIFY_ITEMS");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_MODIFY_ITEMS);
         OrderItem item = findItem(order, itemId);
         item.setQuantity(quantity);
         item.setTotalPrice(item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(quantity)));
@@ -207,7 +222,7 @@ public class OrderService {
 
     public Order removeItem(TenantContext context, UUID orderId, UUID itemId) {
         Order order = lockedOpen(context, orderId);
-        requireTransition(order.getConfigurationSnapshot(), "MODIFY_ITEMS");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_MODIFY_ITEMS);
         order.getItems().remove(findItem(order, itemId));
         return saveTotal(order);
     }
