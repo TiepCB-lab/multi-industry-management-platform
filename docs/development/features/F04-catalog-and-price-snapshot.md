@@ -1,6 +1,6 @@
 # F04 — Danh mục và snapshot giá
 
-- Trạng thái triển khai / xác minh: IMPLEMENT / VERIFY, chờ người dùng kiểm tra UI; chưa VERIFIED.
+- Trạng thái triển khai / xác minh: VERIFIED theo xác nhận người dùng ngày 03/12/2026. Snapshot qua UI bán hàng vẫn phụ thuộc F07; xác nhận này không tạo thêm bằng chứng E2E.
 - Nguồn: [REQ-CAT-01–03, REQ-ORD-03, NFR-CONS-01](../../architecture/01-project-scope-and-requirements.md); [roadmap](../FEATURE_ROADMAP.md).
 - Actor/ngành: owner quản lý danh mục; manager, thu ngân và nhân viên đọc theo quyền backend hiện hành; F&B, bi-a, karaoke. Reviewer: người dùng. F02 và F03 VERIFIED theo xác nhận người dùng.
 - Phạm vi: danh mục sản phẩm/dịch vụ theo tenant; giá chuẩn, đơn vị, nhóm và trạng thái; lưu tên và giá tại thời điểm thêm dòng đơn, bảo toàn sau thay đổi. Chính sách giá theo giờ thuộc F06; UI bán hàng và vận hành F&B thuộc F07; không mở rộng các feature này.
@@ -21,7 +21,7 @@
 | F04-AC02 | Owner sửa thông tin, giá, trạng thái mặt hàng. | UI và DB thống nhất, còn sau reload. | UI → API → PostgreSQL riêng | NOT RUN |
 | F04-AC03 | Gửi dữ liệu thiếu, mã trùng, giá âm hoặc sai độ chính xác. | Server từ chối; UI giải thích; không tạo dữ liệu giả. | UI/API/DB | NOT RUN |
 | F04-AC04 | Manager/nhân viên đọc hoặc cố thay đổi; tenant khác thay ID. | Đọc theo quyền; thao tác trái quyền hoặc khác tenant bị từ chối. | UI + API security trên DB riêng | NOT RUN |
-| F04-AC05 | Tạo dòng đơn, sau đó đổi tên/giá danh mục. | Dòng cũ giữ snapshot tên và giá; dòng mới dùng giá tại thời điểm thêm; số tiền chính xác. | API + PostgreSQL, UI khi dependency khả dụng | NOT RUN |
+| F04-AC05 | Tạo dòng đơn, sau đó đổi tên/giá danh mục. | Dòng cũ giữ snapshot tên và giá; dòng mới dùng giá tại thời điểm thêm; số tiền chính xác. | API + PostgreSQL, UI khi dependency khả dụng | PARTIAL: API + DB pass; UI phụ thuộc F07 |
 | F04-AC06 | Ngừng mặt hàng hoặc API không khả dụng. | Trạng thái hiển thị đúng; lỗi rõ ràng, không tạo dữ liệu server giả. | UI/API/DB | NOT RUN |
 
 ## Lát cắt và xác minh
@@ -29,6 +29,8 @@
 Ưu tiên kiểm tra và hoàn thiện UI/API danh mục hiện có, phân quyền và xử lý lỗi; xác minh snapshot giá qua API và PostgreSQL test riêng. Đối chiếu dữ liệu cũ và mới, reload, tenant và quyền. Chỉ chạy test ghi trên database độc lập đã xác nhận. Bằng chứng và giới hạn phải ghi rõ trước khi yêu cầu người dùng nghiệm thu; không coi MockMvc hoặc test mock là E2E trình duyệt.
 
 ## Nhật ký
+
+03/12/2026: `OrderPostgresIntegrationTest` bổ sung đổi tên/giá và kiểm tra hai dòng qua API và PostgreSQL. Sau flush/clear, lệnh `mvnw.cmd -o -B -Dtest=OrderPostgresIntegrationTest test` exit 0: 1 pass, 0 fail/error/skip trên PostgreSQL test riêng, Flyway validation bật và V1–V15 áp dụng. Lần đầu lỗi JDBC không thấy dòng chưa flush; sửa bài test và chạy lại. Giá cũ 25000, giá mới 30000, tổng 105000; tên cũ/mới khớp DB. Container test tmpfs và log tạm đã xóa. Chưa có UI bán hàng F07, không coi MockMvc là browser E2E. Sonar CLI ECONNREFUSED; Graphify lỗi interpreter. Chờ REVIEW, không tự đánh dấu VERIFIED.
 
 02/12/2026: người dùng xác nhận toàn bộ checklist F04 đã gửi thông qua; yêu cầu phân biệt rõ nhãn và ghi chú trong form. Đã chỉnh CSS hướng dẫn trường, Node 22 `npm ci` và `npm run build` exit 0; chưa xác minh trực quan thay đổi mới. Kiểm tra SonarCloud tạm hoãn theo người dùng, CLI thiếu project; không suy ra browser snapshot bán hàng đã được kiểm chứng.
 

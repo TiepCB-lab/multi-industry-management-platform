@@ -1,5 +1,23 @@
 # Hiện trạng audit
 
+04/12: hồ sơ/tài khoản nhân viên được người dùng xác nhận VERIFIED; F13–F15 đang IMPLEMENT / VERIFY, chưa đủ điều kiện VERIFIED do đối soát KI-02 và KI-32 chưa đầy đủ. `/reports` được nối API thật; bằng chứng batch PostgreSQL riêng, test và giới hạn tại [Active Feature](ACTIVE_FEATURE.md). Không chạy ETL trên database đang sử dụng.
+
+Ngày 04/12: theo quyết định của người dùng, F05–F10 VERIFIED sau checklist giao diện và bằng chứng kiểm thử đã ghi. F11 đang VERIFY, chờ người dùng kiểm tra UI; PostgreSQL test độc lập 5/5 pass cho ConfigurationPostgresTest, FullFsmPostgresTest và IndustryResourcePostgresTest, container test tmpfs đã xóa. Sonar CLI chưa kết nối và KI-32 còn theo dõi.
+
+Ngày 03/12: người dùng cho phép tiếp tục [F06](features/F06-pricing-policies.md), và quay lại kiểm tra F05 phần bàn/phòng đang phục vụ sau F10. F05 chưa VERIFIED; không báo PASS mục UI chưa chạy. F06 đang AUDIT / SPECIFY / PLAN, chưa VERIFIED.
+
+Ngày 03/12: người dùng thông qua checklist F05 trừ mục bàn/phòng đang phục vụ và Xem phiên do UI phiên/đơn hàng chưa tích hợp; backend đã có test riêng nhưng chưa thay thế UI E2E. Hộp thoại thêm chi nhánh đã ngăn đóng khi bấm ngoài, frontend build và 8 test liên quan đạt; chưa kiểm tra browser với owner. F05 chưa VERIFIED.
+
+Ngày 03/12: F04 **VERIFIED theo xác nhận người dùng**; [F05 quản lý tài nguyên](features/F05-resource-management.md) là Active Feature, IMPLEMENT / VERIFY, chưa VERIFIED. Màn hình bàn/phòng đã ẩn thêm/sửa với staff/cashier theo quyền backend; frontend build và 16 test liên quan đạt, chưa coi SSR/mock là browser E2E. Bằng chứng F04 và dependency UI bán hàng F07 giữ nguyên giới hạn.
+
+Ngày 03/12: đã sửa cấu hình Graphify cục bộ để không phụ thuộc đường dẫn runtime phiên bản cũ của Codex; `graphify query` và `graphify update .` chạy thành công. Đồ thị code được làm mới; giới hạn trích xuất xem báo cáo Graphify cục bộ và KI-13.
+
+Ngày 03/12: F04 ở REVIEW, chưa VERIFIED. Test bổ sung xác nhận snapshot tên và giá cũ/mới qua MockMvc và PostgreSQL test riêng; UI bán hàng chờ F07, chưa chứng minh browser E2E. Người dùng đã thông qua checklist giao diện F04 đã gửi; Sonar từng file còn giới hạn. Xem [ACTIVE_FEATURE](ACTIVE_FEATURE.md) và [F04](features/F04-catalog-and-price-snapshot.md).
+
+Ngày 02/12: thay `JsonNode.asText()` deprecated bằng alias tương đương `asString()` trong backend và test; không sửa migration. PostgreSQL test riêng, Flyway validation bật: 16 test configuration/session/management/auth đạt, không skip; container test đã xóa. Sonar CLI không kết nối được nên chưa xác nhận Sonar từng file, Graphify vẫn lỗi interpreter. Các thay đổi frontend đang chờ quét cloud như bên dưới.
+
+Ngày 02/12: SonarCloud đã quét `main`, còn 6 Reliability, 0 Security và Quality Gate Failed; trong đó 1 finding V14 nghi false positive Oracle/PostgreSQL, 5 finding frontend đang xử lý trong working tree. Frontend Node 22 build và 15 test catalog/resource đạt; phân tích từng file qua CLI vẫn chưa kết nối project, chưa có kết quả quét cloud cho thay đổi mới. Hai cảnh báo phân tích Python liên quan phiên bản và phân loại test. Xem [known issues](KNOWN_ISSUES.md).
+
 Ngày 02/12: sửa một số findings SonarCloud trong working tree; đã kiểm tra build, 19 test frontend, proxy và backend non-root trên PostgreSQL test riêng. Backend chính đã build lại, health UP. SonarCloud chưa quét lại code mới; Sonar CLI/IDE chưa xác nhận phân tích từng file, migration V14 có cảnh báo dùng quy tắc Oracle cần triage (KI-23, KI-29). Không reset database, không đổi trạng thái issue trên cloud.
 
 ## Active Feature — F02
@@ -54,3 +72,12 @@ Ngày 30/11/2026; HEAD `8eca0c4`, working tree có thay đổi sẵn tại `.env
 - Docker server: `permission denied` truy cập named pipe; chưa khởi động container, migration, backend, proxy hay database riêng trong phiên. Không chạy test ghi database. Bằng chứng lịch sử README ngày 30/11 trên commit `6eac59d` V1–V12 không chứng minh V13 hoặc trạng thái hiện tại.
 - `graphify query` thất bại do CLI trỏ Python runtime cũ không tồn tại; có `graphify-out/graph.json`. Audit dùng đọc source và tìm kiếm trực tiếp, không coi đồ thị là hoàn chỉnh. Không cập nhật graph vì chỉ thay tài liệu điều phối, không đổi code.
 - [Regression 26/11](../architecture/10-testing-and-acceptance-strategy.md) báo 86/87 backend đạt trên DB riêng, batch thật lỗi; đó là kết quả lịch sử, không phải chạy lại. [UAT 19/11](../project-management/UAT-REPORT-WBS-7.2.md) ghi 100% nhưng không xóa được kết quả thất bại về sau. Xem [KNOWN_ISSUES](KNOWN_ISSUES.md).
+# Cập nhật 03/12/2026
+
+04/12: Giá thời gian mới tính tỷ lệ theo giây, bảng giá cũ cần owner sửa/lưu để chuyển; snapshot phiên đang mở giữ cách tính cũ. Đồng hồ hiển thị giây và F&B không có menu phiên; đã build lại backend. Chi tiết [Active Feature](ACTIVE_FEATURE.md).
+
+04/12: F08–F10 đang IMPLEMENT / VERIFY; UI thanh toán mô phỏng, phiên bi-a/karaoke đã nối API server và đang chờ nghiệm thu. Backend test trên PostgreSQL test riêng 11 pass; chưa có browser E2E. F05–F10 chưa VERIFIED. Chi tiết [Active Feature](ACTIVE_FEATURE.md).
+
+F07 là feature đang thực hiện theo yêu cầu người dùng: UI đơn F&B dùng server, tạo đơn và gọi món đã được nối; F08–F10 và browser E2E còn chờ. F05–F07 chưa VERIFIED, giao diện sẽ nghiệm thu chung sau F10. Xem [Active Feature](ACTIVE_FEATURE.md).
+
+Đã xóa bộ tài liệu UI handoff dùng một lần theo yêu cầu. F06 đang triển khai, chưa VERIFIED; người dùng muốn hoàn thành code F06–F10 trước khi nghiệm thu chung F05–F10. API/UI bảng giá và gán bàn/phòng đã được bổ sung; kiểm thử bước đầu và giới hạn tại [Active Feature](ACTIVE_FEATURE.md). Đã bổ sung API danh sách đơn theo chi nhánh và thay prototype đơn hàng cục bộ bằng trang chỉ đọc server; route đơn hàng/phiên vẫn chưa tích hợp, thao tác nghiệp vụ cần hoàn thành ở F07–F10.
