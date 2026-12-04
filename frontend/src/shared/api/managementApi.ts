@@ -3,6 +3,8 @@ import { apiClient } from './apiClient';
 import type { CurrentUser } from '@/modules/auth/authApi';
 export interface DashboardSummary { revenue: number; completed: number; occupied: number; resources: number; pending: number; fetchedAt: string }
 export interface PricingPolicy { id: string; name: string }
+export interface TimePricingPolicy extends PricingPolicy { unitDurationMinutes: number; minimumDurationMinutes: number; ratePerUnit: number; roundingMode: 'CEILING' | 'FLOOR' | 'HALF_UP' | 'PRORATED'; active: boolean }
+export type TimePricingInput = Omit<TimePricingPolicy, 'id' | 'active'>;
 export interface FsmRule { from: string; event: string; to: string }
 export interface ConfigurationData {
   enabledModules: Record<string, boolean>;
@@ -17,10 +19,13 @@ export type BranchInput = { code: string; name: string; address: string; phone: 
 export const getProfile = async () => (await apiClient.get<CurrentUser>('/auth/me')).data;
 export const getTenant = async (tenantId: string) => (await apiClient.get<{ name: string; industryType: string }>(`/tenants/${tenantId}`)).data;
 export const getBranches = async () => (await apiClient.get<Branch[]>('/branches')).data;
+export const getMyBranches = async () => (await apiClient.get<Array<Pick<Branch, 'id' | 'name'>>>('/branches/mine')).data;
 export const createBranch = async (data: BranchInput) => (await apiClient.post<Branch>('/branches', data)).data;
 export const updateBranch = async (id: string, data: BranchInput) => (await apiClient.put<Branch>(`/branches/${id}`, data)).data;
 export const getDashboard = async (branchId: string) => (await apiClient.get<DashboardSummary>('/analytics/dashboard', { params: { branchId } })).data;
 export const getPolicies = async () => (await apiClient.get<PricingPolicy[]>('/configurations/pricing-policies')).data;
+export const listTimePricingPolicies = async () => (await apiClient.get<TimePricingPolicy[]>('/pricing-policies')).data;
+export const saveTimePricingPolicy = async (data: TimePricingInput, id?: string) => (id ? await apiClient.put<TimePricingPolicy>(`/pricing-policies/${id}`, data) : await apiClient.post<TimePricingPolicy>('/pricing-policies', data)).data;
 export async function getActiveConfiguration(): Promise<Configuration | null> {
   try { return (await apiClient.get<Configuration>('/configurations/active')).data; }
   catch (error) {

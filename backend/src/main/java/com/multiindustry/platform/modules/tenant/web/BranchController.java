@@ -38,6 +38,15 @@ public class BranchController {
         return isOwner(context) ? result : result.stream().filter(branch -> context.isBranchAccessible(branch.getId())).toList();
     }
 
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER','CASHIER','STAFF')")
+    public List<BranchName> mine() {
+        TenantContext current = context();
+        return branches.list(current.tenantId()).stream().filter(branch -> current.isBranchAccessible(branch.getId()))
+                .map(branch -> new BranchName(branch.getId(), branch.getName())).toList();
+    }
+    public record BranchName(UUID id, String name) { }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
     public Branch get(@PathVariable UUID id) {

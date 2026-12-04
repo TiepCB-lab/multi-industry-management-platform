@@ -31,6 +31,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query(value = "SELECT ub.branch_id FROM user_branches ub JOIN branches b ON b.id = ub.branch_id WHERE ub.user_id = :userId AND b.tenant_id = :tenantId AND b.is_active = TRUE ORDER BY ub.branch_id", nativeQuery = true)
     List<UUID> findTenantBranchIds(@Param("userId") UUID userId, @Param("tenantId") UUID tenantId);
 
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM employee_profiles WHERE user_id=:userId AND tenant_id=:tenantId)", nativeQuery = true)
+    boolean hasEmployeeProfile(@Param("userId") UUID userId, @Param("tenantId") UUID tenantId);
+
     boolean existsByUsername(String username);
 
     List<User> findAllByTenantId(UUID tenantId);
