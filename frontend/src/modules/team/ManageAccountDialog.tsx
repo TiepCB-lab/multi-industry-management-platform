@@ -4,7 +4,7 @@ import { Button, Modal } from '@/shared/components/ui';
 import type { Branch } from '@/shared/api/managementApi';
 import type { Account } from './StaffAccountsPage';
 
-export function ManageAccountDialog({ account, branches, onClose, onUpdated }: Readonly<{ account: Account; branches: Branch[]; onClose: () => void; onUpdated: () => Promise<void> }>) {
+export function ManageAccountDialog({ account, branches, isOwner, onClose, onUpdated }: Readonly<{ account: Account; branches: Branch[]; isOwner: boolean; onClose: () => void; onUpdated: () => Promise<void> }>) {
   const [role, setRole] = useState(account.roles[0]);
   const [status, setStatus] = useState(account.status);
   const [branchIds, setBranchIds] = useState(account.branchIds);
@@ -28,9 +28,10 @@ export function ManageAccountDialog({ account, branches, onClose, onUpdated }: R
   };
   return <Modal title={`Quản lý ${account.fullName}`} description="Thay đổi vai trò, chi nhánh và trạng thái tài khoản." onClose={() => { if (!busy) onClose(); }}>
     <form className="stack" onSubmit={event => void save(event)}>
-      <label className="field"><span className="label">Vai trò</span><select className="select" value={role} onChange={e => setRole(e.target.value)}><option value="ROLE_STAFF">Nhân viên</option><option value="ROLE_BRANCH_MANAGER">Quản lý chi nhánh</option></select></label>
+      <label className="field"><span className="label">Vai trò</span><select className="select" disabled={account.linkedProfile} value={role} onChange={e => setRole(e.target.value)}>{account.roles.includes('ROLE_STAFF') && <option value="ROLE_STAFF">Nhân viên (tài khoản hiện có)</option>}<option value="ROLE_CASHIER">Thu ngân</option>{isOwner && <option value="ROLE_BRANCH_MANAGER">Quản lý chi nhánh</option>}</select></label>
       <label className="field"><span className="label">Trạng thái</span><select className="select" value={status} onChange={e => setStatus(e.target.value)}><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Ngừng hoạt động</option></select></label>
-      <fieldset className="field"><legend className="label">Chi nhánh được cấp</legend>{branches.filter(branch => branch.isActive).map(branch => <label key={branch.id}><input type="checkbox" checked={branchIds.includes(branch.id)} onChange={e => setBranchIds(e.target.checked ? [...branchIds, branch.id] : branchIds.filter(id => id !== branch.id))} /> {branch.name}</label>)}</fieldset>
+      <fieldset className="field" disabled={account.linkedProfile}><legend className="label">Chi nhánh được cấp</legend>{branches.filter(branch => branch.isActive).map(branch => <label key={branch.id}><input type="checkbox" checked={branchIds.includes(branch.id)} onChange={e => setBranchIds(e.target.checked ? [...branchIds, branch.id] : branchIds.filter(id => id !== branch.id))} /> {branch.name}</label>)}</fieldset>
+      {account.linkedProfile && <p className="muted">Đổi chi nhánh trong hồ sơ nhân viên. Vai trò của tài khoản đã liên kết chưa thể thay đổi tại đây.</p>}
       <Button type="submit" disabled={busy}>Lưu quyền và trạng thái</Button>
     </form>
     <form className="stack mt-5" autoComplete="off" onSubmit={event => void resetPassword(event)}>

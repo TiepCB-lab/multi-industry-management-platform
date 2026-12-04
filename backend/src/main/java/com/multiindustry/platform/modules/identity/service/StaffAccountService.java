@@ -3,6 +3,7 @@ package com.multiindustry.platform.modules.identity.service;
 import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.exception.DuplicateCodeException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
+import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.modules.identity.domain.User;
 import com.multiindustry.platform.modules.identity.repository.UserRepository;
 import com.multiindustry.platform.modules.tenant.repository.BranchRepository;
@@ -28,16 +29,20 @@ public class StaffAccountService {
     }
 
     @Transactional(readOnly = true)
-    public List<Account> list(UUID tenantId) {
-        return users.findAllByTenantId(tenantId).stream().map(this::response).toList();
+    public List<Account> list(TenantContext context) {
+        return users.findAllByTenantId(context.tenantId()).stream()
+                .filter(user -> owner(context) || manageable(context, user.getRoles(), user.getBranchIds()))
+                .map(this::response).toList();
     }
 
     @Transactional
-    public Account create(UUID tenantId, String username, String fullName, String password, String role, Set<UUID> branchIds) {
+    public Account create(TenantContext context, String username, String fullName, String password, String role, Set<UUID> branchIds) {
+        UUID tenantId = context.tenantId();
+        requireManagedScope(context, role, branchIds);
         String login = username.trim();
         String name = fullName.trim();
         if (!login.matches("[A-Za-z0-9._-]{3,100}") || name.isEmpty() || name.length() > 255 ||
-                !Set.of("ROLE_BRANCH_MANAGER", "ROLE_STAFF").contains(role) || branchIds.isEmpty()) {
+                !Set.of("ROLE_BRANCH_MANAGER", "ROLE_CASHIER").contains(role) || branchIds.isEmpty()) {
             throw new BusinessRuleException("Thông tin tài khoản không hợp lệ");
         }
         validatePassword(password);
@@ -54,9 +59,19 @@ public class StaffAccountService {
     }
 
     @Transactional
-    public Account update(UUID tenantId, UUID actorId, UUID userId, String role, String status, Set<UUID> branchIds) {
-        User user = editable(tenantId, actorId, userId);
-        if (!Set.of("ROLE_BRANCH_MANAGER", "ROLE_STAFF").contains(role) || !Set.of("ACTIVE", "INACTIVE").contains(status)) {
+    public Account update(TenantContext context, UUID userId, String role, String status, Set<UUID> branchIds) {
+        return update(context, userId, role, status, branchIds, false);
+    }
+
+    private Account update(TenantContext context, UUID userId, String role, String status, Set<UUID> branchIds, boolean fromProfile) {
+        UUID tenantId = context.tenantId();
+        User user = editable(context, userId);
+        requireManagedScope(context, role, branchIds);
+        if (users.hasEmployeeProfile(userId, tenantId) && (!user.getRoles().equals(Set.of(role)) || !fromProfile && !user.getBranchIds().equals(branchIds))) {
+            throw new BusinessRuleException("Tài khoản đã liên kết hồ sơ: thay đổi chi nhánh trong hồ sơ; không thể đổi vai trò tại đây");
+        }
+        if (!Set.of("ROLE_BRANCH_MANAGER", "ROLE_CASHIER", "ROLE_STAFF").contains(role) || !Set.of("ACTIVE", "INACTIVE").contains(status)
+                || ("ROLE_STAFF".equals(role) && !user.getRoles().contains("ROLE_STAFF"))) {
             throw new BusinessRuleException("Vai trò hoặc trạng thái không hợp lệ");
         }
         for (UUID id : branchIds) {
@@ -71,9 +86,15 @@ public class StaffAccountService {
     }
 
     @Transactional
-    public void resetPassword(UUID tenantId, UUID actorId, UUID userId, String newPassword) {
-        User user = editable(tenantId, actorId, userId);
+    public void resetPassword(TenantContext context, UUID userId, String newPassword) {
+        User user = editable(context, userId);
         setPassword(user, newPassword);
+    }
+
+    @Transactional
+    public void updateBranches(TenantContext context, UUID userId, Set<UUID> branchIds) {
+        User user = editable(context, userId);
+        update(context, userId, user.getRoles().iterator().next(), user.getStatus(), branchIds, true);
     }
 
     @Transactional
@@ -83,12 +104,22 @@ public class StaffAccountService {
         setPassword(user, newPassword);
     }
 
-    private User editable(UUID tenantId, UUID actorId, UUID userId) {
-        User user = users.findLockedByIdAndTenantId(userId, tenantId).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
-        if (actorId.equals(userId) || user.getRoles().size() != 1 || user.getRoles().stream().noneMatch(Set.of("ROLE_BRANCH_MANAGER", "ROLE_STAFF")::contains)) {
+    private User editable(TenantContext context, UUID userId) {
+        User user = users.findLockedByIdAndTenantId(userId, context.tenantId()).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+        if (context.userId().equals(userId) || user.getRoles().size() != 1 || user.getRoles().stream().noneMatch(Set.of("ROLE_BRANCH_MANAGER", "ROLE_CASHIER", "ROLE_STAFF")::contains)
+                || !owner(context) && !manageable(context, user.getRoles(), user.getBranchIds())) {
             throw new ResourceNotFoundException("Không tìm thấy tài khoản");
         }
         return user;
+    }
+
+    private static boolean owner(TenantContext context) { return context.hasRole("ROLE_BUSINESS_OWNER"); }
+    private static boolean manageable(TenantContext context, Set<String> roles, Set<UUID> branchIds) {
+        return context.hasRole("ROLE_BRANCH_MANAGER") && (roles.equals(Set.of("ROLE_STAFF")) || roles.equals(Set.of("ROLE_CASHIER"))) && !branchIds.isEmpty()
+                && context.branchIds() != null && context.branchIds().containsAll(branchIds);
+    }
+    private static void requireManagedScope(TenantContext context, String role, Set<UUID> branchIds) {
+        if (!owner(context) && !manageable(context, Set.of(role), branchIds)) throw new ResourceNotFoundException("Không tìm thấy tài khoản hoặc chi nhánh");
     }
 
     private void setPassword(User user, String password) {
@@ -106,8 +137,8 @@ public class StaffAccountService {
     }
 
     private Account response(User user) {
-        return new Account(user.getId(), user.getUsername(), user.getFullName(), user.getStatus(), Set.copyOf(user.getRoles()), Set.copyOf(users.findTenantBranchIds(user.getId(), user.getTenantId())));
+        return new Account(user.getId(), user.getUsername(), user.getFullName(), user.getStatus(), Set.copyOf(user.getRoles()), Set.copyOf(users.findTenantBranchIds(user.getId(), user.getTenantId())), users.hasEmployeeProfile(user.getId(), user.getTenantId()));
     }
 
-    public record Account(UUID id, String username, String fullName, String status, Set<String> roles, Set<UUID> branchIds) { }
+    public record Account(UUID id, String username, String fullName, String status, Set<String> roles, Set<UUID> branchIds, boolean linkedProfile) { }
 }
