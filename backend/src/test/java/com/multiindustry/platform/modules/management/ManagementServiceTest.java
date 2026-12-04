@@ -15,18 +15,21 @@ import java.math.BigDecimal;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 
 class ManagementServiceTest {
  final UUID tenant=UUID.randomUUID();
  @Test void tenantRejectsDuplicateCode() {
   TenantRepository repo=mock(TenantRepository.class); when(repo.existsByCode("A")).thenReturn(true);
-  assertThrows(DuplicateCodeException.class,()->new TenantService(repo).create(new TenantRequest(" A ","Business",IndustryType.FNB_RESTAURANT)));
+  TenantService service=new TenantService(repo);
+  TenantRequest request=new TenantRequest(" A ","Business",IndustryType.FNB_RESTAURANT);
+  assertThrows(DuplicateCodeException.class,()->service.create(request));
   verify(repo,never()).saveAndFlush(any());
  }
  @Test void tenantCannotBeCreatedWithAmbiguousLegacyIndustry() {
   TenantRepository repo=mock(TenantRepository.class);
-  assertThrows(BusinessRuleException.class,()->new TenantService(repo).create(new TenantRequest("LEGACY","Business",IndustryType.ENTERTAINMENT)));
+  TenantService service=new TenantService(repo);
+  TenantRequest request=new TenantRequest("LEGACY","Business",IndustryType.ENTERTAINMENT);
+  assertThrows(BusinessRuleException.class,()->service.create(request));
   verify(repo,never()).saveAndFlush(any());
  }
  @Test void branchRejectsDuplicateAndCrossTenantUpdate() {

@@ -10,7 +10,6 @@ import com.multiindustry.platform.common.security.JwtTokenProvider;
 import com.multiindustry.platform.common.security.SecurityConfig;
 import com.multiindustry.platform.modules.identity.domain.User;
 import com.multiindustry.platform.modules.resource.domain.OperationalResource;
-import com.multiindustry.platform.modules.resource.domain.ResourceStatus;
 import com.multiindustry.platform.modules.resource.domain.ResourceType;
 import com.multiindustry.platform.modules.resource.dto.ResourceRequest;
 import com.multiindustry.platform.modules.resource.service.IndustryResourcePolicy;
@@ -30,9 +29,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -42,6 +39,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = ResourceController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtAuthenticationEntryPoint.class, JwtTokenProvider.class, GlobalExceptionHandler.class})
 class ResourceApiTest {
+
+    private static final String AUTH_HEADER = "Authorization";
+    private static final String RESOURCES_PATH = "/api/v1/resources";
+    private static final String ROLE_BUSINESS_OWNER = "ROLE_BUSINESS_OWNER";
+    private static final String JSON_STATUS = "$.status";
 
     @MockitoBean com.multiindustry.platform.common.security.AuthenticatedSessionService sessions;
     @org.junit.jupiter.api.BeforeEach void currentUsers() { com.multiindustry.platform.common.SecurityTestFixtures.mockCurrentUser(sessions); }
@@ -83,9 +85,9 @@ class ResourceApiTest {
 
         when(resources.list(any(), eq(branchId))).thenReturn(List.of(table));
 
-        mvc.perform(get("/api/v1/resources")
+        mvc.perform(get(RESOURCES_PATH)
                         .param("branchId", branchId.toString())
-                        .header("Authorization", token("ROLE_STAFF")))
+                        .header(AUTH_HEADER, token("ROLE_STAFF")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].code").value("BAN-01"))
@@ -93,10 +95,10 @@ class ResourceApiTest {
                 .andExpect(jsonPath("$[0].resourceType").value("TABLE_FNB"));
 
         // Lọc theo resourceType không khớp trả về mảng rỗng
-        mvc.perform(get("/api/v1/resources")
+        mvc.perform(get(RESOURCES_PATH)
                         .param("branchId", branchId.toString())
                         .param("resourceType", "TABLE_BILLIARDS")
-                        .header("Authorization", token("ROLE_CASHIER")))
+                        .header(AUTH_HEADER, token("ROLE_CASHIER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
@@ -122,8 +124,8 @@ class ResourceApiTest {
                 }
                 """, branchId);
 
-        mvc.perform(post("/api/v1/resources")
-                        .header("Authorization", token("ROLE_BUSINESS_OWNER"))
+        mvc.perform(post(RESOURCES_PATH)
+                        .header(AUTH_HEADER, token(ROLE_BUSINESS_OWNER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated())
@@ -145,8 +147,8 @@ class ResourceApiTest {
                 }
                 """, branchId);
 
-        mvc.perform(post("/api/v1/resources")
-                        .header("Authorization", token("ROLE_STAFF"))
+        mvc.perform(post(RESOURCES_PATH)
+                        .header(AUTH_HEADER, token("ROLE_STAFF"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isForbidden());
@@ -166,13 +168,13 @@ class ResourceApiTest {
                 }
                 """, branchId);
 
-        mvc.perform(post("/api/v1/resources")
-                        .header("Authorization", token("ROLE_BUSINESS_OWNER"))
+        mvc.perform(post(RESOURCES_PATH)
+                        .header(AUTH_HEADER, token(ROLE_BUSINESS_OWNER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidPayload))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Lỗi xác thực dữ liệu"))
-                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath(JSON_STATUS).value(400))
                 .andExpect(jsonPath("$.invalidParams.code").exists())
                 .andExpect(jsonPath("$.invalidParams.capacity").exists());
     }
@@ -194,12 +196,12 @@ class ResourceApiTest {
                 }
                 """, branchId);
 
-        mvc.perform(post("/api/v1/resources")
-                        .header("Authorization", token("ROLE_BUSINESS_OWNER"))
+        mvc.perform(post(RESOURCES_PATH)
+                        .header(AUTH_HEADER, token(ROLE_BUSINESS_OWNER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath(JSON_STATUS).value(409))
                 .andExpect(jsonPath("$.detail").value("Mã bàn/phòng đã tồn tại trong chi nhánh"));
     }
 
@@ -222,23 +224,23 @@ class ResourceApiTest {
                 }
                 """, branchId);
 
-        mvc.perform(put("/api/v1/resources/" + resourceId)
-                        .header("Authorization", token("ROLE_BUSINESS_OWNER"))
+        mvc.perform(put(RESOURCES_PATH + "/" + resourceId)
+                        .header(AUTH_HEADER, token(ROLE_BUSINESS_OWNER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Chuyển đổi trạng thái không hợp lệ"))
-                .andExpect(jsonPath("$.status").value(409));
+                .andExpect(jsonPath(JSON_STATUS).value(409));
 
         // Xóa bàn đang phục vụ hoặc có lịch sử
         when(resources.get(any(), eq(resourceId)))
                 .thenThrow(new ResourceNotFoundException("Không tìm thấy bàn/phòng hoặc chi nhánh"));
 
-        mvc.perform(get("/api/v1/resources/" + resourceId)
-                        .header("Authorization", token("ROLE_BUSINESS_OWNER")))
+        mvc.perform(get(RESOURCES_PATH + "/" + resourceId)
+                        .header(AUTH_HEADER, token(ROLE_BUSINESS_OWNER)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Không tìm thấy tài nguyên"))
-                .andExpect(jsonPath("$.status").value(404));
+                .andExpect(jsonPath(JSON_STATUS).value(404));
     }
 }
 

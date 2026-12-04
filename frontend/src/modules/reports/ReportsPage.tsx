@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -17,8 +18,10 @@ import {
   CheckCircle2,
   Layers,
 } from 'lucide-react';
+import { useAuth } from '@/modules/auth/AuthContext';
+import { getBranches, getProfile } from '@/shared/api/managementApi';
 import { Badge, Button, EmptyState, PageHeader, StatCard } from '@/shared/components/ui';
-import { money, useWorkspace } from '@/shared/store/workspace';
+import { money } from '@/shared/store/workspace';
 import {
   reportsApi,
   type DailyRevenueDto,
@@ -642,13 +645,34 @@ function BranchComparisonTable({ branches, currentBranchId, days }: Readonly<Bra
 // ---------------------------------------------------------
 
 export function ReportsPage() {
-  const { state, branchId, branch, notify } = useWorkspace();
+  const { session } = useAuth();
+  const profile = useQuery({
+    queryKey: ['profile', session?.tenantId, session?.username],
+    queryFn: getProfile,
+    enabled: !!session,
+  });
+  const canView = profile.data?.roles?.some((role) => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role)) ?? false;
+  const branchId = session?.activeBranchId ?? '';
+  const branchesQuery = useQuery({
+    queryKey: ['branches', session?.tenantId],
+    queryFn: getBranches,
+    enabled: !!session && canView,
+  });
+  const accessibleBranches = useMemo(() => {
+    const allowedIds = new Set(session?.branchIds ?? []);
+    const list = branchesQuery.data ?? [];
+    return allowedIds.size > 0 ? list.filter((item) => allowedIds.has(item.id)) : list;
+  }, [branchesQuery.data, session?.branchIds]);
+  const currentBranch = accessibleBranches.find((item) => item.id === branchId);
+  const branchName = currentBranch?.name ?? (branchId ? `Chi nhánh (${branchId.slice(0, 8)})` : 'Chi nhánh hiện tại');
+
   const [days, setDays] = useState(7);
   const [comparisonId, setComparisonId] = useState('');
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   // Trạng thái dữ liệu từ API Data Mart
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -660,7 +684,13 @@ export function ReportsPage() {
   const [branchesSummary, setBranchesSummary] = useState<BranchSummaryDto[]>([]);
   const [batchInfo, setBatchInfo] = useState<LatestBatchInfoDto | null>(null);
 
-  const comparedBranch = state.branches.find((item) => item.id === comparisonId && item.id !== branchId);
+  const comparedBranch = accessibleBranches.find((item) => item.id === comparisonId && item.id !== branchId);
+
+  useEffect(() => {
+    if (comparisonId && (comparisonId === branchId || !accessibleBranches.some((item) => item.id === comparisonId))) {
+      setComparisonId('');
+    }
+  }, [accessibleBranches, branchId, comparisonId]);
 
   // Tính toán các mốc ngày (UTC/local)
   const dateRanges = useMemo(() => {
@@ -687,6 +717,12 @@ export function ReportsPage() {
   // Tải dữ liệu từ Data Mart qua REST API
   const loadReports = useCallback(
     async (isManualRefresh = false) => {
+      if (!canView || !branchId) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
       if (isManualRefresh) {
         setRefreshing(true);
       } else {
@@ -732,7 +768,7 @@ export function ReportsPage() {
         setRefreshing(false);
       }
     },
-    [branchId, comparisonId, dateRanges]
+    [branchId, canView, comparisonId, dateRanges]
   );
 
   useEffect(() => {
@@ -778,7 +814,7 @@ export function ReportsPage() {
       : 0;
 
     // So sánh chi nhánh: ghép giữa nhánh hiện tại và danh sách từ API
-    const fallbackBranches: BranchSummaryDto[] = state.branches.map((b) => ({
+    const fallbackBranches: BranchSummaryDto[] = accessibleBranches.map((b) => ({
       branchId: b.id,
       branchName: b.name,
       totalRevenue: b.id === branchId ? total : 0,
@@ -800,7 +836,7 @@ export function ReportsPage() {
       occupancy,
       branches,
     };
-  }, [dateRanges, days, dailyData, comparisonDailyData, previousDailyData, utilization, branchesSummary, state.branches, branchId]);
+  }, [dateRanges, days, dailyData, comparisonDailyData, previousDailyData, utilization, branchesSummary, accessibleBranches, branchId]);
 
   // Cấu hình biểu đồ SVG doanh thu
   const chartMax = useMemo(() => {
@@ -841,7 +877,7 @@ export function ReportsPage() {
       : 'Chưa có mẻ hoàn tất';
 
     const rows: (string | number)[][] = [
-      ['Chi nhánh', branch.name],
+      ['Chi nhánh', branchName],
       ['Nguồn dữ liệu', 'Data Mart (Schema: analytics) — Nạp từ Python Batch ETL'],
       ['Khoảng thời gian', `${dateRanges.startDate} đến ${dateRanges.endDate}`],
       ['Mẻ ETL gần nhất', lastEtlTime],
@@ -879,74 +915,20 @@ export function ReportsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `data-mart-bao-cao-${branch.name.replace(/\s+/g, '_')}-${dateRanges.startDate}-${dateRanges.endDate}.csv`;
+    link.download = `data-mart-bao-cao-${branchName.replace(/\s+/g, '_')}-${dateRanges.startDate}-${dateRanges.endDate}.csv`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-    notify('Đã xuất báo cáo CSV từ Data Mart thành công.');
+    setExportNotice('Đã xuất báo cáo CSV từ Data Mart thành công.');
   }
 
-  return (
-    <div className="stack reports-page">
-      <PageHeader
-        eyebrow="KHO DỮ LIỆU PHÂN TÍCH (DATA MART)"
-        title="Báo cáo & phân tích"
-        description={`Truy vấn trực tiếp từ schema analytics để theo dõi doanh thu và hiệu quả vận hành tại ${branch.name}.`}
-        actions={
-          <div className="inline gap-2">
-            <Button variant="secondary" onClick={() => loadReports(true)} disabled={loading || refreshing}>
-              <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> Tải lại
-            </Button>
-            <Button variant="primary" onClick={exportReport} disabled={loading}>
-              <Download size={15} /> Xuất CSV
-            </Button>
-          </div>
-        }
-      />
+  const headerDescription =
+    canView && branchId
+      ? `Truy vấn trực tiếp từ schema analytics để theo dõi doanh thu và hiệu quả vận hành tại ${branchName}.`
+      : 'Truy vấn trực tiếp từ schema analytics để theo dõi doanh thu và hiệu quả vận hành của chi nhánh.';
 
-      {/* Thông tin mẻ ETL và bộ lọc thời gian */}
-      <div className="toolbar flex-wrap justify-between gap-3">
-        <div className="inline flex-wrap gap-2">
-          <div className="filters" aria-label="Khoảng thời gian báo cáo">
-            {[7, 14, 30].map((value) => (
-              <button
-                key={value}
-                className={`filter-button ${days === value ? 'active' : ''}`}
-                onClick={() => {
-                  setDays(value);
-                  setHoveredDay(null);
-                }}
-                aria-pressed={days === value}
-              >
-                {value} ngày
-              </button>
-            ))}
-          </div>
-          <span className="inline gap-2 text-xs text-slate-500">
-            <CalendarDays size={15} /> {dateLabel(report.start)} – {dateLabel(dateRanges.today)}/
-            {dateRanges.today.getFullYear()}
-          </span>
-        </div>
-
-        <div className="inline flex-wrap gap-2 text-xs">
-          <BatchStatusBadge batchInfo={batchInfo} />
-        </div>
-      </div>
-
-      {/* Cảnh báo lỗi nếu có */}
-      {error && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
-          <div className="inline gap-2">
-            <AlertCircle size={16} className="shrink-0 text-red-600" />
-            <span>Không thể tải dữ liệu báo cáo: {error}</span>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => loadReports(true)}>
-            Thử lại
-          </Button>
-        </div>
-      )}
-
-      {/* Skeleton Loading khi đang fetch */}
-      {loading ? (
+  const renderReportContent = () => {
+    if (loading) {
+      return (
         <div className="panel flex min-h-64 items-center justify-center p-12 text-slate-400">
           <div className="flex flex-col items-center gap-3">
             <Loader2 size={32} className="animate-spin text-emerald-600" />
@@ -954,69 +936,159 @@ export function ReportsPage() {
             <p className="text-xs text-slate-400">Schema analytics · Read-only cách ly OLTP</p>
           </div>
         </div>
+      );
+    }
+
+    const periodTrendIcon =
+      report.total >= report.previousTotal ? (
+        <ArrowUpRight size={14} className="text-emerald-500" />
       ) : (
-        <>
-          {/* Lưới các thẻ chỉ số chính */}
-          <MetricCardsGrid
-            total={report.total}
-            previousTotal={report.previousTotal}
-            totalCount={report.totalCount}
-            previousCount={report.previousCount}
-            occupancy={report.occupancy}
-            hasUtilization={utilization.length > 0}
-          />
+        <ArrowDownRight size={14} className="text-amber-500" />
+      );
 
-          {/* Biểu đồ xu hướng và Cơ cấu doanh thu */}
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <RevenueTrendChart
-              daily={report.daily}
-              chartMax={chartMax}
-              days={days}
-              selectedIndex={selectedIndex}
-              onHoverIndex={setHoveredDay}
-              branchName={branch.name}
-              comparedBranch={comparedBranch}
-              allBranches={state.branches}
-              currentBranchId={branchId}
-              comparisonId={comparisonId}
-              onSelectComparison={setComparisonId}
-              totalRevenue={report.total}
-            />
+    return (
+      <>
+        <MetricCardsGrid
+          total={report.total}
+          previousTotal={report.previousTotal}
+          totalCount={report.totalCount}
+          previousCount={report.previousCount}
+          occupancy={report.occupancy}
+          hasUtilization={utilization.length > 0}
+        />
 
-            <RevenueStructureDonut segments={revenueSegments} totalRevenue={report.total} />
-          </div>
-
-          {/* Lưới 2 cột: Top sản phẩm bán chạy & Hiệu suất sử dụng bàn/phòng */}
-          <div className="grid gap-5 xl:grid-cols-2">
-            <TopProductsTable products={topProducts} />
-            <ResourceUtilizationList utilization={utilization} />
-          </div>
-
-          {/* Bảng so sánh doanh thu chi nhánh */}
-          <BranchComparisonTable
-            branches={report.branches}
-            currentBranchId={branchId}
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <RevenueTrendChart
+            daily={report.daily}
+            chartMax={chartMax}
             days={days}
+            selectedIndex={selectedIndex}
+            onHoverIndex={setHoveredDay}
+            branchName={branchName}
+            comparedBranch={comparedBranch}
+            allBranches={accessibleBranches}
+            currentBranchId={branchId}
+            comparisonId={comparisonId}
+            onSelectComparison={setComparisonId}
+            totalRevenue={report.total}
           />
 
-          {/* Footer thông tin phạm vi và tính toàn vẹn */}
-          <div className="flex flex-wrap items-start gap-3 rounded-xl border border-dashed border-slate-200 bg-white/50 px-4 py-3 text-xs leading-relaxed text-slate-500">
-            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
-            <div className="flex-1">
-              <span className="font-medium text-slate-700">Kiến trúc kho dữ liệu Data Mart:</span> Báo cáo được truy
-              vấn trực tiếp từ schema <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-slate-600">analytics</code>,
-              được nạp tự động qua mẻ Python Batch ETL và kiểm duyệt qua Cổng chất lượng dữ liệu (Data Quality Gate).
-              Đảm bảo cách ly tuyệt đối với hiệu năng giao dịch OLTP trực tiếp.
-            </div>
-            <span className="inline gap-1.5 text-slate-400">
-              {report.total >= report.previousTotal ? (
-                <ArrowUpRight size={14} className="text-emerald-500" />
-              ) : (
-                <ArrowDownRight size={14} className="text-amber-500" />
-              )}
-              Kỳ trước: {money(report.previousTotal)}
-            </span>
+          <RevenueStructureDonut segments={revenueSegments} totalRevenue={report.total} />
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-2">
+          <TopProductsTable products={topProducts} />
+          <ResourceUtilizationList utilization={utilization} />
+        </div>
+
+        <BranchComparisonTable branches={report.branches} currentBranchId={branchId} days={days} />
+
+        <div className="flex flex-wrap items-start gap-3 rounded-xl border border-dashed border-slate-200 bg-white/50 px-4 py-3 text-xs leading-relaxed text-slate-500">
+          <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
+          <div className="flex-1">
+            <span className="font-medium text-slate-700">Kiến trúc kho dữ liệu Data Mart:</span> Báo cáo được truy
+            vấn trực tiếp từ schema{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-slate-600">analytics</code>, được nạp tự
+            động qua mẻ Python Batch ETL và kiểm duyệt qua Cổng chất lượng dữ liệu (Data Quality Gate). Đảm bảo cách ly
+            tuyệt đối với hiệu năng giao dịch OLTP trực tiếp.
           </div>
+          <span className="inline gap-1.5 text-slate-400">
+            {periodTrendIcon}
+            Kỳ trước: {money(report.previousTotal)}
+          </span>
+        </div>
+      </>
+    );
+  };
+
+  return (
+    <div className="stack reports-page">
+      <PageHeader
+        eyebrow="KHO DỮ LIỆU PHÂN TÍCH (DATA MART)"
+        title="Báo cáo & phân tích"
+        description={headerDescription}
+        actions={
+          canView && branchId ? (
+            <div className="inline gap-2">
+              <Button variant="secondary" onClick={() => loadReports(true)} disabled={loading || refreshing}>
+                <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> Tải lại
+              </Button>
+              <Button variant="primary" onClick={exportReport} disabled={loading}>
+                <Download size={15} /> Xuất CSV
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
+
+      {profile.isPending && <output className="panel block p-6">Đang kiểm tra quyền truy cập…</output>}
+      {profile.isError && (
+        <div role="alert" className="panel flex items-center justify-between gap-3 p-6">
+          <span>Không thể kiểm tra quyền: {profile.error.message}</span>
+          <Button variant="secondary" onClick={() => void profile.refetch()}>
+            Thử lại
+          </Button>
+        </div>
+      )}
+      {profile.isSuccess && !canView && (
+        <p className="panel p-6">Báo cáo &amp; phân tích doanh thu chỉ dành cho chủ doanh nghiệp và quản lý chi nhánh.</p>
+      )}
+      {canView && !branchId && (
+        <p className="panel p-6">Tài khoản chưa được cấp quyền cho chi nhánh nào.</p>
+      )}
+
+      {exportNotice && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+          <span>{exportNotice}</span>
+          <button type="button" className="font-medium underline" onClick={() => setExportNotice(null)}>
+            Đóng
+          </button>
+        </div>
+      )}
+
+      {canView && branchId && (
+        <>
+          <div className="toolbar flex-wrap justify-between gap-3">
+            <div className="inline flex-wrap gap-2">
+              <div className="filters" aria-label="Khoảng thời gian báo cáo">
+                {[7, 14, 30].map((value) => (
+                  <button
+                    key={value}
+                    className={`filter-button ${days === value ? 'active' : ''}`}
+                    onClick={() => {
+                      setDays(value);
+                      setHoveredDay(null);
+                    }}
+                    aria-pressed={days === value}
+                  >
+                    {value} ngày
+                  </button>
+                ))}
+              </div>
+              <span className="inline gap-2 text-xs text-slate-500">
+                <CalendarDays size={15} /> {dateLabel(report.start)} – {dateLabel(dateRanges.today)}/
+                {dateRanges.today.getFullYear()}
+              </span>
+            </div>
+
+            <div className="inline flex-wrap gap-2 text-xs">
+              <BatchStatusBadge batchInfo={batchInfo} />
+            </div>
+          </div>
+
+          {error && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
+              <div className="inline gap-2">
+                <AlertCircle size={16} className="shrink-0 text-red-600" />
+                <span>Không thể tải dữ liệu báo cáo: {error}</span>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => loadReports(true)}>
+                Thử lại
+              </Button>
+            </div>
+          )}
+
+          {renderReportContent()}
         </>
       )}
     </div>

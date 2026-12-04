@@ -36,6 +36,15 @@ public class OrderController {
         return response(orders.createSale(context, branch, request.resourceId()));
     }
 
+    @GetMapping
+    public List<OrderResponse> list(
+            @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) OrderStatus status) {
+        return orders.listOrders(context(), branchId, status).stream()
+                .map(OrderController::response)
+                .toList();
+    }
+
     @GetMapping("/{id}")
     public OrderResponse get(@PathVariable UUID id) { return response(orders.get(context(), id)); }
 
