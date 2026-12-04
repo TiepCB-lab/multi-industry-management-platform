@@ -74,12 +74,31 @@ test('resource page reads only the currently selected branch cache', async () =>
 test('resource labels follow the industry returned by the server', async () => {
   for (const [type, noun] of [['TABLE_FNB', 'bàn'], ['TABLE_BILLIARDS', 'bàn'], ['ROOM_KARAOKE', 'phòng']]) {
     const html = await renderPage('resources', 'branch-a', client => {
+      client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: ['ROLE_BUSINESS_OWNER'] });
       client.setQueryData(['allowed-resource-type', 'tenant-a'], type);
       client.setQueryData(['resources', 'tenant-a', 'branch-a'], []);
     });
     assert.match(html, new RegExp(`Quản lý ${noun}`));
     assert.match(html, new RegExp(`Thêm ${noun}`));
     assert.match(html, new RegExp(`Chi nhánh chưa có ${noun}`));
+  }
+});
+
+test('resource management actions follow current role', async () => {
+  const seed = role => client => {
+    client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: [role] });
+    client.setQueryData(['allowed-resource-type', 'tenant-a'], 'TABLE_FNB');
+    client.setQueryData(['resources', 'tenant-a', 'branch-a'], [{ id: 'a', code: 'A', name: 'Bàn A', resourceType: 'TABLE_FNB', capacity: 4, status: 'AVAILABLE' }]);
+  };
+  for (const role of ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER']) {
+    const html = await renderPage('resources', 'branch-a', seed(role));
+    assert.match(html, /Thêm bàn/);
+    assert.match(html, /> Sửa</);
+  }
+  for (const role of ['ROLE_STAFF', 'ROLE_CASHIER']) {
+    const html = await renderPage('resources', 'branch-a', seed(role));
+    assert.match(html, /Bàn A/);
+    assert.doesNotMatch(html, /Thêm bàn|> Sửa</);
   }
 });
 

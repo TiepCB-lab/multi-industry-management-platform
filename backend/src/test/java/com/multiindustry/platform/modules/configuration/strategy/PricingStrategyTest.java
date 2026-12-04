@@ -45,6 +45,16 @@ class PricingStrategyTest {
     }
 
     @Test
+    void proratesActualSecondsAndRoundsOnlyTheMoney() {
+        PricingPolicy hourly = policy(RoundingModeType.PRORATED, 0);
+        assertEquals(new BigDecimal("5000.00"), timePricing.calculate(new TimeWindow(START, START.plusMinutes(5)), hourly).amount());
+        assertEquals(new BigDecimal("30000.00"), timePricing.calculate(new TimeWindow(START, START.plusMinutes(30)), hourly).amount());
+        assertEquals(new BigDecimal("60000.00"), timePricing.calculate(new TimeWindow(START, START.plusHours(1)), hourly).amount());
+        assertEquals(new BigDecimal("16.67"), timePricing.calculate(new TimeWindow(START, START.plusSeconds(1)), hourly).amount());
+        assertEquals(new BigDecimal("0.00"), timePricing.calculate(new TimeWindow(START, START), hourly).amount());
+    }
+
+    @Test
     void usesWholeElapsedMinutesAndExactDecimalRates() {
         PricingPolicy policy = policy(RoundingModeType.CEILING, 0);
         policy.setRatePerUnit(new BigDecimal("12.34"));

@@ -39,7 +39,7 @@ class ManagementPostgresIntegrationTest {
  String tenantBody(String code) { return "{\"code\":\""+code+"\",\"name\":\"Test\",\"industryType\":\"FNB_RESTAURANT\"}"; }
  String branchBody(String code) { return "{\"code\":\""+code+"\",\"name\":\"Branch\",\"isActive\":true}"; }
  String itemBody(String code, String price, String name) { return "{\"code\":\""+code+"\",\"name\":\""+name+"\",\"category\":\"Drink\",\"unit\":\"cup\",\"basePrice\":"+price+",\"itemType\":\"PRODUCT\",\"isActive\":true}"; }
- String id(String body) { return json.readTree(body).get("id").asText(); }
+ String id(String body) { return json.readTree(body).get("id").asString(); }
  @Test void permanentCatalogDeletionEnforcesScopeAndPreservesOrders() throws Exception {
   UUID tenant=UUID.randomUUID(), otherTenant=UUID.randomUUID(), branch=UUID.randomUUID();
   jdbc.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'FNB_RESTAURANT','ACTIVE')",tenant,tenant.toString(),"Catalog test");

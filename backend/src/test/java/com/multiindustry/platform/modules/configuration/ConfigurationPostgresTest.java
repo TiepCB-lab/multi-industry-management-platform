@@ -61,13 +61,13 @@ class ConfigurationPostgresTest {
         String v1 = createDraft(owner, "v1.0", oldRules);
         mvc.perform(post("/api/v1/configurations/" + v1 + "/activate").header("Authorization", owner)).andExpect(status().isOk());
         String opened = mvc.perform(post("/api/v1/sessions/start").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\"}"))
+                .content("{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\",\"pricingPolicyId\":\"" + policy + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String session = json.readTree(opened).get("id").asText();
-        String oldSession = start(owner, branch, oldResource);
+        String session = json.readTree(opened).get("id").asString();
+        String oldSession = start(owner, branch, oldResource, policy);
         String v2 = createDraft(owner, "v2.0", rules(policy, false));
         mvc.perform(post("/api/v1/configurations/" + v2 + "/activate").header("Authorization", owner)).andExpect(status().isOk());
-        String newSession = start(owner, branch, newResource);
+        String newSession = start(owner, branch, newResource, policy);
         mvc.perform(post("/api/v1/sessions/" + oldSession + "/cancel").header("Authorization", owner)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/sessions/" + newSession + "/cancel").header("Authorization", owner)).andExpect(status().isConflict());
         db.update("update pricing_policies set rate_per_unit=99000 where id=?", policy);
@@ -114,18 +114,18 @@ class ConfigurationPostgresTest {
         return "Bearer " + tokens.generateToken(user);
     }
 
-    private String start(String auth, UUID branch, UUID resource) throws Exception {
+    private String start(String auth, UUID branch, UUID resource, UUID policy) throws Exception {
         String result = mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\"}"))
+                .content("{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\",\"pricingPolicyId\":\"" + policy + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return json.readTree(result).get("id").asText();
+        return json.readTree(result).get("id").asString();
     }
 
     private String createDraft(String auth, String version, String data) throws Exception {
         String result = mvc.perform(post("/api/v1/configurations/drafts").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content(draft(version, data))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DRAFT"))
                 .andReturn().getResponse().getContentAsString();
-        return json.readTree(result).get("id").asText();
+        return json.readTree(result).get("id").asString();
     }
 
     private String draft(String version, String data) { return "{\"version\":\"" + version + "\",\"schemaData\":" + data + "}"; }

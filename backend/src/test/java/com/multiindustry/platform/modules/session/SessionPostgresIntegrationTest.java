@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.multiindustry.platform.common.security.JwtTokenProvider;
 import com.multiindustry.platform.modules.identity.domain.User;
 import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -49,6 +50,42 @@ class SessionPostgresIntegrationTest {
     }
 
     @Test
+    void proratedSnapshotUsesActualSecondsAfterPolicyChanges() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), resource = UUID.randomUUID(), policy = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "P" + tenant, "Test", "ENTERTAINMENT_KARAOKE", "ACTIVE");
+        db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", branch, tenant, "HQ", "HQ");
+        db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,0,60000,'PRORATED',true)", policy, tenant, "Giá giờ");
+        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'ROOM_KARAOKE',4,'AVAILABLE',0,?)", resource, tenant, branch, "P1", "Phòng", policy);
+        db.update("update operational_resources set pricing_policy_id=null where id=?", resource);
+        UUID otherTenant = UUID.randomUUID(), otherPolicy = UUID.randomUUID(), inactivePolicy = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", otherTenant, "P" + otherTenant, "Other", "ENTERTAINMENT_KARAOKE", "ACTIVE");
+        db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,0,60000,'PRORATED',true)", otherPolicy, otherTenant, "Khác");
+        db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,0,60000,'PRORATED',false)", inactivePolicy, tenant, "Ngừng");
+        String auth = token(tenant, Set.of(branch));
+        String body = "{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\",\"pricingPolicyId\":\"" + policy + "\"}";
+        mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resourceId\":\"" + resource + "\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace(policy.toString(), UUID.randomUUID().toString()))).andExpect(status().isBadRequest());
+        for (UUID invalidPolicy : List.of(otherPolicy, inactivePolicy)) {
+            mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                    .content(body.replace(policy.toString(), invalidPolicy.toString()))).andExpect(status().isBadRequest());
+        }
+        String created = mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID sessionId = UUID.fromString(json.readTree(created).get("id").asString());
+        UUID orderId = UUID.fromString(json.readTree(created).get("orderId").asString());
+        db.update("update sessions set start_time=date_trunc('second',now()) - interval '5 minutes' where id=?", sessionId);
+        db.update("update pricing_policies set rate_per_unit=120000,rounding_mode='CEILING' where id=?", policy);
+        String ended = mvc.perform(post("/api/v1/sessions/" + sessionId + "/end").header("Authorization", auth))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Long actualSeconds = db.queryForObject("select floor(extract(epoch from (end_time-start_time)))::bigint from sessions where id=?", Long.class, sessionId);
+        assertEquals(actualSeconds.longValue(), json.readTree(ended).get("elapsedSeconds").asLong());
+        var expected = db.queryForObject("select round(60000 * floor(extract(epoch from (end_time-start_time))) / 3600,2) from sessions where id=?", java.math.BigDecimal.class, sessionId);
+        assertEquals(0, expected.compareTo(db.queryForObject("select time_charge from orders where id=?", java.math.BigDecimal.class, orderId)));
+    }
+
+    @Test
     void opensAtomicallyUsesSnapshotAndSerializesEndAndCancel() throws Exception {
         UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), resource = UUID.randomUUID(), policy = UUID.randomUUID();
         db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "T" + tenant, "Test", "ENTERTAINMENT_BILLIARDS", "ACTIVE");
@@ -56,7 +93,7 @@ class SessionPostgresIntegrationTest {
         db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,15,60000,'CEILING',true)", policy, tenant, "Giá \"cuối tuần\"");
         db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'TABLE_BILLIARDS',4,'AVAILABLE',0,?)", resource, tenant, branch, "B1", "Bàn", policy);
         String auth = token(tenant, Set.of(branch));
-        String startBody = "{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\"}";
+        String startBody = "{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\",\"pricingPolicyId\":\"" + policy + "\"}";
 
         db.execute("alter table orders add constraint test_session_rollback check (tenant_id <> '" + tenant + "'::uuid or order_number not like 'ORD-%')");
         mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(startBody))
@@ -67,8 +104,8 @@ class SessionPostgresIntegrationTest {
 
         String created = mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(startBody))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE")).andReturn().getResponse().getContentAsString();
-        String sessionId = json.readTree(created).get("id").asText();
-        String orderId = json.readTree(created).get("orderId").asText();
+        String sessionId = json.readTree(created).get("id").asString();
+        String orderId = json.readTree(created).get("orderId").asString();
         assertEquals(1, db.queryForObject("select count(*) from orders where id=? and session_id=?", Integer.class, UUID.fromString(orderId), UUID.fromString(sessionId)));
         mvc.perform(get("/api/v1/sessions/" + sessionId).header("Authorization", token(tenant, Set.of()))) .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/sessions/" + sessionId).header("Authorization", token(UUID.randomUUID(), Set.of(branch)))
@@ -95,16 +132,16 @@ class SessionPostgresIntegrationTest {
         UUID secondResource = UUID.randomUUID();
         db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'TABLE_BILLIARDS',4,'AVAILABLE',0,?)", secondResource, tenant, branch, "B2", "Bàn 2", policy);
         String second = mvc.perform(post("/api/v1/sessions/start").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"resourceId\":\"" + secondResource + "\",\"branchId\":\"" + branch + "\"}"))
+                .content("{\"resourceId\":\"" + secondResource + "\",\"branchId\":\"" + branch + "\",\"pricingPolicyId\":\"" + policy + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String secondSession = json.readTree(second).get("id").asText();
-        String secondOrder = json.readTree(second).get("orderId").asText();
+        String secondSession = json.readTree(second).get("id").asString();
+        String secondOrder = json.readTree(second).get("orderId").asString();
         UUID product = UUID.randomUUID();
         db.update("insert into catalog_items(id,tenant_id,code,name,category,unit,base_price,item_type,is_active) values (?,?,?,?,?,?,?,'PRODUCT',true)", product, tenant, "C1", "Nước", "Drink", "cup", 25000);
         String added = mvc.perform(post("/api/v1/orders/" + secondOrder + "/items").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"catalogItemId\":\"" + product + "\",\"quantity\":1}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String itemId = json.readTree(added).get("items").get(0).get("id").asText();
+        String itemId = json.readTree(added).get("items").get(0).get("id").asString();
         mvc.perform(post("/api/v1/sessions/" + secondSession + "/cancel").header("Authorization", auth)).andExpect(status().isConflict());
         mvc.perform(delete("/api/v1/orders/" + secondOrder + "/items/" + itemId).header("Authorization", auth)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/sessions/" + secondSession + "/cancel").header("Authorization", auth))

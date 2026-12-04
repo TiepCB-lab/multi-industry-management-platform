@@ -41,9 +41,36 @@ class ResourcePostgresIntegrationTest {
         com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(jdbc, user);
         return "Bearer " + tokens.generateToken(user);
     }
-    String id(String body) { return json.readTree(body).get("id").asText(); }
+    String id(String body) { return json.readTree(body).get("id").asString(); }
     String body(UUID branch, String code, String type, int capacity, String status) {
         return "{\"branchId\":\"" + branch + "\",\"code\":\"" + code + "\",\"name\":\"Room\",\"resourceType\":\"" + type + "\",\"capacity\":" + capacity + ",\"status\":\"" + status + "\"}";
+    }
+    @Test void pricingPolicyManagementAndResourceAssignmentAreTenantScoped() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        UUID tenant = jdbc.queryForObject("insert into tenants(code,name,industry_type) values (?, 'A', 'ENTERTAINMENT_BILLIARDS') returning id", UUID.class, "pa" + suffix);
+        UUID otherTenant = jdbc.queryForObject("insert into tenants(code,name,industry_type) values (?, 'B', 'ENTERTAINMENT_BILLIARDS') returning id", UUID.class, "pb" + suffix);
+        UUID branch = jdbc.queryForObject("insert into branches(tenant_id,code,name) values (?, 'A', 'A') returning id", UUID.class, tenant);
+        UUID otherBranch = jdbc.queryForObject("insert into branches(tenant_id,code,name) values (?, 'B', 'B') returning id", UUID.class, otherTenant);
+        String owner = token(tenant, "ROLE_BUSINESS_OWNER", Set.of(branch));
+        String staff = token(tenant, "ROLE_STAFF", Set.of(branch));
+        String outsider = token(otherTenant, "ROLE_BUSINESS_OWNER", Set.of(otherBranch));
+        String payload = "{\"name\":\"Giá giờ\",\"unitDurationMinutes\":60,\"minimumDurationMinutes\":15,\"ratePerUnit\":60000.50,\"roundingMode\":\"CEILING\"}";
+        mvc.perform(post("/api/v1/pricing-policies").header("Authorization", staff).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/pricing-policies").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(payload.replace("60000.50", "-1"))).andExpect(status().isBadRequest());
+        String response = mvc.perform(post("/api/v1/pricing-policies").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ratePerUnit").value(60000.5)).andReturn().getResponse().getContentAsString();
+        String policy = id(response);
+        mvc.perform(put("/api/v1/pricing-policies/" + policy).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                .content(payload.replace("CEILING", "PRORATED")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.roundingMode").value("PRORATED"));
+        assertEquals("PRORATED", jdbc.queryForObject("select rounding_mode from pricing_policies where id=?", String.class, UUID.fromString(policy)));
+        mvc.perform(put("/api/v1/pricing-policies/" + policy).header("Authorization", outsider).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isNotFound());
+        String resource = body(branch, "B1", "TABLE_BILLIARDS", 4, "AVAILABLE").replace("}", ",\"pricingPolicyId\":\"" + policy + "\"}");
+        mvc.perform(post("/api/v1/resources").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(resource))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.pricingPolicyId").value(policy));
+        String foreign = body(otherBranch, "B2", "TABLE_BILLIARDS", 4, "AVAILABLE").replace("}", ",\"pricingPolicyId\":\"" + policy + "\"}");
+        mvc.perform(post("/api/v1/resources").header("Authorization", outsider).contentType(MediaType.APPLICATION_JSON).content(foreign)).andExpect(status().isNotFound());
+        assertEquals(1, jdbc.queryForObject("select count(*) from operational_resources where tenant_id=? and pricing_policy_id=?", Integer.class, tenant, UUID.fromString(policy)));
     }
     @Test void crudScopeAndActiveSessionAreEnforced() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0,8);

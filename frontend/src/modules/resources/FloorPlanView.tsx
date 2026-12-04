@@ -31,6 +31,7 @@ export function FloorPlanView({ matchingIds, focusZone, focusKey, onResourceSele
   const appliedFocusKey = useRef<string | null>(null);
   const [zoom, setZoom] = useState(.85);
   const viewport = useRef<HTMLDivElement>(null);
+  const floorView = useRef<HTMLDivElement>(null);
   const editing = draft !== null;
   const plan = draft ?? saved ?? suggestion;
   const dirty = editing && JSON.stringify(draft.items) !== JSON.stringify(origin.current?.items);
@@ -153,9 +154,17 @@ export function FloorPlanView({ matchingIds, focusZone, focusKey, onResourceSele
     setPending(null);
   }
 
-  return <div className={`floor-view ${editing ? 'floor-view-editing' : ''}`} role="region" aria-label="Sơ đồ bàn và phòng" tabIndex={0} onKeyDown={(event) => {
-    if (editing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !(event.target as HTMLElement).closest('input, textarea, select')) { event.preventDefault(); undo(); }
-  }}>
+  useEffect(() => {
+    const element = floorView.current;
+    if (!element) return;
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (editing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !(event.target as HTMLElement).closest('input, textarea, select')) { event.preventDefault(); undo(); }
+    }
+    element.addEventListener('keydown', handleKeyDown);
+    return () => element.removeEventListener('keydown', handleKeyDown);
+  });
+
+  return <div ref={floorView} className={`floor-view ${editing ? 'floor-view-editing' : ''}`} role="region" aria-label="Sơ đồ bàn và phòng">
     <div className="floor-toolbar">
       <div className="floor-location"><span className="floor-location-icon"><Layers3 size={19} /></span><label><span>Tầng / khu vực</span><select aria-label="Tầng hoặc khu vực trên sơ đồ" value={activeZone} onChange={(event) => changeZone(event.target.value)}>{(zones.length ? zones : ['Tầng trệt']).map((name) => <option key={name} value={name}>{name} · {resources.filter((resource) => resource.zone === name).length} bàn/phòng</option>)}</select></label><ChevronDown size={15} /></div>
       <div className="floor-toolbar-actions">{editing ? <><span className="floor-draft-indicator"><i />{dirty ? 'Thay đổi chưa lưu' : 'Chế độ bố trí'}</span><Button variant="ghost" onClick={() => dirty ? setPending({ kind: 'cancel' }) : exitEditing()}><X size={15} /> Hủy</Button><Button onClick={save} disabled={collisions.size > 0 || (!dirty && !!saved)}><Save size={15} /> Lưu sơ đồ</Button></> : <><span className="floor-save-label">{saved ? <>Đã lưu {new Date(saved.updatedAt).toLocaleDateString('vi-VN')}</> : 'Bố trí gợi ý'}</span><Button variant="secondary" onClick={beginEditing}><Grip size={16} /> Tự bố trí</Button></>}</div>

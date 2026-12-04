@@ -64,7 +64,7 @@ public class PaymentService {
         if (!validator.permits(order.getConfigurationSnapshot(), "PAYMENT_SUCCESS")) {
             throw new IllegalStateTransitionException("Quy tắc đơn hàng không cho phép thanh toán");
         }
-        if (amount.compareTo(order.getTotalAmount()) != 0) {
+        if (amount.compareTo(order.payableAmount()) != 0) {
             throw new BusinessRuleException("Số tiền thanh toán phải bằng tổng tiền đơn hàng");
         }
 
@@ -90,6 +90,7 @@ public class PaymentService {
         payment.setTransactionReference("TXN-SIM-" + UUID.randomUUID());
         payment.setRecordedAt(OffsetDateTime.now(ZoneOffset.UTC));
         payment.setRecordedBy(context.username());
+        order.setTotalAmount(amount);
         order.setStatus(OrderStatus.COMPLETED);
         order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         orders.save(order);

@@ -10,6 +10,8 @@ import java.util.UUID;
 public record StartSessionRequest(
         @NotNull(message = "resourceId không được để trống")
         UUID resourceId,
+        @NotNull(message = "pricingPolicyId không được để trống")
+        UUID pricingPolicyId,
         UUID branchId,
         String customerName
 ) implements Serializable {}

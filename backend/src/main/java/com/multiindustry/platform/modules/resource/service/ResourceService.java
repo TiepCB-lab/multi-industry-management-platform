@@ -5,6 +5,9 @@ import com.multiindustry.platform.common.exception.IllegalStateTransitionExcepti
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContext;
 import com.multiindustry.platform.modules.configuration.repository.TenantConfigurationRepository;
+import com.multiindustry.platform.modules.configuration.repository.PricingPolicyRepository;
+import com.multiindustry.platform.modules.configuration.domain.PricingStrategyType;
+import com.multiindustry.platform.modules.resource.domain.ResourceType;
 import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.order.domain.OrderStatus;
 import com.multiindustry.platform.modules.order.repository.OrderRepository;
@@ -32,10 +35,11 @@ public class ResourceService {
     private final TenantConfigurationRepository configurations;
     private final ConfigurationValidator validator;
     private final IndustryResourcePolicy industryPolicy;
+    private final PricingPolicyRepository policies;
 
     public ResourceService(OperationalResourceRepository resources, BranchRepository branches,
                            SessionRepository sessions, OrderRepository orders, TenantConfigurationRepository configurations,
-                           ConfigurationValidator validator, IndustryResourcePolicy industryPolicy) {
+                           ConfigurationValidator validator, IndustryResourcePolicy industryPolicy, PricingPolicyRepository policies) {
         this.resources = resources;
         this.branches = branches;
         this.sessions = sessions;
@@ -43,6 +47,7 @@ public class ResourceService {
         this.configurations = configurations;
         this.validator = validator;
         this.industryPolicy = industryPolicy;
+        this.policies = policies;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +74,7 @@ public class ResourceService {
         OperationalResource resource = new OperationalResource(context.tenantId(), request.branchId(),
                 request.code().trim(), request.name().trim(), request.resourceType());
         resource.setCapacity(request.capacity());
+        applyPolicy(context, request, resource);
         return resources.saveAndFlush(resource);
     }
 
@@ -101,6 +107,7 @@ public class ResourceService {
         resource.setResourceType(request.resourceType());
         resource.setCapacity(request.capacity());
         resource.setStatus(request.status());
+        applyPolicy(context, request, resource);
         resource.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         return resources.saveAndFlush(resource);
     }
@@ -120,6 +127,17 @@ public class ResourceService {
                 .orElseThrow(ResourceService::notFound);
         requireAccess(context, resource.getBranchId());
         return resource;
+    }
+
+    private void applyPolicy(TenantContext context, ResourceRequest request, OperationalResource resource) {
+        if (request.pricingPolicyId() == null) return;
+        if (request.resourceType() == ResourceType.TABLE_FNB) {
+            throw new IllegalStateTransitionException("Bàn ăn không sử dụng bảng giá thời gian");
+        }
+        policies.findByIdAndTenantId(request.pricingPolicyId(), context.tenantId())
+                .filter(policy -> policy.isActive() && policy.getStrategyType() == PricingStrategyType.TIME_BASED)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bảng giá thời gian đang hoạt động"));
+        resource.setPricingPolicyId(request.pricingPolicyId());
     }
 
     private void requireBranch(TenantContext context, UUID branchId) {

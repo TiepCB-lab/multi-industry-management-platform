@@ -14,5 +14,6 @@ public record ResourceRequest(
         @NotBlank @Size(max = 100) String name,
         @NotNull ResourceType resourceType,
         @NotNull @Min(1) Integer capacity,
-        @NotNull ResourceStatus status) {
+        @NotNull ResourceStatus status,
+        UUID pricingPolicyId) {
 }

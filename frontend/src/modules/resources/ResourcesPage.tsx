@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Clock3, Pencil, Plus } from 'lucide-react';
 import { useAuth } from '@/modules/auth/AuthContext';
+import { getProfile } from '@/shared/api/managementApi';
 import { Badge, Button, EmptyState, Modal, PageHeader, SearchInput } from '@/shared/components/ui';
 import { createResource, getAllowedResourceType, listResources, updateResource, type OperationalResourceDto, type ResourceRequest } from './resourcesApi';
 
@@ -20,10 +21,13 @@ export function ResourcesPage() {
 
 function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branchId: string; tenantId: string; initialSearch: string }>) {
   const navigate = useNavigate();
+  const { session } = useAuth();
   const queryClient = useQueryClient();
   const key = ['resources', tenantId, branchId];
   const query = useQuery({ queryKey: key, queryFn: () => listResources(branchId) });
   const industry = useQuery({ queryKey: ['allowed-resource-type', tenantId], queryFn: getAllowedResourceType });
+  const profile = useQuery({ queryKey: ['profile', tenantId, session?.username], queryFn: getProfile, enabled: !!session });
+  const canManage = profile.data?.roles.some(role => role === 'ROLE_BUSINESS_OWNER' || role === 'ROLE_BRANCH_MANAGER') ?? false;
   const resourceName = industry.data === 'ROOM_KARAOKE' ? 'phòng' : industry.data ? 'bàn' : 'bàn/phòng';
   const [search, setSearch] = useState(initialSearch);
   const [editing, setEditing] = useState<{ id?: string; value: ResourceRequest } | null>(null);
@@ -34,17 +38,18 @@ function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branc
   const items = query.data ?? [];
   const visible = items.filter(item => `${item.code} ${item.name}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')));
   function open(item?: OperationalResourceDto) {
-    if (!industry.data || (item && item.resourceType !== industry.data)) return;
+    if (!canManage || !industry.data || (item && item.resourceType !== industry.data)) return;
     save.reset();
-    setEditing(item ? { id: item.id, value: { branchId, code: item.code, name: item.name, resourceType: item.resourceType, capacity: item.capacity, status: item.status } } : { value: { branchId, code: '', name: '', resourceType: industry.data, capacity: 4, status: 'AVAILABLE' } });
+    setEditing(item ? { id: item.id, value: { branchId, code: item.code, name: item.name, resourceType: item.resourceType, capacity: item.capacity, status: item.status, pricingPolicyId: item.pricingPolicyId ?? undefined } } : { value: { branchId, code: '', name: '', resourceType: industry.data, capacity: 4, status: 'AVAILABLE' } });
   }
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing || save.isPending) return;
+    if (!canManage || !editing || save.isPending) return;
     save.mutate({ ...editing, value: { ...editing.value, code: editing.value.code.trim(), name: editing.value.name.trim() } });
   }
   return <div className="stack">
-    <PageHeader eyebrow="VẬN HÀNH CHI NHÁNH" title={`Quản lý ${resourceName}`} description={`Danh sách ${resourceName} của chi nhánh đang chọn.`} actions={<Button disabled={!industry.data} onClick={() => open()}><Plus size={17} /> Thêm {resourceName}</Button>} />
+    <PageHeader eyebrow="VẬN HÀNH CHI NHÁNH" title={`Quản lý ${resourceName}`} description={`Danh sách ${resourceName} của chi nhánh đang chọn.`} actions={canManage ? <Button disabled={!industry.data} onClick={() => open()}><Plus size={17} /> Thêm {resourceName}</Button> : undefined} />
+    {profile.isError && <div role="alert" className="panel p-5">Không kiểm tra được quyền quản lý bàn/phòng. <Button variant="secondary" onClick={() => void profile.refetch()}>Thử lại</Button></div>}
     {industry.isPending && <output className="panel block p-5">Đang kiểm tra ngành doanh nghiệp...</output>}
     {industry.isError && <div role="alert" className="panel p-5">Không xác định được ngành: {industry.error.message} <Button variant="secondary" onClick={() => void industry.refetch()}>Thử lại</Button></div>}
     <section className="panel">
@@ -63,7 +68,7 @@ function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branc
             <td><Badge tone={statusTones[item.status]}>{statuses[item.status]}</Badge></td>
             <td>
               <div className="flex items-center gap-1.5">
-                <Button variant="ghost" size="sm" onClick={() => open(item)} disabled={item.status === 'OCCUPIED' || !industry.data || item.resourceType !== industry.data}><Pencil size={14} /> Sửa</Button>
+                {canManage && <Button variant="ghost" size="sm" onClick={() => open(item)} disabled={item.status === 'OCCUPIED' || !industry.data || item.resourceType !== industry.data}><Pencil size={14} /> Sửa</Button>}
                 {item.status === 'OCCUPIED' && item.resourceType !== 'TABLE_FNB' && (
                   <Button variant="secondary" size="sm" onClick={() => navigate(item.currentSessionId ? `/sessions?session=${item.currentSessionId}` : '/sessions')}>
                     <Clock3 size={14} /> Xem phiên
@@ -74,7 +79,7 @@ function ResourceContent({ branchId, tenantId, initialSearch }: Readonly<{ branc
           </tr>)}</tbody>
         </table></div>)}
     </section>
-    {editing && <Modal title={editing.id ? `Chỉnh sửa ${resourceName}` : `Thêm ${resourceName}`} onClose={() => { if (!save.isPending) setEditing(null); }}><form className="stack" onSubmit={submit}>
+    {canManage && editing && <Modal title={editing.id ? `Chỉnh sửa ${resourceName}` : `Thêm ${resourceName}`} closeOnBackdrop={false} onClose={() => { if (!save.isPending) setEditing(null); }}><form className="stack" onSubmit={submit}>
       <label className="field"><span className="label">Mã {resourceName} *</span><input className="input" required maxLength={50} value={editing.value.code} onChange={e => setEditing({ ...editing, value: { ...editing.value, code: e.target.value } })} /></label>
       <label className="field"><span className="label">Tên {resourceName} *</span><input className="input" required maxLength={100} value={editing.value.name} onChange={e => setEditing({ ...editing, value: { ...editing.value, name: e.target.value } })} /></label>
       <div className="form-grid"><label className="field"><span className="label">Loại *</span><select className="select" value={editing.value.resourceType} disabled><option value={editing.value.resourceType}>{types[editing.value.resourceType]}</option></select></label><label className="field"><span className="label">Sức chứa *</span><input className="input" type="number" min="1" step="1" required value={editing.value.capacity} onChange={e => setEditing({ ...editing, value: { ...editing.value, capacity: e.target.valueAsNumber } })} /></label></div>

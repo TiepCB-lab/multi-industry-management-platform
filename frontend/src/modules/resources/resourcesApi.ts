@@ -34,6 +34,7 @@ export interface ResourceRequest {
   resourceType: ResourceType;
   capacity: number;
   status: ResourceStatus;
+  pricingPolicyId?: string;
 }
 
 /**

@@ -5,6 +5,7 @@ import com.multiindustry.platform.modules.session.domain.SessionStatus;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -22,6 +23,7 @@ public record SessionResponseDto(
         OffsetDateTime startTime,
         OffsetDateTime endTime,
         int durationMinutes,
+        Long elapsedSeconds,
         BigDecimal timeCharge,
         SessionStatus status,
         OffsetDateTime createdAt,
@@ -43,6 +45,7 @@ public record SessionResponseDto(
                 session.getStartTime(),
                 session.getEndTime(),
                 session.getDurationMinutes(),
+                session.getEndTime() == null ? null : Duration.between(session.getStartTime(), session.getEndTime()).getSeconds(),
                 session.getTimeCharge(),
                 session.getStatus(),
                 session.getCreatedAt(),

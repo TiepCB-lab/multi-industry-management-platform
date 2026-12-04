@@ -204,7 +204,7 @@ class ManagementDashboardPostgresTest {
         String second = mvc.perform(post("/api/v1/configurations/drafts").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON).content(draft.replace("v1.0", "v2.0")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         var json = JsonMapper.builder().build();
-        String firstId = json.readTree(first).get("id").asText(), secondId = json.readTree(second).get("id").asText();
+        String firstId = json.readTree(first).get("id").asString(), secondId = json.readTree(second).get("id").asString();
         mvc.perform(post("/api/v1/configurations/" + firstId + "/activate").header("Authorization", owner)
                 .header("X-Expected-Configuration", "none")).andExpect(status().isOk());
         mvc.perform(post("/api/v1/configurations/" + secondId + "/activate").header("Authorization", owner)

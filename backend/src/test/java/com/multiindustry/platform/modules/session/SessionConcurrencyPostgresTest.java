@@ -55,7 +55,7 @@ class SessionConcurrencyPostgresTest {
         user.setId(UUID.randomUUID());
         com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
         String auth = "Bearer " + tokens.generateToken(user);
-        String body = "{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\"}";
+        String body = "{\"resourceId\":\"" + resource + "\",\"branchId\":\"" + branch + "\",\"pricingPolicyId\":\"" + policy + "\"}";
         CountDownLatch ready = new CountDownLatch(20), start = new CountDownLatch(1);
         var results = new ArrayList<Integer>();
         try (var executor = Executors.newFixedThreadPool(20)) {

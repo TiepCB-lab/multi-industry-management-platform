@@ -56,7 +56,7 @@ public class ConfigurationValidator {
     public void validateIndustry(String schemaJson, ResourceType allowedType) {
         validate(schemaJson);
         for (JsonNode resource : json.readTree(schemaJson).path(RESOURCE_TYPES)) {
-            if (!allowedType.name().equals(resource.path("code").asText())) {
+            if (!allowedType.name().equals(resource.path("code").asString())) {
                 throw new BusinessRuleException("Cấu hình có loại bàn/phòng không phù hợp ngành doanh nghiệp");
             }
         }
@@ -66,15 +66,11 @@ public class ConfigurationValidator {
         boolean hasSessionResource = false;
         Set<String> codes = new HashSet<>();
         for (JsonNode resource : resources) {
-            String code = resource.path("code").asText();
+            String code = resource.path("code").asString();
             if (!Set.of("TABLE_FNB", "TABLE_BILLIARDS", "ROOM_KARAOKE").contains(code)
                     || !codes.add(code) || !resource.path("supportsSession").isBoolean()) throw invalid();
             boolean supports = resource.path("supportsSession").asBoolean();
             if (supports != !code.equals("TABLE_FNB")) throw invalid();
-            if (supports) {
-                try { java.util.UUID.fromString(resource.path("defaultPricingPolicyId").asText()); }
-                catch (IllegalArgumentException _) { throw invalid(); }
-            }
             hasSessionResource |= supports;
         }
         if (sessions != hasSessionResource) throw invalid();
@@ -83,10 +79,10 @@ public class ConfigurationValidator {
     private void validateRules(JsonNode rules, boolean sessions) {
         Set<String> events = new HashSet<>();
         for (JsonNode rule : rules) {
-            String event = rule.path(EVENT).asText();
+            String event = rule.path(EVENT).asString();
             Transition transition = ALLOWED.get(event);
-            if (transition == null || !rule.isObject() || rule.size() != 3 || !rule.path("from").asText().equals(transition.from())
-                    || !rule.path("to").asText().equals(transition.to()) || !events.add(event)) throw invalid();
+            if (transition == null || !rule.isObject() || rule.size() != 3 || !rule.path("from").asString().equals(transition.from())
+                    || !rule.path("to").asString().equals(transition.to()) || !events.add(event)) throw invalid();
         }
         validateRequiredRules(events, sessions);
     }
@@ -107,8 +103,8 @@ public class ConfigurationValidator {
         if (target == null) return false;
         boolean groupPresent = false;
         for (JsonNode rule : json.readTree(schemaJson).path(FSM_RULES)) {
-            if (event.equals(rule.path(EVENT).asText())) return true;
-            Transition other = ALLOWED.get(rule.path(EVENT).asText());
+            if (event.equals(rule.path(EVENT).asString())) return true;
+            Transition other = ALLOWED.get(rule.path(EVENT).asString());
             if (other != null && target.group().equals(other.group())) groupPresent = true;
         }
         return !groupPresent && !target.group().equals(SESSION);

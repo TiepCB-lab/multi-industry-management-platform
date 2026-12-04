@@ -27,6 +27,8 @@ export interface OrderDto {
   taxAmount: number;
   discountAmount: number;
   totalAmount: number;
+  payableAmount: number;
+  roundingAdjustment: number;
   paymentMethod?: PaymentMethod | null;
   createdAt: string;
   updatedAt: string;

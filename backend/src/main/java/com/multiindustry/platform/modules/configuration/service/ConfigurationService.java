@@ -8,9 +8,6 @@ import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
-import com.multiindustry.platform.modules.configuration.repository.PricingPolicyRepository;
-import com.multiindustry.platform.modules.configuration.domain.PricingStrategyType;
-import tools.jackson.databind.json.JsonMapper;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import org.springframework.stereotype.Service;
@@ -29,15 +26,12 @@ public class ConfigurationService {
     private final TenantConfigurationRepository configRepository;
     private final ConfigurationValidator validator;
     private final EntityManager entityManager;
-    private final PricingPolicyRepository policies;
     private final IndustryResourcePolicy industryPolicy;
-    private final JsonMapper json = JsonMapper.builder().build();
 
-    public ConfigurationService(TenantConfigurationRepository configRepository, ConfigurationValidator validator, EntityManager entityManager, PricingPolicyRepository policies, IndustryResourcePolicy industryPolicy) {
+    public ConfigurationService(TenantConfigurationRepository configRepository, ConfigurationValidator validator, EntityManager entityManager, IndustryResourcePolicy industryPolicy) {
         this.configRepository = configRepository;
         this.validator = validator;
         this.entityManager = entityManager;
-        this.policies = policies;
         this.industryPolicy = industryPolicy;
     }
 
@@ -81,17 +75,6 @@ public class ConfigurationService {
 
     private TenantConfiguration activate(UUID tenantId, TenantConfiguration config, String username) {
         validator.validateIndustry(config.getSchemaData(), industryPolicy.allowedType(tenantId));
-        for (var resource : json.readTree(config.getSchemaData()).path("resourceTypes")) {
-            if (resource.path("supportsSession").asBoolean()) {
-                UUID policyId = UUID.fromString(resource.path("defaultPricingPolicyId").asText());
-                var policy = policies.findByIdAndTenantId(policyId, tenantId).orElseThrow(() -> new BusinessRuleException("Không tìm thấy bảng giá"));
-                if (!policy.isActive() || policy.getStrategyType() != PricingStrategyType.TIME_BASED
-                        || policy.getRatePerUnit() == null || policy.getRatePerUnit().signum() < 0
-                        || policy.getUnitDurationMinutes() <= 0 || policy.getMinimumDurationMinutes() < 0 || policy.getRoundingMode() == null) {
-                    throw new BusinessRuleException("Bảng giá phải hoạt động và tính theo thời gian");
-                }
-            }
-        }
         configRepository.findByTenantIdAndStatus(tenantId, ACTIVE).ifPresent(current -> {
             current.setStatus("ARCHIVED");
             configRepository.saveAndFlush(current);

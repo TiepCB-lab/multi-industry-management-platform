@@ -29,13 +29,24 @@ test('workspace uses the current tenant and granted branch names, never demo ide
   client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: ['ROLE_BUSINESS_OWNER'] });
   client.setQueryData(['tenant', 'tenant-a'], { name: 'Doanh nghiệp A' });
   client.setQueryData(['branches', 'tenant-a'], [{ id: 'branch-a', name: 'Chi nhánh A' }, { id: 'branch-b', name: 'Chi nhánh khác' }]);
+  client.setQueryData(['my-branches', 'tenant-a', 'owner', 'branch-a'], [{ id: 'branch-a', name: 'Chi nhánh A' }]);
   const html = renderWorkspace();
   assert.match(html, /Doanh nghiệp A/);
   assert.match(html, /Chi nhánh A/);
+  assert.match(html, /Chủ doanh nghiệp/);
   assert.match(html, /href="\/team"/);
   assert.doesNotMatch(html, /Chi nhánh khác|Mộc &amp; Co\.|Chi nhánh dữ liệu mẫu/);
+  client.setQueryData(['allowed-resource-type', 'tenant-a'], 'TABLE_FNB');
+  assert.doesNotMatch(renderWorkspace(), /href="\/sessions"/);
+  client.setQueryData(['allowed-resource-type', 'tenant-a'], 'ROOM_KARAOKE');
+  assert.match(renderWorkspace(), /href="\/sessions"/);
   for (const role of ['ROLE_BRANCH_MANAGER', 'ROLE_STAFF']) {
     client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: [role] });
-    assert.doesNotMatch(renderWorkspace(), /href="\/team"/);
+    const roleHtml = renderWorkspace();
+    if (role === 'ROLE_BRANCH_MANAGER') assert.match(roleHtml, /href="\/team"/);
+    else assert.doesNotMatch(roleHtml, /href="\/team"/);
+    assert.doesNotMatch(roleHtml, /href="\/settings"/);
+    assert.match(roleHtml, /Chi nhánh A/);
+    assert.match(roleHtml, role === 'ROLE_BRANCH_MANAGER' ? /Quản lý chi nhánh/ : /Nhân viên/);
   }
 });

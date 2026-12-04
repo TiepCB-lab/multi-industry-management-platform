@@ -102,6 +102,12 @@ Tài liệu này định nghĩa chi tiết hợp đồng giao tiếp giữa Fron
 | `POST` | `/api/v1/orders/{id}/payments` | `CASHIER`, `BRANCH_MANAGER`, `BUSINESS_OWNER` | Ghi nhận thanh toán (`Idempotency-Key` bảo vệ chống trùng tiền). |
 | `POST` | `/api/v1/orders/{id}/cancel` | `BRANCH_MANAGER`, `BUSINESS_OWNER` | Hủy đơn hàng kèm lý do hủy. |
 
+Đơn trả thêm `payableAmount` là tổng làm tròn lên đến đồng nguyên và `roundingAdjustment` là phần chênh lệch. Khi thanh toán, `amountPaid` phải bằng `payableAmount`; đơn giá, tiền món và tiền giờ giữ nguyên. Đơn đã hoàn tất trước thay đổi giữ nguyên số tiền lịch sử.
+
+Với đơn gắn phiên, `GET /api/v1/sessions/{id}` trả `elapsedSeconds` theo thời gian bắt đầu/kết thúc của máy chủ; trường này là null khi phiên chưa kết thúc. Giá và quy tắc lúc mở nằm trong `pricingSnapshot`.
+
+`POST /api/v1/sessions/start` yêu cầu `resourceId` và `pricingPolicyId`, cùng `branchId` của chi nhánh. Bảng giá phải đang hoạt động, tính theo thời gian và thuộc doanh nghiệp của người dùng. Máy chủ lưu snapshot giá vào phiên; bảng giá gắn với bàn/phòng trước đây không quyết định giá của phiên mới.
+
 ---
 
 ## 3. Dữ Liệu Khởi Tạo Mẫu Nghiệp Vụ (Seed Data Fixtures)

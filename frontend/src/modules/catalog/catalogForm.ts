@@ -1,14 +1,21 @@
 import type { CatalogItemDto } from './catalogApi';
 
+function splitCode(code: string): [string, string] | null {
+  let end = code.length;
+  while (end > 1 && code.charCodeAt(end - 1) >= 48 && code.charCodeAt(end - 1) <= 57) end--;
+  if (end === code.length || /[\r\n\u2028\u2029]/.test(code)) return null;
+  return [code.slice(0, end), code.slice(end)];
+}
+
 export function suggestCatalogCode(category: string, items: CatalogItemDto[]): string {
   const group = category.trim().toLocaleLowerCase('vi');
   const patterns = new Map<string, { prefix: string; count: number }>();
   for (const item of items) {
     if (item.category.trim().toLocaleLowerCase('vi') !== group) continue;
-    const match = /^(.*?)(\d+)$/.exec(item.code);
-    if (!match || !match[1]) continue;
-    const key = match[1].toLocaleLowerCase('vi');
-    const pattern = patterns.get(key) ?? { prefix: match[1], count: 0 };
+    const match = splitCode(item.code);
+    if (!match) continue;
+    const key = match[0].toLocaleLowerCase('vi');
+    const pattern = patterns.get(key) ?? { prefix: match[0], count: 0 };
     pattern.count++;
     patterns.set(key, pattern);
   }
@@ -18,10 +25,10 @@ export function suggestCatalogCode(category: string, items: CatalogItemDto[]): s
   let largest = -1n;
   let width = 0;
   for (const item of items) {
-    const match = /^(.*?)(\d+)$/.exec(item.code);
-    if (!match || match[1].toLocaleLowerCase('vi') !== prefixKey) continue;
-    const number = BigInt(match[2]);
-    if (number > largest) { largest = number; width = match[2].length; }
+    const match = splitCode(item.code);
+    if (!match || match[0].toLocaleLowerCase('vi') !== prefixKey) continue;
+    const number = BigInt(match[1]);
+    if (number > largest) { largest = number; width = match[1].length; }
   }
   const candidate = pattern.prefix + (largest + 1n).toString().padStart(width, '0');
   return candidate.length <= 50 ? candidate : '';
@@ -38,6 +45,7 @@ export function parseThousands(value: string): number | null {
 export function formatThousands(value: number): string {
   const [whole, fraction] = value.toFixed(2).split('.');
   const cents = BigInt(whole) * 100n + BigInt(fraction);
-  const remainder = (cents % 100000n).toString().padStart(5, '0').replace(/0+$/, '');
+  let remainder = (cents % 100000n).toString().padStart(5, '0');
+  while (remainder.endsWith('0')) remainder = remainder.slice(0, -1);
   return `${cents / 100000n}${remainder ? `.${remainder}` : ''}`;
 }

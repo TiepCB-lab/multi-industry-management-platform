@@ -8,7 +8,7 @@ export interface PricingSnapshot {
   ratePerUnit: number;
   unitMinutes: number;
   minimumMinutes: number;
-  roundingMode: "CEILING" | "EXACT" | "FLOOR";
+  roundingMode: "CEILING" | "EXACT" | "FLOOR" | "HALF_UP" | "PRORATED";
 }
 
 export interface SessionDto {
@@ -22,6 +22,7 @@ export interface SessionDto {
   startTime: string;
   endTime?: string | null;
   durationMinutes: number;
+  elapsedSeconds?: number | null;
   timeCharge: number;
   status: SessionStatus;
   createdAt: string;
@@ -30,6 +31,7 @@ export interface SessionDto {
 
 export interface StartSessionRequest {
   resourceId: string;
+  pricingPolicyId: string;
   branchId?: string;
 }
 

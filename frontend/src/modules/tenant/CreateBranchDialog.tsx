@@ -46,7 +46,7 @@ export function CreateBranchDialog({ onClose }: Readonly<{ onClose: () => void }
   if (busy) submitLabel = 'Đang xử lý…';
   else if (created) submitLabel = 'Cập nhật danh sách';
 
-  return <Modal title="Thêm chi nhánh" description="Chi nhánh mới thuộc doanh nghiệp hiện tại." onClose={() => { if (!busy) onClose(); }}>
+  return <Modal title="Thêm chi nhánh" description="Chi nhánh mới thuộc doanh nghiệp hiện tại." closeOnBackdrop={false} onClose={() => { if (!busy) onClose(); }}>
     <form className="stack" onSubmit={event => { void submit(event); }}>
       {created ? <p>Đã tạo <strong>{created.name}</strong>. Hãy thử cập nhật lại danh sách chi nhánh.</p> : <>
         <label className="field"><span className="label">Mã chi nhánh</span><input className="input" value={code} onChange={event => setCode(event.target.value)} maxLength={50} required /></label>
