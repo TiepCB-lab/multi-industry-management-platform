@@ -2,7 +2,7 @@
 
 Nền tảng quản lý đa ngành theo mô hình **Spring Boot Modular Monolith**, phục vụ doanh nghiệp nhiều chi nhánh. Repository được tổ chức thành backend, frontend và data pipeline để các thành viên có thể phát triển theo từng phần.
 
-> **Trạng thái:** Đăng nhập JWT và một số màn hình đã kết nối API Spring Boot. Frontend vẫn kết hợp dữ liệu mẫu trong trình duyệt với dữ liệu server, đặc biệt tại POS, phiên, báo cáo và nhân sự. Pipeline ETL hiện có lỗi khi truy vấn `branches.city`; kết quả báo cáo từ mart chưa được nghiệm thu. Xem [kết quả kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md).
+> **Trạng thái:** Các luồng đăng nhập, tài nguyên, đơn hàng, phiên, nhân sự và báo cáo đã kết nối backend. F17 sơ đồ mặt bằng đã được người dùng nghiệm thu trên working tree hiện tại. Báo cáo dùng dữ liệu batch ETL; lịch chạy và đối soát vẫn cần hoàn thiện. Xem [kết quả kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md).
 
 ## Công nghệ
 
@@ -20,9 +20,9 @@ Chi tiết công nghệ frontend và cách kết nối với backend nằm ở [
 
 Frontend có tổng quan kinh doanh, sơ đồ bàn/phòng, phiên sử dụng, POS và lịch sử đơn hàng, danh mục sản phẩm, báo cáo, nhân sự và cấu hình doanh nghiệp/chi nhánh. Luồng vận hành và số liệu báo cáo cần được kiểm thử đầu cuối trước khi sử dụng thực tế.
 
-Dữ liệu mẫu được lưu bằng `localStorage`, có thể khôi phục trong **Cấu hình → Đặt lại dữ liệu mẫu**. Phiên đăng nhập hiện cần API backend. Hướng dẫn sử dụng giao diện nằm tại [Frontend UI guide](docs/frontend-ui-guide.md), cần đối chiếu với trạng thái tích hợp hiện hành.
+Phiên đăng nhập và dữ liệu vận hành cần API backend. Một số thành phần demo cũ vẫn tồn tại trong source; không dùng chúng làm nguồn dữ liệu vận hành. Hướng dẫn sử dụng giao diện nằm tại [Frontend UI guide](docs/frontend-ui-guide.md), cần đối chiếu với trạng thái tích hợp hiện hành.
 
-**Sơ đồ mặt bằng:** tại **Bàn & phòng → Sơ đồ → Tự bố trí**, kéo thả bàn/phòng, thêm các mốc cửa/quầy/tường, đổi kích thước hoặc hình dáng rồi lưu riêng theo chi nhánh và tầng/khu vực. Nhân viên bấm trực tiếp vào vị trí để phục vụ; trạng thái dùng chung với POS. Bản demo lưu sơ đồ tại trình duyệt; [thiết kế tích hợp backend](docs/architecture/12-resource-floor-plans.md) mô tả lưu trữ, quyền chỉnh sửa và kiểm soát phiên bản.
+**Sơ đồ mặt bằng:** tại **Quản lý bàn/phòng → Sơ đồ → Tự bố trí**, kéo thả bàn/phòng, thêm các mốc cửa/quầy/tường, đổi kích thước hoặc hình dáng rồi lưu theo chi nhánh và khu vực qua backend. Người dùng bấm vị trí để mở luồng phục vụ theo quyền. [Tài liệu sơ đồ](docs/architecture/12-resource-floor-plans.md) mô tả lưu trữ và kiểm soát phiên bản.
 
 ## Cấu trúc repository
 
@@ -56,7 +56,7 @@ docker-compose.yml       PostgreSQL, backend, frontend; ETL theo profile riêng
 | **Bảo Tiệp Cù** | Thiết kế và xây dựng giao diện React; backend xác thực, doanh nghiệp, danh mục, tài nguyên, đơn hàng, thanh toán, phiên sử dụng và cấu hình; tích hợp giao diện quản trị; kiểm thử bảo mật, đối soát và đóng gói bản phát hành. |
 | **Âu Nguyễn** | Môi trường Docker, dữ liệu mẫu, schema analytics và pipeline ETL; API báo cáo và tích hợp các màn hình POS, phiên sử dụng, báo cáo; kiểm thử luồng vận hành, nghiệm thu và chuẩn bị báo cáo/demo. |
 
-Người phụ trách, thời hạn và trạng thái của từng công việc được cập nhật trên [board Trello](https://trello.com/b/VUG52uno). Các thẻ sơ đồ mặt bằng trên server, chuyển bàn và quản lý nhân sự qua API đang là phần mở rộng, chưa xếp lịch.
+Người phụ trách, thời hạn và trạng thái của từng công việc được theo dõi trên [board Trello](https://trello.com/b/VUG52uno). F17 đã được người dùng nghiệm thu; chuyển bàn/phòng là phạm vi mở rộng chưa triển khai. Trạng thái thẻ Trello có thể chưa đồng bộ với nghiệm thu.
 
 ## Chạy local
 

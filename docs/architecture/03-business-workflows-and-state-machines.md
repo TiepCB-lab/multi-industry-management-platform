@@ -1,5 +1,7 @@
 # 03. Quy Trình Nghiệp Vụ & Máy Trạng Thái (Workflows & State Machines)
 
+> Cập nhật 06/12/2026: bảng chuyển trạng thái bên dưới là tài liệu thiết kế; đối chiếu các service, enum và test trước khi kết luận từng guard đã được hỗ trợ. F&B dùng đơn theo bàn; bi-a/karaoke chọn giá khi mở phiên. `PENDING_PAYMENT` là trạng thái đơn, không phải trạng thái Resource. Chuyển bàn/phòng chưa triển khai.
+
 ---
 
 ## 1. Tổng Quan Về Kiến Trúc Máy Trạng Thái (State Machine Architecture)

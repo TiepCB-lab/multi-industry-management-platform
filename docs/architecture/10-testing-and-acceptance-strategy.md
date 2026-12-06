@@ -1,5 +1,7 @@
 # 10. Chiến Lược Kiểm Thử & Nghiệm Thu (Testing & Acceptance Strategy)
 
+> Cập nhật 06/12/2026: đây là chiến lược và một số kết quả tại thời điểm lịch sử; số lượng test, tài khoản demo và mức hoàn thành bên dưới không tự đại diện cho bản hiện tại. F17 đã được người dùng nghiệm thu; Sonar theo file và một test frontend còn cần kiểm tra lại. Không suy ra Quality Gate hoặc p95 đã đạt.
+
 ---
 
 ## 1. Kim Tự Tháp Kiểm Thử (Testing Pyramid)

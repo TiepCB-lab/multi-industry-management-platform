@@ -1,5 +1,7 @@
 # 02. Mô Hình Miền Nghiệp Vụ (Domain Model)
 
+> Cập nhật 06/12/2026: mô hình dưới đây bao gồm khái niệm thiết kế; các lớp/value object nêu trong tài liệu không mặc định tương ứng một-một với source. F17 bổ sung khu vực có ID ổn định và sơ đồ trình bày theo tenant/chi nhánh; sơ đồ không sở hữu đơn, phiên hay thanh toán. Xem [F17](12-resource-floor-plans.md).
+
 ---
 
 ## 1. Từ Điển Thuật Ngữ Nghiệp Vụ (Domain Glossary)

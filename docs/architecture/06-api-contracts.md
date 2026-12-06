@@ -1,5 +1,7 @@
 # 06. Hợp Đồng Giao Diện Lập Trình (API Contracts)
 
+> Cập nhật 06/12/2026: tài liệu gồm hợp đồng thiết kế và các ghi chú triển khai; controller/DTO trong source là nguồn đối chiếu hành vi hiện tại. API khu vực, sơ đồ và trạng thái vận hành F17 được mô tả tại [sơ đồ mặt bằng](12-resource-floor-plans.md). OpenAPI versioned chưa được xác nhận đầy đủ.
+
 ---
 
 ## 1. Chuẩn Mực Thiết Kế REST API (API Design Standards)

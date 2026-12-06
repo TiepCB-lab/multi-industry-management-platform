@@ -1,5 +1,7 @@
 # 05. Thiết Kế Cơ Sở Dữ Liệu (Database Design)
 
+> Cập nhật 06/12/2026: phần DDL bên dưới là thiết kế ban đầu, không phải dump schema hiện tại. Nguồn xác thực là các migration trong `backend/src/main/resources/db/migration/` (hiện đến V19). V19 bổ sung `resource_zones`, `operational_resources.zone_id`, `branches.zone_revision` và `resource_floor_plans`; xem [F17](12-resource-floor-plans.md). Không sửa migration đã áp dụng.
+
 ---
 
 ## 1. Chiến Lược Lưu Trữ & Phân Tách Dữ Liệu (Storage Strategy)

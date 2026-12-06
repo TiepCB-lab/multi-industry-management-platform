@@ -4,7 +4,7 @@
 
 Giúp nhân viên nhận diện vị trí bàn/phòng theo mặt bằng thực tế: lối vào, quầy, tường/vách, cầu thang và khu vực. Một chi nhánh có nhiều tầng/khu vực; mỗi khu vực có một bố trí đang sử dụng.
 
-**Đã triển khai ở FE:** sơ đồ tương tác, editor kéo thả, viewer phục vụ, lưu demo tại trình duyệt, kiểm tra chồng lấn và tọa độ, bảo vệ bản nháp. **Phần BE bên dưới là thiết kế đề xuất, chưa có endpoint, migration hoặc phân quyền thực tế.**
+**Hiện trạng 06/12/2026:** F17 đã được người dùng nghiệm thu. Editor và viewer của màn hình quản lý bàn/phòng dùng dữ liệu backend; khu vực và bố trí được lưu tại PostgreSQL qua migration V19. Những thay đổi F17 hiện có trong working tree; trạng thái trên các nhánh Git khác cần kiểm tra riêng. Các kiểm tra kỹ thuật chưa hoàn tất không được suy ra từ việc nghiệm thu.
 
 ## Ranh giới nghiệp vụ
 
@@ -28,9 +28,9 @@ FloorPlanItem
   shape: RECT | ROUND
 ```
 
-Mặt bằng gợi ý là 1000 × 640 đơn vị minh họa. Kéo thả bám lưới 20; bàn phím hỗ trợ dịch 1 đơn vị. Xoay đổi chiều rộng/cao, giữ tên đọc thẳng; các biểu tượng hướng như cửa thể hiện góc xoay. Không có phép đo chiều dài thực tế.
+Mặt bằng trống khởi tạo có kích thước 1000 × 640 đơn vị minh họa. Kéo thả bám lưới 20; bàn phím hỗ trợ dịch 1 đơn vị. Xoay đổi chiều rộng/cao, giữ tên đọc thẳng; các biểu tượng hướng như cửa thể hiện góc xoay. Không có phép đo chiều dài thực tế.
 
-Sơ đồ lưu trong trường `floorPlans?` của workspace demo, tương thích với dữ liệu trước đó chưa có trường này. Khu vực hiện dùng tên `Resource.zone`; khi nối BE nên dùng `zoneId` ổn định để đổi tên khu vực không làm mất liên kết.
+Luồng vận hành chính đọc và ghi sơ đồ qua API; workspace demo cũ không là nguồn dữ liệu cho màn hình này. Khu vực dùng `zoneId` ổn định, vì vậy đổi tên không thay đổi liên kết. Mỗi khu vực có tối đa một sơ đồ; bàn/phòng chưa gán khu vực vẫn tồn tại với `zone_id = NULL`.
 
 ## Các quy tắc kiểm tra
 
@@ -42,23 +42,29 @@ Sơ đồ lưu trong trường `floorPlans?` của workspace demo, tương thíc
 6. Nhãn dài tối đa 60 ký tự và luôn được render như văn bản. Resource hiển thị tên/trạng thái từ dữ liệu nghiệp vụ, không lấy bản sao trạng thái lưu trong sơ đồ.
 7. Editor chỉ thay đổi bản nháp; viewer chỉ mở thao tác tài nguyên. Thay đổi bố trí không phát sinh command mở/đóng phiên.
 
-## Lưu trữ và API đề xuất cho BE
+## Lưu trữ và API đã triển khai
 
 Đặt capability trong module `resource` hiện có. Không cần microservice hoặc workflow engine riêng.
 
-- `resource_zones`: tenant, branch, tên khu vực và thứ tự hiển thị; ánh xạ Resource vào khu vực bằng FK khi chuẩn hóa zone.
-- `resource_floor_plans`: tenant, branch, zone, kích thước, `schema_version`, `version`, dữ liệu bố trí và audit. Có thể dùng JSONB cho các mốc và thông số trình bày; liên kết Resource cần được kiểm tra bằng truy vấn nghiệp vụ trong cùng transaction.
+- `resource_zones`: tenant, branch, ID, tên, thứ tự và version. `operational_resources.zone_id` nullable, FK ghép bảo đảm đúng tenant/branch.
+- `resource_floor_plans`: tenant, branch, zone, kích thước, `schema_version`, `version`, `items` JSONB và thông tin cập nhật. Backend kiểm tra resource trong cùng transaction.
 - Ràng buộc duy nhất một bố trí đang dùng trên `(tenant_id, branch_id, zone_id)`.
-- Nếu lưu các placement thành bảng riêng, dùng FK và unique cho liên kết Resource. Không nhận JSONB làm bằng chứng tài nguyên thuộc tenant/branch.
+- Placement nằm trong JSONB; không dùng JSONB làm bằng chứng tài nguyên thuộc tenant/branch.
 
-Endpoint dự kiến, cần chốt với OpenAPI trước khi tích hợp:
+Endpoint hiện hành (xem controller để đối chiếu chi tiết):
 
-| API đề xuất | Trách nhiệm |
+| API | Trách nhiệm |
 | --- | --- |
 | `GET /api/v1/branches/{branchId}/floor-plans/{zoneId}` | Đọc bố trí và version, hoặc trả trạng thái chưa có sơ đồ |
 | `PUT /api/v1/branches/{branchId}/floor-plans/{zoneId}` | Ghi toàn bộ bản nháp hợp lệ với version đã đọc |
+| `DELETE /api/v1/branches/{branchId}/floor-plans/{zoneId}` | Xóa bố trí theo version, giữ tài nguyên nghiệp vụ |
+| `GET/POST /api/v1/branches/{branchId}/zones` | Đọc danh sách / tạo khu vực |
+| `PATCH/DELETE /api/v1/branches/{branchId}/zones/{zoneId}` | Đổi tên / xóa khu vực trống |
+| `PUT /api/v1/branches/{branchId}/zones/order` | Sắp xếp khu vực theo revision |
+| `PUT /api/v1/resources/{resourceId}/zone` | Gán hoặc bỏ khu vực theo version tài nguyên |
+| `GET /api/v1/branches/{branchId}/resource-operational-view` | Trạng thái từ resource, order, session và thời gian server |
 
-Thời điểm lưu và người sửa do server gán. Dùng optimistic locking (`@Version` hoặc cơ chế tương đương); version cũ trả `409` cùng hướng dẫn tải bản mới, không âm thầm ghi đè bố trí của người khác. Lỗi tọa độ, chồng lấn hoặc Resource sai khu vực trả ProblemDetail với lỗi cụ thể.
+Thời điểm lưu và người sửa do server gán. Optimistic locking dùng version; version cũ trả `409`, không âm thầm ghi đè. Payload bố trí sai hoặc Resource sai khu vực bị từ chối; thông báo backend hiện dùng lỗi chung cho bố trí không hợp lệ.
 
 ## Phân quyền và vận hành
 
@@ -67,7 +73,8 @@ Thời điểm lưu và người sửa do server gán. Dùng optimistic locking 
 - Cache và query key bao gồm tenant, branch, zone. Sau lưu, lấy bản hợp lệ cùng version mới từ server.
 - Trạng thái Resource và đồng hồ phiên lấy từ API vận hành, tách khỏi payload sơ đồ. Mất kết nối không được biến trạng thái cache thành trạng thái có thẩm quyền.
 - Thêm Resource mới đưa vào danh sách chưa bố trí. Xóa/chuyển khu vực Resource cần cập nhật hoặc loại placement cũ trong cùng transaction; không làm lỗi toàn bộ viewer.
-- Editor cần lưu hoặc hủy trước khi chuyển khu vực. FE hiện bảo vệ chuyển menu nội bộ, kết quả tìm kiếm, chọn chi nhánh và reload/đóng trang; Back/Forward chưa có route blocker riêng.
+- Editor cần lưu hoặc hủy trước khi chuyển khu vực. FE bảo vệ chuyển menu nội bộ, chọn chi nhánh, Back/Forward và reload/đóng trang khi có bản nháp chưa lưu.
+- `PENDING_PAYMENT` là trạng thái hiển thị suy ra từ Order; không thêm trạng thái này vào enum Resource. Bi-a/karaoke mở phiên với bảng giá được chọn khi bắt đầu. Chuyển khách/bàn/phòng là phạm vi F18, chưa triển khai trong F17.
 
 ## Tiêu chí kiểm tra
 
