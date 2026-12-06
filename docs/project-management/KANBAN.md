@@ -45,7 +45,6 @@ Các hạn mới là lịch dự kiến theo phụ thuộc, chưa phải xác nh
 ## Lưu trữ và truy vết
 
 - `WBS-2026-10-16.md`: bản kế hoạch WBS trước khi chuyển board.
-- `trello-before-kanban-2026-10-25.json`: snapshot thẻ và danh sách trước khi đổi.
-- `kanban-plan-2026-10-25.json`: ánh xạ nội bộ từ WBS sang công việc, phạm vi, vai trò và hạn mới.
+- Các snapshot JSON ngày 25/10 là bản lưu cục bộ lịch sử, không đồng bộ với Trello và không cần cho ứng dụng chạy. Board Trello là nơi xem trạng thái hiện tại.
 
 Các mốc sprint cũ được archive để có thể khôi phục. Một thẻ kế hoạch chung thay cho bảy thẻ mốc trên board vận hành.

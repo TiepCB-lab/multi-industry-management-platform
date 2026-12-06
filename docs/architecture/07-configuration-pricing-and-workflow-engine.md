@@ -1,5 +1,7 @@
 # 07. Động Cơ Cấu Hình, Định Giá & Máy Trạng Thái (Config, Pricing & FSM Engine)
 
+> Cập nhật 06/12/2026: với bi-a/karaoke, bảng giá được chọn lúc mở phiên và snapshot vào phiên. Giao diện bảng giá theo giờ hiện hỗ trợ tính tỷ lệ theo giây (`PRORATED`); các ví dụ block/`CEILING` bên dưới là các chế độ hoặc thiết kế cũ, không mặc định áp dụng cho mọi phiên. Đối chiếu `SessionService` và `TimeBasedPricingStrategy` khi triển khai.
+
 ---
 
 ## 1. Bản Chất Động Cơ Cấu Hình Cấp Độ 2 (Level 2 Bounded Engine)

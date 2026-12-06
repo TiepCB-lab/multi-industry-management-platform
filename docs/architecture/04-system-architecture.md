@@ -1,5 +1,7 @@
 # 04. Kiến Trúc Hệ Thống (System Architecture)
 
+> Cập nhật 06/12/2026: các sơ đồ dưới đây mô tả kiến trúc mục tiêu và ranh giới chính, không chứng minh mọi thành phần trong sơ đồ đã vận hành. Ứng dụng hiện chạy backend Spring Boot, frontend React, PostgreSQL và ETL batch riêng; F17 bổ sung khu vực và sơ đồ lưu trong backend tại [tài liệu F17](12-resource-floor-plans.md).
+
 ---
 
 ## 1. Phong Cách Kiến Trúc & Lý Do Lựa Chọn (Architecture Style: Modular Monolith)

@@ -1,5 +1,7 @@
 # 09. Kỹ Thuật Dữ Liệu & Báo Cáo Phân Tích (Data Engineering & Reporting)
 
+> Cập nhật 06/12/2026: dữ liệu báo cáo được nạp theo batch ETL; chạy tự động theo lịch, chống batch chồng nhau và đối soát sai lệch làm tròn còn cần kiểm chứng. Kết quả batch lịch sử không chứng minh dữ liệu báo cáo luôn mới hoặc đã đối soát đầy đủ.
+
 ---
 
 ## 1. Vai Trò & Phạm Vi Phân Hệ Kỹ Thuật Dữ Liệu (Data Engineering Context)

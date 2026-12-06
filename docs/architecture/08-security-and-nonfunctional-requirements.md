@@ -1,5 +1,7 @@
 # 08. Bảo Mật & Yêu Cầu Phi Chức Năng (Security & Non-Functional Requirements)
 
+> Cập nhật 06/12/2026: các ngưỡng và quy tắc trong tài liệu là yêu cầu thiết kế; không suy ra đã đạt p95 hay toàn bộ tổ hợp phân quyền từ thiết kế. Xác nhận bằng kiểm thử và điều kiện tải thực tế.
+
 ---
 
 ## 1. Kiến Trúc Xác Thực & Phân Quyền (Authentication & Authorization)
