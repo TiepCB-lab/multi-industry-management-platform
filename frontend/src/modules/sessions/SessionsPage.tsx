@@ -27,8 +27,8 @@ function SessionWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId:
   const profile = useQuery({ queryKey: ['profile', tenantId, username], queryFn: getProfile });
   const canCancel = profile.data?.roles?.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role)) ?? false;
   const [selectedId, setSelectedId] = useState(searchParams.get('session') ?? '');
-  const [creating, setCreating] = useState(false);
-  const [resourceId, setResourceId] = useState('');
+  const [creating, setCreating] = useState(!!searchParams.get('createResource'));
+  const [resourceId, setResourceId] = useState(searchParams.get('createResource') ?? '');
   const [policyId, setPolicyId] = useState('');
   const [confirm, setConfirm] = useState<'end' | 'cancel' | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -57,7 +57,7 @@ function SessionWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId:
   });
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (resourceId && policyId && policies.data?.some(policy => policy.id === policyId && policy.active) && !start.isPending) start.mutate();
+    if (resourceId && available.some(item => item.id === resourceId) && policyId && policies.data?.some(policy => policy.id === policyId && policy.active) && !start.isPending) start.mutate();
   }
   function duration(item: SessionDto) {
     const end = item.status === 'ACTIVE' ? now : item.endTime ? new Date(item.endTime).getTime() : null;
@@ -98,7 +98,8 @@ function SessionWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId:
       {policies.isSuccess && !policies.data.some(policy => policy.active) && <p>Chưa có bảng giá hoạt động. Hãy liên hệ chủ doanh nghiệp để thêm bảng giá.</p>}
       {resources.isError && <p role="alert">Không tải được danh sách: {resources.error.message} <Button variant="secondary" size="sm" onClick={() => void resources.refetch()}>Thử lại</Button></p>}
       {start.isError && <p role="alert">Chưa xác nhận được phiên: {start.error.message}. Kiểm tra danh sách trước khi thử lại.</p>}
-      <div className="flex justify-end gap-2"><Button variant="secondary" disabled={start.isPending} onClick={() => setCreating(false)}>Quay lại</Button><Button type="submit" disabled={!resourceId || !policyId || !policies.isSuccess || policies.isFetching || start.isPending}>Mở phiên</Button></div>
+      {resourceId && resources.isSuccess && !available.some(item => item.id === resourceId) && <p role="alert">Bàn/phòng đã chọn không còn sẵn sàng. Hãy chọn lại.</p>}
+      <div className="flex justify-end gap-2"><Button variant="secondary" disabled={start.isPending} onClick={() => setCreating(false)}>Quay lại</Button><Button type="submit" disabled={!resourceId || !available.some(item => item.id === resourceId) || !policyId || !policies.isSuccess || policies.isFetching || start.isPending}>Mở phiên</Button></div>
     </form></Modal>}
     {confirm && selected && <Modal title={confirm === 'end' ? 'Kết thúc phiên' : 'Hủy phiên'} closeOnBackdrop={false} onClose={() => { if (!change.isPending) setConfirm(null); }}><div className="stack">
       <p>{confirm === 'end' ? 'Máy chủ sẽ chốt thời gian, tính tiền giờ và chuyển đơn sang chờ thanh toán.' : 'Chỉ hủy được phiên khi đơn chưa có món; bàn/phòng sẽ được trả trống.'}</p>
