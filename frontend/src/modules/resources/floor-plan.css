@@ -31,13 +31,15 @@
 .floor-zoom button:disabled { color: #aab6ac; }
 .floor-zoom button:last-child { border-left: 1px solid var(--border); margin-left: 3px; width: 36px; }
 .floor-zoom > span { font-size: 11px; min-width: 35px; text-align: center; font-variant-numeric: tabular-nums; }
-.floor-viewport { overflow: auto; padding: 8px 20px 16px; max-height: 620px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c0d0c0 #f0f4ee; }
+.floor-viewport { overflow: auto; padding: 8px 20px 16px; max-height: 620px; scrollbar-width: thin; scrollbar-color: #c0d0c0 #f0f4ee; }
 .floor-scaled-frame { position: relative; margin: 0 auto; flex-shrink: 0; }
 .floor-canvas { position: relative; transform-origin: top left; background: #fdfefb; border: 1px solid #e1e8dd; border-radius: 7px; overflow: hidden; isolation: isolate; }
 .floor-grid { position: absolute; inset: 0; pointer-events: none; opacity: .65; z-index: -1; }
 .floor-object { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; color: #5a7260; padding: 7px; background: transparent; font-size: 13px; border-radius: 5px; user-select: none; -webkit-user-select: none; line-height: 1.3; }
 .floor-object:disabled { cursor: default; }
 .floor-object strong { font-weight: 600; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.floor-object-vertical { flex-direction: column; }
+.floor-object-vertical strong { white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .floor-object-icon { flex-shrink: 0; }
 .floor-object-wall { background: #cfdbcd; border: 1px solid #bccdbb; border-radius: 2px; padding: 0; z-index: 2; }
 .floor-object-entrance { border: 1px dashed #b9d1bc; background: #f2f8ed; color: #52764e; }

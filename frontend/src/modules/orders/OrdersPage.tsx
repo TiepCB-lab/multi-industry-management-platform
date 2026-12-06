@@ -31,8 +31,8 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
   const industry = useQuery({ queryKey: ['allowed-resource-type', tenantId], queryFn: getAllowedResourceType, retry: false });
   const [searchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState(searchParams.get('order') ?? '');
-  const [creating, setCreating] = useState(false);
-  const [resourceId, setResourceId] = useState('');
+  const [creating, setCreating] = useState(!!searchParams.get('createResource'));
+  const [resourceId, setResourceId] = useState(searchParams.get('createResource') ?? '');
   const [search, setSearch] = useState('');
   const selected = orders.data?.find(order => order.id === selectedId);
   const fnb = industry.data === 'TABLE_FNB';
@@ -56,7 +56,7 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
   });
   function submitCreate(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!create.isPending && fnb) create.mutate();
+    if (!create.isPending && fnb && (!resourceId || available.some(item => item.id === resourceId))) create.mutate();
   }
   function runEdit(operation: () => Promise<OrderDto>) {
     if (!edit.isPending && editable) { edit.reset(); edit.mutate(operation); }
@@ -106,7 +106,8 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
         <label className="field"><span className="label">Hình thức phục vụ</span><select className="select" value={resourceId} onChange={event => setResourceId(event.target.value)} disabled={!resources.isSuccess || create.isPending}><option value="">Mang đi / không gắn bàn</option>{available.map(resource => <option key={resource.id} value={resource.id}>{resource.name} ({resource.code})</option>)}</select></label>
         {resources.isError && <p role="alert">Không tải được bàn: {resources.error.message} <Button variant="secondary" size="sm" onClick={() => void resources.refetch()}>Thử lại</Button></p>}
         {create.isError && <p role="alert">Chưa xác nhận được đơn: {create.error.message}. Kiểm tra danh sách trước khi thử lại để tránh tạo trùng.</p>}
-        <div className="flex justify-end gap-2"><Button variant="secondary" disabled={create.isPending} onClick={() => setCreating(false)}>Hủy</Button><Button type="submit" disabled={create.isPending || !resources.isSuccess}>{create.isPending ? 'Đang tạo…' : 'Tạo đơn'}</Button></div>
+        {resourceId && resources.isSuccess && !available.some(item => item.id === resourceId) && <p role="alert">Bàn đã chọn không còn sẵn sàng. Hãy chọn bàn khác.</p>}
+        <div className="flex justify-end gap-2"><Button variant="secondary" disabled={create.isPending} onClick={() => setCreating(false)}>Hủy</Button><Button type="submit" disabled={create.isPending || !resources.isSuccess || (!!resourceId && !available.some(item => item.id === resourceId))}>{create.isPending ? 'Đang tạo…' : 'Tạo đơn'}</Button></div>
       </form>
     </Modal>}
   </div>;

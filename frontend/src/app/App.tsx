@@ -1,7 +1,8 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet, useBlocker } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/modules/auth/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { NavigationGuardProvider } from '@/shared/store/navigationGuard';
+import { NavigationGuardProvider, useNavigationGuard } from '@/shared/store/navigationGuard';
+import { Button, Modal } from '@/shared/components/ui';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { DashboardPage } from '@/modules/dashboard/DashboardPage';
 import { LoginPage } from '@/modules/auth/LoginPage';
@@ -19,8 +20,12 @@ function ProtectedRoute() {
   if (restoring) return <p>Đang xác thực phiên…</p>;
   return session ? <Outlet /> : <Navigate to="/login" replace />;
 }
-export function App() {
-  return <QueryClientProvider client={queryClient}><AuthProvider><NavigationGuardProvider><BrowserRouter><Routes>
+function HistoryGuard() {
+  const { dirty, setDirty } = useNavigationGuard();
+  const blocker = useBlocker(({ historyAction }) => dirty && historyAction === 'POP');
+  return <><Outlet />{blocker.state === 'blocked' && <Modal title="Rời bản nháp chưa lưu?" description="Các thay đổi bố trí chưa được lưu." onClose={() => blocker.reset()}><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => blocker.reset()}>Ở lại chỉnh sửa</Button><Button variant="danger" onClick={() => { setDirty(false); blocker.proceed(); }}>Bỏ thay đổi & tiếp tục</Button></div></Modal>}</>;
+}
+const router = createBrowserRouter(createRoutesFromElements(<Route element={<HistoryGuard />}>
     <Route path="/login" element={<LoginPage />} />
     <Route element={<ProtectedRoute />}>
     <Route element={<WorkspaceLayout />}>
@@ -36,5 +41,7 @@ export function App() {
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Route>
     </Route>
-  </Routes></BrowserRouter></NavigationGuardProvider></AuthProvider></QueryClientProvider>;
+  </Route>));
+export function App() {
+  return <QueryClientProvider client={queryClient}><AuthProvider><NavigationGuardProvider><RouterProvider router={router} /></NavigationGuardProvider></AuthProvider></QueryClientProvider>;
 }

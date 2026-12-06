@@ -15,6 +15,7 @@ export interface OperationalResourceDto {
   id: string;
   tenantId: string;
   branchId: string;
+  zoneId?: string | null;
   code: string;
   name: string;
   resourceType: ResourceType;
@@ -35,6 +36,16 @@ export interface ResourceRequest {
   capacity: number;
   status: ResourceStatus;
   pricingPolicyId?: string;
+}
+
+export interface ResourceOperationalView {
+  serverTime: string;
+  resources: { resourceId: string; state: ResourceStatus | 'PENDING_PAYMENT' | 'INCONSISTENT'; orderId: string | null; sessionId: string | null; startTime: string | null }[];
+}
+
+export async function getOperationalView(branchId: string): Promise<ResourceOperationalView> {
+  const { data } = await apiClient.get<ResourceOperationalView>(`/branches/${branchId}/resource-operational-view`);
+  return data;
 }
 
 /**
