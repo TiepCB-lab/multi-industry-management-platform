@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @Service
 @Transactional
@@ -36,10 +37,11 @@ public class ResourceService {
     private final ConfigurationValidator validator;
     private final IndustryResourcePolicy industryPolicy;
     private final PricingPolicyRepository policies;
+    private final JdbcTemplate db;
 
     public ResourceService(OperationalResourceRepository resources, BranchRepository branches,
                            SessionRepository sessions, OrderRepository orders, TenantConfigurationRepository configurations,
-                           ConfigurationValidator validator, IndustryResourcePolicy industryPolicy, PricingPolicyRepository policies) {
+                           ConfigurationValidator validator, IndustryResourcePolicy industryPolicy, PricingPolicyRepository policies, JdbcTemplate db) {
         this.resources = resources;
         this.branches = branches;
         this.sessions = sessions;
@@ -48,6 +50,7 @@ public class ResourceService {
         this.validator = validator;
         this.industryPolicy = industryPolicy;
         this.policies = policies;
+        this.db = db;
     }
 
     @Transactional(readOnly = true)
@@ -113,10 +116,23 @@ public class ResourceService {
     }
 
     public void delete(TenantContext context, UUID id) {
+        var branchesForResource = db.query("SELECT branch_id FROM operational_resources WHERE id=? AND tenant_id=?", (rs, row) -> rs.getObject(1, UUID.class), id, context.tenantId());
+        UUID branchId = branchesForResource.stream().findFirst().orElseThrow(ResourceService::notFound);
+        requireAccess(context, branchId);
+        var lockedBranches = db.query("SELECT id FROM branches WHERE id=? AND tenant_id=? FOR UPDATE", (rs, row) -> rs.getObject(1, UUID.class), branchId, context.tenantId());
+        if (lockedBranches.isEmpty()) throw notFound();
         OperationalResource resource = locked(context, id);
         requireIdle(resource);
         if (sessions.existsByResourceId(id) || orders.existsByResourceId(id)) {
             throw new IllegalStateTransitionException("Không thể xóa bàn/phòng đã có lịch sử phiên hoặc đơn hàng");
+        }
+        if (resource.getZoneId() != null) {
+            db.update("""
+                UPDATE resource_floor_plans SET items=COALESCE((SELECT jsonb_agg(item) FROM jsonb_array_elements(items) item
+                    WHERE item->>'resourceId' IS DISTINCT FROM ?), '[]'::jsonb),
+                    version=version+1, updated_at=CURRENT_TIMESTAMP, updated_by=?
+                WHERE tenant_id=? AND branch_id=? AND zone_id=?
+                """, id.toString(), context.userId(), context.tenantId(), branchId, resource.getZoneId());
         }
         resources.delete(resource);
         resources.flush();
