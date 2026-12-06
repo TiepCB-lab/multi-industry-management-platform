@@ -330,6 +330,14 @@ class TestPipelineOrchestrationAndExitCodes(unittest.TestCase):
         exit_code = run_etl_pipeline(current_cutoff=cutoff, replay_window_minutes=15)
 
         self.assertEqual(exit_code, 0)
+        source_conn = mock_engine.return_value.connect.return_value.__enter__.return_value
+        source_conn.execution_options.assert_called_once_with(isolation_level="REPEATABLE READ")
+        with mock_dims.call_args.args[0].connect() as extracted_conn:
+            self.assertIs(extracted_conn, source_conn)
+        self.assertIs(mock_affected_groups.call_args.args[0], mock_dims.call_args.args[0])
+        self.assertIs(mock_extract_rev_sources.call_args.args[0], mock_dims.call_args.args[0])
+        self.assertIs(mock_extract_items.call_args.args[0], mock_dims.call_args.args[0])
+        self.assertIs(mock_extract_sessions.call_args.args[0], mock_dims.call_args.args[0])
         mock_finish.assert_called_once()
         self.assertEqual(mock_finish.call_args[0][2], "SUCCESS")
 
