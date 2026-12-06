@@ -21,6 +21,9 @@ public class OperationalResource {
     @Column(name = "branch_id", nullable = false)
     private UUID branchId;
 
+    @Column(name = "zone_id")
+    private UUID zoneId;
+
     @Column(name = "code", nullable = false, length = 50)
     private String code;
 
@@ -106,6 +109,14 @@ public class OperationalResource {
 
     public void setBranchId(UUID branchId) {
         this.branchId = branchId;
+    }
+
+    public UUID getZoneId() {
+        return zoneId;
+    }
+
+    public void setZoneId(UUID zoneId) {
+        this.zoneId = zoneId;
     }
 
     public String getCode() {
