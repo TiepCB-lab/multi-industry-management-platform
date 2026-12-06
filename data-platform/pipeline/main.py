@@ -11,6 +11,8 @@ import os
 import sys
 import uuid
 import logging
+from contextlib import nullcontext
+from types import SimpleNamespace
 from typing import Optional
 from datetime import datetime, timezone
 from dotenv import load_dotenv
@@ -205,13 +207,17 @@ def run_etl_pipeline(
         start_time, cutoff_time = compute_extraction_window(
             last_extracted_time, current_cutoff, replay_window_minutes
         )
-        dims = extract_dimension_sources(engine)
-        affected_groups = extract_affected_revenue_groups(engine, start_time, cutoff_time)
-        payments_df, cancelled_df = extract_revenue_source_for_groups(engine, affected_groups, cutoff_time)
-        if not payments_df.empty and (payments_df["amount_paid"].isna().any() or (payments_df["amount_paid"] < 0).any()):
-            raise ValueError("Dữ liệu thanh toán có số tiền không hợp lệ; mẻ chưa được nạp")
-        paid_items_df = extract_paid_order_items_for_groups(engine, affected_groups, cutoff_time)
-        sessions_df, _ = extract_affected_sessions_full_days(engine, start_time, cutoff_time)
+        with engine.connect() as source_conn:
+            source_conn.execution_options(isolation_level="REPEATABLE READ")
+            with source_conn.begin():
+                source = SimpleNamespace(connect=lambda: nullcontext(source_conn))
+                dims = extract_dimension_sources(source)
+                affected_groups = extract_affected_revenue_groups(source, start_time, cutoff_time)
+                payments_df, cancelled_df = extract_revenue_source_for_groups(source, affected_groups, cutoff_time)
+                if not payments_df.empty and (payments_df["amount_paid"].isna().any() or (payments_df["amount_paid"] < 0).any()):
+                    raise ValueError("Dữ liệu thanh toán có số tiền không hợp lệ; mẻ chưa được nạp")
+                paid_items_df = extract_paid_order_items_for_groups(source, affected_groups, cutoff_time)
+                sessions_df, _ = extract_affected_sessions_full_days(source, start_time, cutoff_time)
 
         records_extracted = len(payments_df) + len(cancelled_df) + len(sessions_df) + len(paid_items_df)
 
