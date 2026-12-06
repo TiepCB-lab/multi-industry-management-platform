@@ -52,3 +52,12 @@ build/
 graphify-out/
 .agents/
 
+# Tài liệu điều phối cục bộ và snapshot Trello lịch sử
+/AGENTS.md
+/docs/development/
+/docs/project-management/kanban-card-map-2026-10-25.json
+/docs/project-management/kanban-plan-2026-10-25.json
+/docs/project-management/trello-after-kanban-2026-10-25.json
+/docs/project-management/trello-before-kanban-2026-10-25.json
+/docs/project-management/trello-verified-2026-10-25.json
+
