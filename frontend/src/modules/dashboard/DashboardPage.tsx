@@ -4,6 +4,11 @@ import { useAuth } from '@/modules/auth/AuthContext';
 import { getDashboard, getProfile } from '@/shared/api/managementApi';
 import { Button, PageHeader, StatCard } from '@/shared/components/ui';
 import { money } from '@/shared/store/workspace';
+import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { getAllowedResourceType, listResources } from '@/modules/resources/resourcesApi';
+import { reportsApi } from '@/modules/reports/reportsApi';
+import { BarChartPanel, dateRange, DonutChart, formatMoney, Freshness, RevenueBreakdownNotice, RevenueChart, sumRevenue } from '@/modules/reports/analyticsUi';
 
 export function DashboardPage() {
   const { session } = useAuth();
@@ -11,6 +16,16 @@ export function DashboardPage() {
   const canView = profile.data?.roles?.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role)) ?? false;
   const branchId = session?.activeBranchId;
   const summary = useQuery({ queryKey: ['dashboard', session?.tenantId, branchId], queryFn: () => getDashboard(branchId!), enabled: !!branchId && canView });
+  const [period, setPeriod] = useState<'7' | '30'>('7');
+  const range = dateRange(period);
+  const enabled = !!branchId && canView;
+  const resources = useQuery({ queryKey: ['resources', session?.tenantId, branchId], queryFn: () => listResources(branchId!), enabled, retry: false });
+  const industry = useQuery({ queryKey: ['allowed-resource-type', session?.tenantId], queryFn: getAllowedResourceType, enabled, retry: false });
+  const revenue = useQuery({ queryKey: ['report-revenue', session?.tenantId, branchId, range.start, range.end], queryFn: () => reportsApi.getDailyRevenue(branchId!, range.start, range.end), enabled, retry: false });
+  const products = useQuery({ queryKey: ['report-products', session?.tenantId, branchId, range.start, range.end, 5], queryFn: () => reportsApi.getTopProducts(branchId!, range.start, range.end, 5), enabled, retry: false });
+  const totals = sumRevenue(revenue.data ?? []);
+  const statusNames = { AVAILABLE: 'Sẵn sàng', OCCUPIED: 'Đang sử dụng', RESERVED: 'Đã đặt', MAINTENANCE: 'Bảo trì' };
+  const statusData = Object.entries(statusNames).map(([key, name]) => ({ name, value: resources.data?.filter(item => item.status === key).length ?? 0 }));
 
   return <div className="stack">
     <PageHeader title="Tổng quan kinh doanh" description="Số liệu của chi nhánh đang chọn." />
@@ -20,9 +35,9 @@ export function DashboardPage() {
     {canView && !branchId && <p className="panel p-6">Tài khoản chưa được cấp quyền cho chi nhánh nào.</p>}
     {canView && branchId && summary.isPending && <output className="panel block p-6">Đang tải số liệu…</output>}
     {canView && summary.isError && <div role="alert" className="panel p-6">Không thể tải tổng quan: {summary.error.message} <Button variant="secondary" onClick={() => { void summary.refetch(); }}>Thử lại</Button></div>}
-    {canView && summary.data && <>
+    {canView && summary.isSuccess && summary.data && <>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
-        <span>Cập nhật lúc {new Date(summary.data.fetchedAt).toLocaleString('vi-VN')} · Doanh thu tính theo giờ Việt Nam.</span>
+        <span>Cập nhật lúc {new Date(summary.data.fetchedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} · Doanh thu tính theo giờ Việt Nam.</span>
         <Button variant="secondary" size="sm" disabled={summary.isFetching} onClick={() => { void summary.refetch(); }}>{summary.isFetching ? 'Đang cập nhật…' : 'Làm mới'}</Button>
       </div>
       <div className="metric-grid dashboard-metrics">
@@ -32,6 +47,16 @@ export function DashboardPage() {
         <StatCard label="Chờ thanh toán" value={summary.data.pending} icon={Timer} tone="purple" detail={<span>Đơn đang chờ thanh toán</span>} />
       </div>
       {summary.data.completed === 0 && summary.data.resources === 0 && summary.data.pending === 0 && <p className="panel p-6">Chi nhánh chưa có dữ liệu vận hành. Số liệu sẽ xuất hiện khi có bàn/phòng và giao dịch.</p>}
+    </>}
+    {enabled && <>
+      <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="panel-title">Phân tích hoạt động</h2><Freshness enabled={enabled} tenantId={session?.tenantId} /></div><div className="flex gap-2"><Button variant={period === '7' ? 'primary' : 'secondary'} size="sm" onClick={() => setPeriod('7')}>7 ngày</Button><Button variant={period === '30' ? 'primary' : 'secondary'} size="sm" onClick={() => setPeriod('30')}>30 ngày</Button></div></div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="panel p-6 min-w-0"><h3 className="panel-title">Xu hướng doanh thu</h3><p className="muted text-sm">Báo cáo tổng hợp · {period} ngày gần nhất</p>{revenue.isPending && <p>Đang tải doanh thu…</p>}{revenue.isError && <p role="alert">Không tải được doanh thu. <Button variant="secondary" size="sm" onClick={() => void revenue.refetch()}>Thử lại</Button></p>}{revenue.isSuccess && (revenue.data.length ? <RevenueChart rows={revenue.data} /> : <p className="muted mt-4">Chưa có số liệu trong khoảng ngày này.</p>)}</section>
+        <section className="panel p-6 min-w-0"><h3 className="panel-title">Trạng thái bàn / phòng</h3><p className="muted text-sm">Trạng thái vận hành hiện tại</p>{resources.isPending && <p>Đang tải trạng thái…</p>}{resources.isError && <p role="alert">Không tải được trạng thái. <Button variant="secondary" size="sm" onClick={() => void resources.refetch()}>Thử lại</Button></p>}{resources.isSuccess && (resources.data.length ? <><DonutChart rows={statusData} /><ul className="text-sm">{statusData.map(item => <li key={item.name}>{item.name}: {item.value}</li>)}</ul></> : <p className="muted mt-4">Chi nhánh chưa có bàn/phòng.</p>)}</section>
+        {industry.isSuccess && industry.data !== 'TABLE_FNB' && <section className="panel p-6 min-w-0"><h3 className="panel-title">Cơ cấu doanh thu</h3><p className="muted text-sm">Tiền món và tiền giờ · báo cáo tổng hợp</p>{revenue.isPending && <p>Đang tải cơ cấu…</p>}{revenue.isError && <p role="alert">Không tải được cơ cấu doanh thu.</p>}{revenue.isSuccess && (revenue.data.length && totals.product + totals.time > 0 ? <><DonutChart currency rows={[{ name: 'Tiền món', value: totals.product }, { name: 'Tiền giờ', value: totals.time }]} /><p className="muted text-sm">Tiền món {formatMoney(totals.product)} · Tiền giờ {formatMoney(totals.time)}</p><RevenueBreakdownNotice total={totals.revenue} product={totals.product} time={totals.time} /></> : <p className="muted mt-4">Chưa có dữ liệu cơ cấu doanh thu.</p>)}</section>}
+        <section className="panel p-6 min-w-0"><h3 className="panel-title">Top 5 sản phẩm</h3><p className="muted text-sm">Theo doanh thu · báo cáo tổng hợp</p>{products.isPending && <p>Đang tải sản phẩm…</p>}{products.isError && <p role="alert">Không tải được sản phẩm. <Button variant="secondary" size="sm" onClick={() => void products.refetch()}>Thử lại</Button></p>}{products.isSuccess && (products.data.length ? <BarChartPanel currency valueLabel="Doanh thu" rows={products.data.map(item => ({ name: item.productName, value: Number(item.totalRevenue) }))} /> : <p className="muted mt-4">Chưa có sản phẩm bán trong khoảng ngày này.</p>)}</section>
+      </div>
+      <section className="panel p-6"><h2 className="panel-title">Truy cập nhanh</h2><div className="flex flex-wrap gap-3 mt-4"><Link className="button button-secondary" to="/resources">Quản lý bàn / phòng</Link><Link className="button button-secondary" to="/orders">Bán hàng & đơn hàng</Link>{industry.isSuccess && industry.data !== 'TABLE_FNB' && <Link className="button button-secondary" to="/sessions">Phiên sử dụng</Link>}<Link className="button button-secondary" to="/reports">Xem báo cáo</Link></div></section>
     </>}
   </div>;
 }
