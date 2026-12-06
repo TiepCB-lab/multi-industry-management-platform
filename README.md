@@ -1,5 +1,7 @@
 # Multi-Industry Management Platform
 
+[![CI](https://github.com/TiepCB-lab/multi-industry-management-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TiepCB-lab/multi-industry-management-platform/actions/workflows/ci.yml)
+
 Nền tảng quản lý đa ngành theo mô hình **Spring Boot Modular Monolith**, phục vụ doanh nghiệp nhiều chi nhánh. Repository được tổ chức thành backend, frontend và data pipeline để các thành viên có thể phát triển theo từng phần.
 
 > **Trạng thái:** Các luồng đăng nhập, tài nguyên, đơn hàng, phiên, nhân sự và báo cáo đã kết nối backend. F17 sơ đồ mặt bằng đã được người dùng nghiệm thu trên working tree hiện tại. Báo cáo dùng dữ liệu batch ETL; lịch chạy và đối soát vẫn cần hoàn thiện. Xem [kết quả kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md).
@@ -61,6 +63,52 @@ Người phụ trách, thời hạn và trạng thái của từng công việc 
 ## Chạy local
 
 Yêu cầu Java 25, Docker Compose và Node.js 22 LTS (22.12 trở lên) cho frontend.
+
+### Kiểm thử và CI
+
+GitHub Actions chạy backend, frontend và data unit riêng khi push, mở/cập nhật pull request hoặc chạy thủ công. Backend dùng PostgreSQL 16 mới với database `mimp_test`, bật Flyway validation và kiểm tra các lớp test PostgreSQL thực sự được chạy; Surefire reports được lưu ngay cả khi test lỗi. JAR và frontend build được lưu khi job tương ứng thành công. Badge phản ánh `main` sau khi workflow được đưa lên nhánh đó.
+
+Frontend, với Node.js 22:
+
+```powershell
+cd frontend
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
+
+Backend: lệnh sau tạo một container test riêng, không dùng database ứng dụng. Cổng và tên container phải chưa được sử dụng. Các test ghi dữ liệu, vì vậy chỉ sử dụng database test có thể bỏ đi.
+
+```powershell
+docker run -d --rm --name mimp-ci-postgres -e POSTGRES_DB=mimp_test -e POSTGRES_USER=mimp_test -e POSTGRES_PASSWORD=mimp_test -p 127.0.0.1:55439:5432 postgres:16
+docker exec mimp-ci-postgres pg_isready -U mimp_test -d mimp_test
+$env:MIMP_TEST_POSTGRES_URL='jdbc:postgresql://127.0.0.1:55439/mimp_test'
+$env:MIMP_TEST_POSTGRES_USER='mimp_test'
+$env:MIMP_TEST_POSTGRES_PASSWORD='mimp_test'
+$env:SPRING_DATASOURCE_URL=$env:MIMP_TEST_POSTGRES_URL
+$env:SPRING_DATASOURCE_USERNAME='mimp_test'
+$env:SPRING_DATASOURCE_PASSWORD='mimp_test'
+$env:SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE='5'
+$env:SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE='0'
+$env:JAVA_TOOL_OPTIONS='-Duser.timezone=UTC'
+cd backend
+mvn --batch-mode --no-transfer-progress '-Dspring.flyway.validate-on-migrate=true' clean verify
+cd ..
+docker stop mimp-ci-postgres
+```
+
+Chờ `pg_isready` báo sẵn sàng trước khi chạy Maven. Không tái sử dụng URL hoặc credentials của môi trường vận hành. Trong CI, các migration được đối chiếu với `flyway_schema_history` sau khi test thành công. `dashboardMatchesMartAfterRealBatch` chỉ chạy khi có container ETL riêng đúng điều kiện của test; job backend thông thường báo rõ test này bị skip, không coi là bằng chứng batch ETL thật.
+
+Data unit/fixture (Python 3.11 trên Linux):
+
+```bash
+cd data-platform
+python -m pip install --only-binary :all: --require-hashes -r pipeline/requirements.lock
+python -m unittest discover -s tests -v
+```
+
+Các bài data này dùng fixture/mock cho nhiều thao tác cơ sở dữ liệu; chúng không chứng minh batch ETL chạy và đối soát thành công trên PostgreSQL thật. Xem log và artifact của từng job trong tab **Actions**; test lỗi sẽ làm job thất bại.
 
 Tạo cấu hình local bằng `Copy-Item .env.example .env`, sau đó đặt `POSTGRES_PASSWORD` và `JWT_SECRET` riêng trong `.env`. Khóa JWT cần đủ ít nhất 32 byte. Không chia sẻ hoặc commit `.env`. Điều chỉnh các biến cổng nếu cổng mặc định đã được ứng dụng khác sử dụng.
 
