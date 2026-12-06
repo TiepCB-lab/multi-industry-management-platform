@@ -94,15 +94,8 @@ export const reportsApi = {
    * Lấy thông tin mẻ ETL mới nhất từ bảng nhật ký analytics.etl_batch_log.
    */
   getLatestBatchInfo: async (): Promise<LatestBatchInfoDto | null> => {
-    try {
-      const res = await apiClient.get<LatestBatchInfoDto | null>("/analytics/batch/latest");
-      if (res.status === 204 || !res.data) {
-        return null;
-      }
-      return res.data;
-    } catch {
-      return null;
-    }
+    const res = await apiClient.get<LatestBatchInfoDto | null>("/analytics/batch/latest");
+    return res.status === 204 || !res.data ? null : res.data;
   },
 
   /**
