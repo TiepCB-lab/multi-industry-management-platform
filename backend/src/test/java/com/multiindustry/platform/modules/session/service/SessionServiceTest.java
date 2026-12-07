@@ -72,8 +72,9 @@ class SessionServiceTest {
     @Test
     void testStartSession_ResourceNotAvailable_ThrowsException() {
         resource.occupy(UUID.randomUUID());
+        UUID policyId = UUID.randomUUID();
         when(resources.findByIdAndTenantIdForUpdate(resourceId, tenant)).thenReturn(Optional.of(resource));
-        assertThrows(IllegalStateTransitionException.class, () -> service.startSession(resourceId, UUID.randomUUID(), context, branch));
+        assertThrows(IllegalStateTransitionException.class, () -> service.startSession(resourceId, policyId, context, branch));
         verify(sessions, never()).saveAndFlush(any());
     }
 
@@ -123,5 +124,54 @@ class SessionServiceTest {
         assertEquals(SessionStatus.CANCELLED, service.cancelSession(sessionId, context).getStatus());
         assertEquals(ResourceStatus.AVAILABLE, resource.getStatus());
         verify(orders).cancelOrderForSession(orderId, tenant);
+    }
+
+    @Test
+    void transferSessionClosesSourceOpensTargetWithSameOrderAndRejectsCancelAfterTransfer() {
+        UUID sessionId = UUID.randomUUID(), nextSessionId = UUID.randomUUID(), orderId = UUID.randomUUID(), targetId = UUID.randomUUID();
+        UUID oldPolicyId = UUID.randomUUID(), vipPolicyId = UUID.randomUUID();
+        Session current = activeSession(sessionId, orderId);
+        current.setPricingPolicyId(oldPolicyId);
+        resource.occupy(sessionId);
+
+        OperationalResource target = new OperationalResource(tenant, branch, "BIA-VIP", "Bàn VIP", ResourceType.TABLE_BILLIARDS);
+        target.setId(targetId);
+        target.setPricingPolicyId(vipPolicyId);
+
+        PricingPolicy vipPolicy = new PricingPolicy(tenant, "Giá VIP", PricingStrategyType.TIME_BASED, new BigDecimal("120000.00"));
+        vipPolicy.setId(vipPolicyId);
+
+        when(sessions.findByIdAndTenantIdForUpdate(sessionId, tenant)).thenReturn(Optional.of(current));
+        when(resources.findByIdAndTenantIdForUpdate(resourceId, tenant)).thenReturn(Optional.of(resource));
+        when(resources.findByIdAndTenantIdForUpdate(targetId, tenant)).thenReturn(Optional.of(target));
+        when(policies.findByIdAndTenantId(vipPolicyId, tenant)).thenReturn(Optional.of(vipPolicy));
+        when(sessions.saveAndFlush(any())).thenAnswer(inv -> {
+            Session s = inv.getArgument(0);
+            if (s.getId() == null) s.setId(nextSessionId);
+            return s;
+        });
+
+        Session next = service.transferSession(sessionId, targetId, null, context);
+
+        assertEquals(SessionStatus.COMPLETED, current.getStatus());
+        assertEquals(new BigDecimal("120000.00"), current.getTimeCharge());
+        assertEquals(ResourceStatus.AVAILABLE, resource.getStatus());
+        assertNull(resource.getCurrentSessionId());
+
+        assertEquals(nextSessionId, next.getId());
+        assertEquals(targetId, next.getResourceId());
+        assertEquals(orderId, next.getOrderId());
+        assertEquals(vipPolicyId, next.getPricingPolicyId());
+        assertEquals(now, next.getStartTime());
+        assertEquals(ResourceStatus.OCCUPIED, target.getStatus());
+        assertEquals(nextSessionId, target.getCurrentSessionId());
+        verify(orders).transferOrderToResource(orderId, targetId, nextSessionId, new BigDecimal("120000.00"), tenant);
+
+        Order sharedOrder = new Order(tenant, branch, "ORD");
+        sharedOrder.setId(orderId);
+        sharedOrder.setTimeCharge(new BigDecimal("120000.00"));
+        when(sessions.findByIdAndTenantIdForUpdate(nextSessionId, tenant)).thenReturn(Optional.of(next));
+        when(orderRepository.findByIdAndTenantIdForUpdate(orderId, tenant)).thenReturn(Optional.of(sharedOrder));
+        assertThrows(IllegalStateTransitionException.class, () -> service.cancelSession(nextSessionId, context));
     }
 }

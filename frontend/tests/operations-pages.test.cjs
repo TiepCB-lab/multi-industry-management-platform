@@ -26,11 +26,14 @@ test('sessions and settlement show server state and respect visible role control
     React.createElement(AuthProvider, null, React.createElement(MemoryRouter, { initialEntries: ['/sessions?session=s1'] }, child))));
   const html = render(React.createElement(SessionsPage));
   assert.match(html, /Bàn thật/);
+  assert.match(html, /Chuyển bàn/);
   assert.match(html, /Kết thúc phiên/);
   assert.doesNotMatch(html, /Hủy phiên/);
   client.setQueryData(['allowed-resource-type', 'tenant-a'], 'ROOM_KARAOKE');
   client.setQueryData(['resources', 'tenant-a', 'branch-a'], [{ id: 'r1', name: 'Phòng thật', resourceType: 'ROOM_KARAOKE', status: 'OCCUPIED' }]);
-  assert.match(render(React.createElement(SessionsPage)), /Phòng thật/);
+  const karaokeHtml = render(React.createElement(SessionsPage));
+  assert.match(karaokeHtml, /Phòng thật/);
+  assert.match(karaokeHtml, /Chuyển phòng/);
   const order = { id: 'o1', orderNumber: 'ORD-1', totalAmount: 10000.17, payableAmount: 10001, roundingAdjustment: 0.83, status: 'PENDING_PAYMENT', sessionId: null };
   const settlement = () => render(React.createElement(OrderSettlement, { order, tenantId: 'tenant-a', branchId: 'branch-a', username: 'test' }));
   assert.doesNotMatch(settlement(), />Thanh toán</);

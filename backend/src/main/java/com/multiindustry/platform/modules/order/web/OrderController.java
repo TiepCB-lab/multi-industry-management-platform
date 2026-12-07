@@ -49,6 +49,11 @@ public class OrderController {
     @PostMapping("/{id}/checkout")
     public OrderResponse checkout(@PathVariable UUID id) { return response(orders.checkout(context(), id)); }
 
+    @PostMapping("/{id}/transfer-resource")
+    public OrderResponse transferResource(@PathVariable UUID id, @Valid @RequestBody TransferResource request) {
+        return response(orders.transferTable(context(), id, request.targetResourceId()));
+    }
+
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
     public OrderResponse cancel(@PathVariable UUID id, @Valid @RequestBody CancelOrder request) {
@@ -84,6 +89,7 @@ public class OrderController {
     }
 
     public record CreateOrder(UUID branchId, UUID resourceId) { }
+    public record TransferResource(@NotNull UUID targetResourceId) { }
     public record CancelOrder(@NotBlank @Size(max = 500) String reason) { }
     public record AddItem(@NotNull UUID catalogItemId, @Positive int quantity) { }
     public record Quantity(@Positive int quantity) { }

@@ -2,7 +2,6 @@ package com.multiindustry.platform.modules.management;
 
 import com.multiindustry.platform.common.exception.*;
 import com.multiindustry.platform.common.security.*;
-import com.multiindustry.platform.modules.catalog.domain.*;
 import com.multiindustry.platform.modules.catalog.dto.CatalogItemRequest;
 import com.multiindustry.platform.modules.catalog.service.CatalogService;
 import com.multiindustry.platform.modules.catalog.web.CatalogController;
@@ -17,7 +16,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import java.math.BigDecimal;
 import java.util.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;

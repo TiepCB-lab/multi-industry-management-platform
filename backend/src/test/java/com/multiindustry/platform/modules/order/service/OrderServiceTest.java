@@ -101,4 +101,38 @@ class OrderServiceTest {
         assertEquals(resourceId, service.createSale(context, branch, resourceId).getResourceId());
         assertEquals(ResourceStatus.OCCUPIED, resource.getStatus());
     }
+
+    @Test
+    void transferTableMovesFnbOrderKeepingItemsAndAccumulatesSessionTimeCharge() {
+        UUID sourceId = UUID.randomUUID(), targetId = UUID.randomUUID();
+        OperationalResource source = new OperationalResource(tenant, branch, "BAN-01", "Bàn 01", ResourceType.TABLE_FNB);
+        source.setId(sourceId);
+        source.occupy(null);
+        OperationalResource target = new OperationalResource(tenant, branch, "BAN-02", "Bàn 02", ResourceType.TABLE_FNB);
+        target.setId(targetId);
+
+        order.setResourceId(sourceId);
+        order.setSubtotal(new BigDecimal("55000.00"));
+        order.setTotalAmount(new BigDecimal("55000.00"));
+
+        when(resources.findByIdAndTenantIdForUpdate(sourceId, tenant)).thenReturn(Optional.of(source));
+        when(resources.findByIdAndTenantIdForUpdate(targetId, tenant)).thenReturn(Optional.of(target));
+
+        Order moved = service.transferTable(context, orderId, targetId);
+        assertEquals(targetId, moved.getResourceId());
+        assertEquals(ResourceStatus.AVAILABLE, source.getStatus());
+        assertEquals(ResourceStatus.OCCUPIED, target.getStatus());
+
+        UUID seg2Session = UUID.randomUUID();
+        Order afterSeg1 = service.transferOrderToResource(orderId, targetId, seg2Session, new BigDecimal("45000.00"), tenant);
+        assertEquals(OrderStatus.OPEN, afterSeg1.getStatus());
+        assertEquals(seg2Session, afterSeg1.getSessionId());
+        assertEquals(new BigDecimal("45000.00"), afterSeg1.getTimeCharge());
+        assertEquals(new BigDecimal("100000.00"), afterSeg1.getTotalAmount());
+
+        Order afterSeg2 = service.updateTimeCharge(orderId, new BigDecimal("60000.00"), tenant);
+        assertEquals(OrderStatus.PENDING_PAYMENT, afterSeg2.getStatus());
+        assertEquals(new BigDecimal("105000.00"), afterSeg2.getTimeCharge());
+        assertEquals(new BigDecimal("160000.00"), afterSeg2.getTotalAmount());
+    }
 }

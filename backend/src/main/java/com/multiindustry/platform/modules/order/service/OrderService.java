@@ -35,6 +35,12 @@ import org.hibernate.Hibernate;
 @Transactional
 public class OrderService {
 
+    private static final String EVENT_MODIFY_ITEMS = "MODIFY_ITEMS";
+    private static final String EVENT_CHECKOUT_REQUEST = "CHECKOUT_REQUEST";
+    private static final String EVENT_ASSIGN_ORDER = "ASSIGN_ORDER";
+    private static final String EVENT_RELEASE_RESOURCE = "RELEASE_RESOURCE";
+    private static final String EVENT_CANCEL_ORDER = "CANCEL_ORDER";
+
     private final OrderRepository orderRepository;
     private final CatalogService catalogService;
     private final OperationalResourceRepository resources;
@@ -77,8 +83,10 @@ public class OrderService {
         if (order.getStatus() != OrderStatus.OPEN) {
             throw new IllegalStateTransitionException("Chỉ chốt cước cho đơn đang mở");
         }
-        requireTransition(order.getConfigurationSnapshot(), "CHECKOUT_REQUEST");
-        order.setTimeCharge(timeCharge != null ? timeCharge : BigDecimal.ZERO);
+        requireTransition(order.getConfigurationSnapshot(), EVENT_CHECKOUT_REQUEST);
+        BigDecimal existingCharge = order.getTimeCharge() != null ? order.getTimeCharge() : BigDecimal.ZERO;
+        BigDecimal addedCharge = timeCharge != null ? timeCharge : BigDecimal.ZERO;
+        order.setTimeCharge(existingCharge.add(addedCharge));
         BigDecimal subtotal = order.getSubtotal() != null ? order.getSubtotal() : BigDecimal.ZERO;
         BigDecimal tax = order.getTaxAmount() != null ? order.getTaxAmount() : BigDecimal.ZERO;
         BigDecimal discount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
@@ -88,10 +96,96 @@ public class OrderService {
         return orderRepository.save(order);
     }
 
+    public Order transferOrderToResource(UUID orderId, UUID targetResourceId, UUID newSessionId,
+                                         BigDecimal addedTimeCharge, UUID tenantId) {
+        Order order = orderRepository.findByIdAndTenantIdForUpdate(orderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại: " + orderId));
+        if (order.getStatus() != OrderStatus.OPEN) {
+            throw new IllegalStateTransitionException("Chỉ chuyển bàn/phòng cho đơn đang mở");
+        }
+        BigDecimal existingCharge = order.getTimeCharge() != null ? order.getTimeCharge() : BigDecimal.ZERO;
+        BigDecimal segmentCharge = addedTimeCharge != null ? addedTimeCharge : BigDecimal.ZERO;
+        order.setTimeCharge(existingCharge.add(segmentCharge));
+        order.setResourceId(targetResourceId);
+        order.setSessionId(newSessionId);
+        BigDecimal subtotal = order.getSubtotal() != null ? order.getSubtotal() : BigDecimal.ZERO;
+        BigDecimal tax = order.getTaxAmount() != null ? order.getTaxAmount() : BigDecimal.ZERO;
+        BigDecimal discount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
+        order.setTotalAmount(subtotal.add(order.getTimeCharge()).add(tax).subtract(discount));
+        order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        return orderRepository.save(order);
+    }
+
+    public Order transferTable(TenantContext context, UUID orderId, UUID targetResourceId) {
+        if (targetResourceId == null) {
+            throw new IllegalStateTransitionException("Vui lòng chọn bàn đích");
+        }
+        Order order = orderRepository.findByIdAndTenantIdForUpdate(orderId, context.tenantId())
+                .orElseThrow(OrderService::notFound);
+        requireBranch(context, order.getBranchId());
+        if (order.getStatus() != OrderStatus.OPEN) {
+            throw new IllegalStateTransitionException("Chỉ đổi bàn cho đơn hàng đang phục vụ");
+        }
+        if (order.getSessionId() != null) {
+            throw new IllegalStateTransitionException("Đơn gắn với phiên phải chuyển qua thao tác chuyển phiên");
+        }
+        UUID sourceResourceId = order.getResourceId();
+        if (targetResourceId.equals(sourceResourceId)) {
+            throw new IllegalStateTransitionException("Bàn đích phải khác bàn hiện tại");
+        }
+        requireTransition(order.getConfigurationSnapshot(), EVENT_ASSIGN_ORDER);
+        if (sourceResourceId != null) {
+            requireTransition(order.getConfigurationSnapshot(), EVENT_RELEASE_RESOURCE);
+        }
+
+        OperationalResource source = null;
+        OperationalResource target;
+        if (sourceResourceId == null) {
+            target = resources.findByIdAndTenantIdForUpdate(targetResourceId, context.tenantId())
+                    .orElseThrow(OrderService::notFound);
+        } else if (sourceResourceId.compareTo(targetResourceId) < 0) {
+            source = resources.findByIdAndTenantIdForUpdate(sourceResourceId, context.tenantId())
+                    .orElseThrow(OrderService::notFound);
+            target = resources.findByIdAndTenantIdForUpdate(targetResourceId, context.tenantId())
+                    .orElseThrow(OrderService::notFound);
+        } else {
+            target = resources.findByIdAndTenantIdForUpdate(targetResourceId, context.tenantId())
+                    .orElseThrow(OrderService::notFound);
+            source = resources.findByIdAndTenantIdForUpdate(sourceResourceId, context.tenantId())
+                    .orElseThrow(OrderService::notFound);
+        }
+
+        if (!order.getBranchId().equals(target.getBranchId())) {
+            throw notFound();
+        }
+        industryPolicy.requireAllowed(context.tenantId(), target.getResourceType());
+        if (target.getResourceType() != ResourceType.TABLE_FNB || !target.isAvailable()
+                || orderRepository.existsByResourceIdAndStatusIn(targetResourceId,
+                        List.of(OrderStatus.OPEN, OrderStatus.PENDING_PAYMENT))) {
+            throw new IllegalStateTransitionException("Bàn đích không sẵn sàng phục vụ");
+        }
+        if (source != null) {
+            if (!order.getBranchId().equals(source.getBranchId())
+                    || source.getStatus() != ResourceStatus.OCCUPIED
+                    || source.getCurrentSessionId() != null) {
+                throw new IllegalStateTransitionException("Bàn hiện tại không còn thuộc đơn hàng này");
+            }
+            source.release();
+            resources.save(source);
+        }
+        target.occupy(null);
+        resources.save(target);
+        order.setResourceId(targetResourceId);
+        order.setUpdatedBy(context.username());
+        order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        Hibernate.initialize(order.getItems());
+        return orderRepository.save(order);
+    }
+
     public void cancelOrderForSession(UUID orderId, UUID tenantId) {
         orderRepository.findByIdAndTenantIdForUpdate(orderId, tenantId).ifPresent(order -> {
             if (order.getStatus() == OrderStatus.OPEN || order.getStatus() == OrderStatus.PENDING_PAYMENT) {
-                requireTransition(order.getConfigurationSnapshot(), "CANCEL_ORDER");
+                requireTransition(order.getConfigurationSnapshot(), EVENT_CANCEL_ORDER);
                 order.setStatus(OrderStatus.CANCELLED);
                 order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
                 orderRepository.save(order);
@@ -116,7 +210,7 @@ public class OrderService {
                             List.of(OrderStatus.OPEN, OrderStatus.PENDING_PAYMENT))) {
                 throw new IllegalStateTransitionException("Bàn không sẵn sàng tạo đơn");
             }
-            requireTransition(snapshot, "ASSIGN_ORDER");
+            requireTransition(snapshot, EVENT_ASSIGN_ORDER);
             resource.occupy(null);
             resources.save(resource);
         }
@@ -146,7 +240,7 @@ public class OrderService {
     public Order addItem(TenantContext context, UUID orderId, UUID catalogItemId, int quantity) {
         requireQuantity(quantity);
         Order order = lockedOpen(context, orderId);
-        requireTransition(order.getConfigurationSnapshot(), "MODIFY_ITEMS");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_MODIFY_ITEMS);
         CatalogItem product = catalogService.get(context.tenantId(), catalogItemId);
         if (!Boolean.TRUE.equals(product.getIsActive()))
             throw new IllegalStateTransitionException("Mặt hàng đã ngừng bán");
@@ -170,7 +264,7 @@ public class OrderService {
         if (order.getItems().isEmpty() && order.getTimeCharge().signum() <= 0) {
             throw new IllegalStateTransitionException("Không thể thanh toán đơn trống");
         }
-        requireTransition(order.getConfigurationSnapshot(), "CHECKOUT_REQUEST");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_CHECKOUT_REQUEST);
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         order.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         return orderRepository.save(order);
@@ -186,9 +280,9 @@ public class OrderService {
         if (order.getStatus() != OrderStatus.OPEN && order.getStatus() != OrderStatus.PENDING_PAYMENT) {
             throw new IllegalStateTransitionException("Chỉ có thể hủy đơn đang mở hoặc chờ thanh toán");
         }
-        requireTransition(order.getConfigurationSnapshot(), "CANCEL_ORDER");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_CANCEL_ORDER);
         if (order.getResourceId() != null) {
-            requireTransition(order.getConfigurationSnapshot(), "RELEASE_RESOURCE");
+            requireTransition(order.getConfigurationSnapshot(), EVENT_RELEASE_RESOURCE);
             OperationalResource resource = resources.findByIdAndTenantIdForUpdate(order.getResourceId(), context.tenantId())
                     .orElseThrow(OrderService::notFound);
             if (!order.getBranchId().equals(resource.getBranchId()) || resource.getStatus() != ResourceStatus.OCCUPIED
@@ -209,7 +303,7 @@ public class OrderService {
     public Order updateItem(TenantContext context, UUID orderId, UUID itemId, int quantity) {
         requireQuantity(quantity);
         Order order = lockedOpen(context, orderId);
-        requireTransition(order.getConfigurationSnapshot(), "MODIFY_ITEMS");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_MODIFY_ITEMS);
         OrderItem item = findItem(order, itemId);
         item.setQuantity(quantity);
         item.setTotalPrice(item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(quantity)));
@@ -218,7 +312,7 @@ public class OrderService {
 
     public Order removeItem(TenantContext context, UUID orderId, UUID itemId) {
         Order order = lockedOpen(context, orderId);
-        requireTransition(order.getConfigurationSnapshot(), "MODIFY_ITEMS");
+        requireTransition(order.getConfigurationSnapshot(), EVENT_MODIFY_ITEMS);
         order.getItems().remove(findItem(order, itemId));
         return saveTotal(order);
     }
