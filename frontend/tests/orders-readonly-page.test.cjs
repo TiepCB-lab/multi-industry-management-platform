@@ -77,4 +77,26 @@ test('server errors never show locally stored orders or successful payments', as
   assert.match(failedSession, /Không tải được thông tin phiên/);
   assert.match(failedSession, /Thử lại/);
   assert.doesNotMatch(failedSession, /00:02:59|Ngày thường/);
+
+  client.setQueryData(['orders', 'tenant-a', 'branch-a'], [{
+    id: 'server-a', orderNumber: 'SERVER-A', resourceId: 'room', sessionId: 'session-b', status: 'PENDING_PAYMENT', items: [],
+    totalAmount: 105000, payableAmount: 105000, roundingAdjustment: 0, timeCharge: 105000,
+  }]);
+  client.setQueryData(['order-session', 'tenant-a', 'branch-a', 'session-b', 'server-a'], {
+    id: 'session-b', tenantId: 'tenant-a', branchId: 'branch-a', orderId: 'server-a', startTime: '2026-12-04T05:00:00Z',
+    endTime: '2026-12-04T05:30:00Z', elapsedSeconds: 1800, status: 'COMPLETED', timeCharge: 60000,
+    pricingSnapshot: JSON.stringify({ name: 'Bàn VIP', ratePerUnit: 120000, unitMinutes: 60 }),
+  });
+  client.setQueryData(['order-sessions', 'tenant-a', 'branch-a', 'server-a'], [
+    { id: 'session-a', timeCharge: 45000, status: 'COMPLETED' },
+    { id: 'session-b', timeCharge: 60000, status: 'COMPLETED' },
+  ]);
+  const transferredHtml = renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
+    React.createElement(AuthProvider, null, React.createElement(MemoryRouter, { initialEntries: ['/orders?order=server-a'] }, React.createElement(OrdersPage)))));
+  assert.match(transferredHtml, /2 chặng chuyển bàn/);
+  assert.match(transferredHtml, /Tiền giờ chặng trước/);
+  assert.match(transferredHtml, /45.000/);
+  assert.match(transferredHtml, /60.000/);
+  assert.match(transferredHtml, /Tổng tiền giờ gộp bill/);
+  assert.doesNotMatch(transferredHtml, /Thông tin đơn chưa đồng bộ với phiên/);
 });

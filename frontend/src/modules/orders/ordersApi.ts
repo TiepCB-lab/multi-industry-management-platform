@@ -159,3 +159,12 @@ export async function cancelOrder(orderId: string, reason: string): Promise<Orde
   return response.data;
 }
 
+/**
+ * Đổi bàn cho đơn hàng F&B đang phục vụ.
+ * POST /api/v1/orders/{id}/transfer-resource
+ */
+export async function transferOrderResource(orderId: string, targetResourceId: string): Promise<OrderDto> {
+  const response = await apiClient.post<OrderDto>(`/orders/${orderId}/transfer-resource`, { targetResourceId });
+  return response.data;
+}
+

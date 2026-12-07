@@ -29,6 +29,10 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
 
     Optional<Session> findByOrderId(UUID orderId);
 
+    List<Session> findByTenantIdAndOrderIdOrderByStartTimeAsc(UUID tenantId, UUID orderId);
+
+    long countByOrderId(UUID orderId);
+
     boolean existsByResourceId(UUID resourceId);
 
     boolean existsByResourceIdAndStatus(UUID resourceId, SessionStatus status);

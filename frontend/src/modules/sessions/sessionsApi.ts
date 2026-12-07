@@ -35,6 +35,11 @@ export interface StartSessionRequest {
   branchId?: string;
 }
 
+export interface TransferSessionRequest {
+  targetResourceId: string;
+  pricingPolicyId?: string;
+}
+
 /**
  * Phân tích snapshot cấu hình giá được server lưu lại tại thời điểm mở phiên.
  */
@@ -61,7 +66,7 @@ export function calculateUiTimeCharge(
   const end = endTime ? new Date(endTime).getTime() : Date.now();
   const elapsedMinutes = Math.max(0, Math.floor((end - start) / 60000));
 
-  if (!snapshot || !snapshot.ratePerUnit || !snapshot.unitMinutes) {
+  if (!snapshot?.ratePerUnit || !snapshot.unitMinutes) {
     return { elapsedMinutes, estimatedCharge: 0 };
   }
 
@@ -133,6 +138,24 @@ export async function listSessions(
   }
 
   const response = await apiClient.get<SessionDto[]>("/sessions", { params });
+  return response.data;
+}
+
+/**
+ * Chuyển phiên đang hoạt động sang bàn/phòng khác và giữ chung 1 hóa đơn.
+ * POST /api/v1/sessions/{id}/transfer
+ */
+export async function transferSession(id: string, data: TransferSessionRequest): Promise<SessionDto> {
+  const response = await apiClient.post<SessionDto>(`/sessions/${id}/transfer`, data);
+  return response.data;
+}
+
+/**
+ * Lấy lịch sử các chặng phiên thuộc cùng một hóa đơn.
+ * GET /api/v1/sessions/order/{orderId}
+ */
+export async function listOrderSessions(orderId: string): Promise<SessionDto[]> {
+  const response = await apiClient.get<SessionDto[]>(`/sessions/order/${orderId}`);
   return response.data;
 }
 

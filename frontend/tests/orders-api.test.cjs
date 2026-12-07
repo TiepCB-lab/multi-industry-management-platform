@@ -12,7 +12,7 @@ async function loadOrdersApi(mockApiClient) {
   const code = (await stripTypes('src/modules/orders/ordersApi.ts'))
     .replace(/import .* from ["'].*["'];/g, '')
     .replace(/export /g, '') +
-    '\nmodule.exports = { createOrder, getOrder, listOrders, addItemToOrder, updateItemQuantity, removeItemFromOrder, checkoutOrder, recordPayment, cancelOrder };';
+    '\nmodule.exports = { createOrder, getOrder, listOrders, addItemToOrder, updateItemQuantity, removeItemFromOrder, checkoutOrder, recordPayment, cancelOrder, transferOrderResource };';
   const module = { exports: {} };
   vm.runInNewContext(code, {
     module,
@@ -196,5 +196,24 @@ test('cancelOrder sends POST to /orders/:id/cancel with reason', async () => {
   assert.equal(requestedUrl, '/orders/ord-1/cancel');
   assert.equal(requestedBody.reason, 'Khách đổi ý');
   assert.equal(result.status, 'CANCELLED');
+});
+
+test('transferOrderResource sends POST to /orders/:id/transfer-resource', async () => {
+  let requestedUrl = '';
+  let requestedBody = null;
+  const mockClient = {
+    post: async (url, body) => {
+      requestedUrl = url;
+      requestedBody = body;
+      return { data: { id: 'ord-1', resourceId: body.targetResourceId, status: 'OPEN' } };
+    },
+  };
+
+  const api = await loadOrdersApi(mockClient);
+  const result = await api.transferOrderResource('ord-1', 'table-2');
+
+  assert.equal(requestedUrl, '/orders/ord-1/transfer-resource');
+  assert.equal(requestedBody.targetResourceId, 'table-2');
+  assert.equal(result.resourceId, 'table-2');
 });
 

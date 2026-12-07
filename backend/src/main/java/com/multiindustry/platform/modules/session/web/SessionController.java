@@ -8,6 +8,7 @@ import com.multiindustry.platform.modules.session.service.SessionService;
 import com.multiindustry.platform.modules.session.web.dto.SessionResponseDto;
 import com.multiindustry.platform.modules.session.web.dto.StartSessionRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,22 @@ public class SessionController {
     public SessionResponseDto endSession(@PathVariable UUID id) {
         return SessionResponseDto.fromEntity(sessions.endSession(id, context()));
     }
+
+    @PostMapping("/{id}/transfer")
+    @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
+    public SessionResponseDto transferSession(@PathVariable UUID id, @Valid @RequestBody TransferSessionRequest request) {
+        return SessionResponseDto.fromEntity(sessions.transferSession(id, request.targetResourceId(), request.pricingPolicyId(), context()));
+    }
+
+    @GetMapping("/order/{orderId}")
+    @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
+    public List<SessionResponseDto> listByOrder(@PathVariable UUID orderId) {
+        return sessions.listSessionsByOrder(orderId, context()).stream()
+                .map(SessionResponseDto::fromEntity)
+                .toList();
+    }
+
+    public record TransferSessionRequest(@NotNull UUID targetResourceId, UUID pricingPolicyId) { }
 
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('BRANCH_MANAGER','BUSINESS_OWNER')")

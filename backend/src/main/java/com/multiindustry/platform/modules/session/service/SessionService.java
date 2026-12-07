@@ -66,65 +66,177 @@ public class SessionService {
     public Session startSession(UUID resourceId, UUID pricingPolicyId, TenantContext context, UUID branchId) {
         UUID tenantId = tenant(context);
         OperationalResource resource = resources.findByIdAndTenantIdForUpdate(resourceId, tenantId).orElseThrow(SessionService::notFound);
-        requireAccess(context, resource.getBranchId());
-        if (branchId != null && !branchId.equals(resource.getBranchId())) throw notFound();
-        industryPolicy.requireAllowed(tenantId, resource.getResourceType());
-        if (resource.getResourceType() == ResourceType.TABLE_FNB || !resource.isAvailable() || resource.getCurrentSessionId() != null
-                || sessions.existsByResourceIdAndStatus(resourceId, SessionStatus.ACTIVE)) {
-            throw new IllegalStateTransitionException("Bàn/phòng không sẵn sàng mở phiên");
-        }
+        validateResourceReadyForStart(resource, resourceId, tenantId, branchId, context);
         if (pricingPolicyId == null) throw new BusinessRuleException("Vui lòng chọn bảng giá hoạt động");
-        PricingPolicy policy = policies.findByIdAndTenantId(pricingPolicyId, tenantId)
-                .filter(PricingPolicy::isActive).orElseThrow(() -> new BusinessRuleException("Bảng giá không tồn tại hoặc không hoạt động"));
-        if (policy.getStrategyType() != PricingStrategyType.TIME_BASED || policy.getRatePerUnit() == null
-                || policy.getRatePerUnit().signum() < 0 || policy.getUnitDurationMinutes() <= 0
-                || policy.getMinimumDurationMinutes() < 0 || policy.getRoundingMode() == null) {
-            throw new BusinessRuleException("Bảng giá theo thời gian không hợp lệ");
-        }
-        Session session = new Session();
-        var activeConfig = configurations.findByTenantIdAndStatus(tenantId, "ACTIVE");
-        if (activeConfig.isPresent()) {
-            var config = activeConfig.get();
-            var data = json.readTree(config.getSchemaData());
-            boolean allowed = data.path("enabledModules").path("moduleSessions").asBoolean();
-            boolean resourceAllowed = false;
-            for (var type : data.path("resourceTypes")) {
-                if (resource.getResourceType().name().equals(type.path("code").asString()) && type.path("supportsSession").asBoolean()) resourceAllowed = true;
-            }
-            if (!allowed || !resourceAllowed) throw new IllegalStateTransitionException("Cấu hình không cho phép mở phiên cho bàn/phòng này");
-            session.setConfigurationSnapshot(config.getSchemaData());
-        }
-        if (!configurationValidator.permits(session.getConfigurationSnapshot(), "START_SESSION")) {
+        PricingPolicy policy = validateTimePricingPolicy(pricingPolicyId, tenantId);
+        String configSnapshot = resolveActiveSessionConfig(tenantId, resource.getResourceType());
+        if (!configurationValidator.permits(configSnapshot, "START_SESSION")) {
             throw new IllegalStateTransitionException("Quy tắc bàn/phòng không cho phép mở phiên");
         }
+        Session session = new Session();
         session.setTenantId(tenantId);
         session.setBranchId(resource.getBranchId());
         session.setResourceId(resourceId);
         session.setPricingPolicyId(policy.getId());
-        session.setPricingSnapshot(json.writeValueAsString(new PriceSnapshot(policy.getId(), policy.getName(),
-                policy.getRatePerUnit(), policy.getUnitDurationMinutes(), policy.getMinimumDurationMinutes(), policy.getRoundingMode())));
+        session.setPricingSnapshot(buildPricingSnapshot(policy));
+        session.setConfigurationSnapshot(configSnapshot);
         session.setStartTime(clock.now());
         session = sessions.saveAndFlush(session);
-        Order order = orders.createOrder(tenantId, resource.getBranchId(), resourceId, session.getId(), session.getConfigurationSnapshot());
+        Order order = orders.createOrder(tenantId, resource.getBranchId(), resourceId, session.getId(), configSnapshot);
         session.setOrderId(order.getId());
         resource.occupy(session.getId());
         resources.save(resource);
         return sessions.save(session);
     }
 
+    private void validateResourceReadyForStart(OperationalResource resource, UUID resourceId, UUID tenantId,
+                                               UUID branchId, TenantContext context) {
+        requireAccess(context, resource.getBranchId());
+        if (branchId != null && !branchId.equals(resource.getBranchId())) throw notFound();
+        industryPolicy.requireAllowed(tenantId, resource.getResourceType());
+        boolean busy = resource.getResourceType() == ResourceType.TABLE_FNB
+                || !resource.isAvailable()
+                || resource.getCurrentSessionId() != null
+                || sessions.existsByResourceIdAndStatus(resourceId, SessionStatus.ACTIVE);
+        if (busy) {
+            throw new IllegalStateTransitionException("Bàn/phòng không sẵn sàng mở phiên");
+        }
+    }
+
+    private String resolveActiveSessionConfig(UUID tenantId, ResourceType resourceType) {
+        var activeConfig = configurations.findByTenantIdAndStatus(tenantId, "ACTIVE");
+        if (activeConfig.isEmpty()) {
+            return null;
+        }
+        var config = activeConfig.get();
+        var data = json.readTree(config.getSchemaData());
+        boolean allowed = data.path("enabledModules").path("moduleSessions").asBoolean();
+        boolean resourceAllowed = false;
+        for (var type : data.path("resourceTypes")) {
+            if (resourceType.name().equals(type.path("code").asString()) && type.path("supportsSession").asBoolean()) {
+                resourceAllowed = true;
+            }
+        }
+        if (!allowed || !resourceAllowed) {
+            throw new IllegalStateTransitionException("Cấu hình không cho phép mở phiên cho bàn/phòng này");
+        }
+        return config.getSchemaData();
+    }
+
+    private String buildPricingSnapshot(PricingPolicy policy) {
+        return json.writeValueAsString(new PriceSnapshot(policy.getId(), policy.getName(),
+                policy.getRatePerUnit(), policy.getUnitDurationMinutes(), policy.getMinimumDurationMinutes(), policy.getRoundingMode()));
+    }
+
+    public Session transferSession(UUID id, UUID targetResourceId, UUID pricingPolicyId, TenantContext context) {
+        UUID tenantId = tenant(context);
+        if (targetResourceId == null) {
+            throw new BusinessRuleException("Vui lòng chọn bàn/phòng đích");
+        }
+        Session current = activeLocked(id, context, SessionStatus.COMPLETED);
+        if (targetResourceId.equals(current.getResourceId())) {
+            throw new BusinessRuleException("Bàn/phòng đích phải khác bàn/phòng hiện tại");
+        }
+        requireConfiguredTransition(current, "END_SESSION");
+        requireConfiguredTransition(current, "RELEASE_RESOURCE");
+        requireConfiguredTransition(current, "START_SESSION");
+
+        ResourcePair pair = lockResourcesInOrder(current.getResourceId(), targetResourceId, tenantId);
+        validateTransferResources(current, pair.source(), pair.target(), targetResourceId, tenantId);
+
+        UUID effectivePolicyId = resolveTransferPolicyId(pricingPolicyId, pair.target(), current);
+        PricingPolicy policy = validateTimePricingPolicy(effectivePolicyId, tenantId);
+
+        OffsetDateTime now = clock.now();
+        TimeWindow window = new TimeWindow(current.getStartTime(), now);
+        BigDecimal segmentCharge = calculateSnapshotCharge(window, current.getPricingSnapshot());
+        closeTransferredSegment(current, now, window, segmentCharge);
+        pair.source().release();
+        resources.save(pair.source());
+
+        Session next = openTransferredSegment(current, targetResourceId, policy, now);
+        orders.transferOrderToResource(current.getOrderId(), targetResourceId, next.getId(), segmentCharge, tenantId);
+        pair.target().occupy(next.getId());
+        resources.save(pair.target());
+        return next;
+    }
+
+    private ResourcePair lockResourcesInOrder(UUID sourceId, UUID targetId, UUID tenantId) {
+        if (sourceId.compareTo(targetId) < 0) {
+            OperationalResource source = resources.findByIdAndTenantIdForUpdate(sourceId, tenantId).orElseThrow(SessionService::notFound);
+            OperationalResource target = resources.findByIdAndTenantIdForUpdate(targetId, tenantId).orElseThrow(SessionService::notFound);
+            return new ResourcePair(source, target);
+        }
+        OperationalResource target = resources.findByIdAndTenantIdForUpdate(targetId, tenantId).orElseThrow(SessionService::notFound);
+        OperationalResource source = resources.findByIdAndTenantIdForUpdate(sourceId, tenantId).orElseThrow(SessionService::notFound);
+        return new ResourcePair(source, target);
+    }
+
+    private void validateTransferResources(Session current, OperationalResource source, OperationalResource target,
+                                           UUID targetResourceId, UUID tenantId) {
+        if (!current.getBranchId().equals(source.getBranchId()) || !current.getBranchId().equals(target.getBranchId())) {
+            throw notFound();
+        }
+        if (source.getStatus() != ResourceStatus.OCCUPIED || !current.getId().equals(source.getCurrentSessionId())) {
+            throw new IllegalStateTransitionException("Bàn/phòng hiện tại không còn thuộc phiên này");
+        }
+        industryPolicy.requireAllowed(tenantId, target.getResourceType());
+        boolean targetBusy = target.getResourceType() == ResourceType.TABLE_FNB
+                || !target.isAvailable()
+                || target.getCurrentSessionId() != null
+                || sessions.existsByResourceIdAndStatus(targetResourceId, SessionStatus.ACTIVE);
+        if (targetBusy) {
+            throw new IllegalStateTransitionException("Bàn/phòng đích không sẵn sàng để chuyển");
+        }
+        if (current.getOrderId() == null) {
+            throw new IllegalStateTransitionException("Phiên chưa có đơn hàng");
+        }
+    }
+
+    private static UUID resolveTransferPolicyId(UUID requestedPolicyId, OperationalResource target, Session current) {
+        UUID effectivePolicyId = requestedPolicyId;
+        if (effectivePolicyId == null) {
+            effectivePolicyId = target.getPricingPolicyId();
+        }
+        if (effectivePolicyId == null) {
+            effectivePolicyId = current.getPricingPolicyId();
+        }
+        if (effectivePolicyId == null) {
+            throw new BusinessRuleException("Vui lòng chọn bảng giá hoạt động");
+        }
+        return effectivePolicyId;
+    }
+
+    private void closeTransferredSegment(Session current, OffsetDateTime now, TimeWindow window, BigDecimal segmentCharge) {
+        current.setEndTime(now);
+        current.setDurationMinutes(Math.toIntExact(window.calculateDurationMinutes()));
+        current.setTimeCharge(segmentCharge);
+        current.setStatus(SessionStatus.COMPLETED);
+        current.setUpdatedAt(now);
+        sessions.saveAndFlush(current);
+    }
+
+    private Session openTransferredSegment(Session current, UUID targetResourceId, PricingPolicy policy, OffsetDateTime now) {
+        Session next = new Session();
+        next.setTenantId(current.getTenantId());
+        next.setBranchId(current.getBranchId());
+        next.setResourceId(targetResourceId);
+        next.setOrderId(current.getOrderId());
+        next.setPricingPolicyId(policy.getId());
+        next.setPricingSnapshot(buildPricingSnapshot(policy));
+        next.setConfigurationSnapshot(current.getConfigurationSnapshot());
+        next.setStartTime(now);
+        return sessions.saveAndFlush(next);
+    }
+
+    private record ResourcePair(OperationalResource source, OperationalResource target) { }
+
     public Session endSession(UUID id, TenantContext context) {
         Session session = activeLocked(id, context, SessionStatus.COMPLETED);
         requireConfiguredTransition(session, "END_SESSION");
         OffsetDateTime now = clock.now();
         TimeWindow window = new TimeWindow(session.getStartTime(), now);
-        PriceSnapshot snapshot = json.readValue(session.getPricingSnapshot(), PriceSnapshot.class);
-        PricingPolicy policy = new PricingPolicy();
-        policy.setStrategyType(PricingStrategyType.TIME_BASED);
-        policy.setRatePerUnit(snapshot.ratePerUnit());
-        policy.setUnitDurationMinutes(snapshot.unitMinutes());
-        policy.setMinimumDurationMinutes(snapshot.minimumMinutes());
-        policy.setRoundingMode(snapshot.roundingMode());
-        BigDecimal charge = pricing.calculate(window, policy).amount();
+        BigDecimal charge = calculateSnapshotCharge(window, session.getPricingSnapshot());
         if (session.getOrderId() == null) throw new IllegalStateTransitionException("Phiên chưa có đơn hàng");
         orders.updateTimeCharge(session.getOrderId(), charge, context.tenantId());
         session.setEndTime(now);
@@ -140,8 +252,10 @@ public class SessionService {
         requireConfiguredTransition(session, "CANCEL_SESSION");
         if (session.getOrderId() == null) throw new IllegalStateTransitionException("Phiên chưa có đơn hàng");
         Order order = orderRepository.findByIdAndTenantIdForUpdate(session.getOrderId(), context.tenantId()).orElseThrow(SessionService::notFound);
-        if (order.getStatus() != OrderStatus.OPEN || !order.getItems().isEmpty()) {
-            throw new IllegalStateTransitionException("Không thể hủy phiên khi đơn có món hoặc không còn mở");
+        if (order.getStatus() != OrderStatus.OPEN || !order.getItems().isEmpty()
+                || (order.getTimeCharge() != null && order.getTimeCharge().signum() > 0)
+                || sessions.countByOrderId(order.getId()) > 1) {
+            throw new IllegalStateTransitionException("Không thể hủy phiên khi đơn có món, đã chuyển bàn hoặc không còn mở");
         }
         OperationalResource resource = resources.findByIdAndTenantIdForUpdate(session.getResourceId(), context.tenantId()).orElseThrow(SessionService::notFound);
         if (resource.getStatus() != ResourceStatus.OCCUPIED || !id.equals(resource.getCurrentSessionId())) {
@@ -176,6 +290,37 @@ public class SessionService {
             return sessions.findByTenantIdAndBranchIdAndStatusOrderByStartTimeDesc(tenantId, branchId, status);
         }
         return sessions.findByTenantIdAndBranchIdOrderByStartTimeDesc(tenantId, branchId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Session> listSessionsByOrder(UUID orderId, TenantContext context) {
+        UUID tenantId = tenant(context);
+        Order order = orderRepository.findByIdAndTenantId(orderId, tenantId).orElseThrow(SessionService::notFound);
+        requireAccess(context, order.getBranchId());
+        return sessions.findByTenantIdAndOrderIdOrderByStartTimeAsc(tenantId, orderId);
+    }
+
+    private PricingPolicy validateTimePricingPolicy(UUID pricingPolicyId, UUID tenantId) {
+        PricingPolicy policy = policies.findByIdAndTenantId(pricingPolicyId, tenantId)
+                .filter(PricingPolicy::isActive)
+                .orElseThrow(() -> new BusinessRuleException("Bảng giá không tồn tại hoặc không hoạt động"));
+        if (policy.getStrategyType() != PricingStrategyType.TIME_BASED || policy.getRatePerUnit() == null
+                || policy.getRatePerUnit().signum() < 0 || policy.getUnitDurationMinutes() <= 0
+                || policy.getMinimumDurationMinutes() < 0 || policy.getRoundingMode() == null) {
+            throw new BusinessRuleException("Bảng giá theo thời gian không hợp lệ");
+        }
+        return policy;
+    }
+
+    private BigDecimal calculateSnapshotCharge(TimeWindow window, String pricingSnapshot) {
+        PriceSnapshot snapshot = json.readValue(pricingSnapshot, PriceSnapshot.class);
+        PricingPolicy policy = new PricingPolicy();
+        policy.setStrategyType(PricingStrategyType.TIME_BASED);
+        policy.setRatePerUnit(snapshot.ratePerUnit());
+        policy.setUnitDurationMinutes(snapshot.unitMinutes());
+        policy.setMinimumDurationMinutes(snapshot.minimumMinutes());
+        policy.setRoundingMode(snapshot.roundingMode());
+        return pricing.calculate(window, policy).amount();
     }
 
     private Session activeLocked(UUID id, TenantContext context, SessionStatus targetStatus) {

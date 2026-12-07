@@ -5,7 +5,8 @@ import io.jsonwebtoken.Claims;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.sql.Timestamp;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -34,13 +35,16 @@ public class AuthenticatedSessionService {
         } catch (IllegalArgumentException | NullPointerException _) {
             return Optional.empty();
         }
-        Integer revoked = db.queryForObject("SELECT COUNT(*) FROM revoked_access_tokens WHERE token_hash = ?", Integer.class, hash(token));
-        if (revoked == null || revoked != 0) return Optional.empty();
+        Integer revoked = db.queryForObject("SELECT COUNT(*) FROM revoked_access_tokens WHERE token_hash = ?",
+                Integer.class, hash(token));
+        if (revoked == null || revoked != 0)
+            return Optional.empty();
         return users.findByIdAndTenantId(userId, tenantId)
                 .filter(user -> "ACTIVE".equalsIgnoreCase(user.getStatus()))
                 .filter(user -> {
                     Object version = claims.get("auth_version");
-                    return version == null ? user.getAuthVersion() == 0 : version instanceof Number number && number.longValue() == user.getAuthVersion();
+                    return version == null ? user.getAuthVersion() == 0
+                            : version instanceof Number number && number.longValue() == user.getAuthVersion();
                 })
                 .map(user -> {
                     List<UUID> branches = users.findTenantBranchIds(userId, tenantId);
@@ -48,20 +52,23 @@ public class AuthenticatedSessionService {
                     if (requestedBranch != null && branches.contains(requestedBranch)) {
                         branch = requestedBranch;
                     }
-                    return new TenantContext(tenantId, branches, branch, userId, user.getUsername(), List.copyOf(user.getRoles()));
+                    return new TenantContext(tenantId, branches, branch, userId, user.getUsername(),
+                            List.copyOf(user.getRoles()));
                 });
     }
 
     @Transactional
     public void revoke(String token, Claims claims) {
         db.update("DELETE FROM revoked_access_tokens WHERE expires_at < CURRENT_TIMESTAMP");
+        OffsetDateTime expiresAt = OffsetDateTime.ofInstant(claims.getExpiration().toInstant(), ZoneOffset.UTC);
         db.update("INSERT INTO revoked_access_tokens(token_hash, expires_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                hash(token), new Timestamp(claims.getExpiration().getTime()));
+                hash(token), expiresAt);
     }
 
     private static String hash(String token) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 unavailable", ex);
         }
