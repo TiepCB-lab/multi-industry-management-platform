@@ -32,4 +32,6 @@ public class LoginResponse {
     private Set<String> roles;
 
     private Set<UUID> branchIds;
+
+    private boolean mustChangePassword;
 }

@@ -193,7 +193,7 @@ def extract_dimension_sources(engine) -> dict[str, pd.DataFrame]:
             tenants = pd.read_sql_query(
                 text(
                     "SELECT id AS tenant_id, name AS tenant_name, industry_type, "
-                    "(status = 'ACTIVE') AS is_active FROM public.tenants"
+                    "(status = 'ACTIVE') AS is_active FROM public.tenants WHERE NOT is_system"
                 ),
                 conn
             )

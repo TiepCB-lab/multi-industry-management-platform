@@ -30,7 +30,7 @@ class OrderServiceTest {
     private final OperationalResourceRepository resources = mock(OperationalResourceRepository.class);
     private final BranchRepository branches = mock(BranchRepository.class);
     private final OrderService service = new OrderService(orders, catalog, resources, branches,
-            mock(TenantConfigurationRepository.class), new ConfigurationValidator(), mock(IndustryResourcePolicy.class));
+            mock(TenantConfigurationRepository.class), new ConfigurationValidator(), mock(IndustryResourcePolicy.class), mock(com.multiindustry.platform.modules.tenant.service.TenantService.class));
     private final UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), orderId = UUID.randomUUID();
     private final TenantContext context = new TenantContext(tenant, List.of(branch), branch, UUID.randomUUID(), "staff", List.of());
     private Order order;

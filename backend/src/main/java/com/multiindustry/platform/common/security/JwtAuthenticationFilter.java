@@ -16,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -28,6 +29,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final Set<String> PASSWORD_CHANGE_ALLOWED_PATHS = Set.of(
+            "/api/v1/auth/me",
+            "/api/v1/auth/password",
+            "/api/v1/auth/logout");
 
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticatedSessionService sessions;
@@ -44,11 +49,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = resolveToken(request);
             if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
                 try {
-                    if (!authenticateRequest(token, request)) {
-                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                        response.setContentType("application/problem+json");
-                        response.setCharacterEncoding("UTF-8");
-                        response.getWriter().write("{\"status\":403,\"detail\":\"Chi nhánh không khả dụng hoặc bạn không có quyền truy cập.\"}");
+                    AuthOutcome outcome = authenticateRequest(token, request);
+                    if (outcome == AuthOutcome.INVALID_BRANCH) {
+                        writeForbidden(response, null, "Chi nhánh không khả dụng hoặc bạn không có quyền truy cập.");
+                        return;
+                    }
+                    if (outcome == AuthOutcome.PASSWORD_CHANGE_REQUIRED) {
+                        writeForbidden(response, "PASSWORD_CHANGE_REQUIRED",
+                                "Tài khoản cần đổi mật khẩu trước khi tiếp tục sử dụng hệ thống.");
                         return;
                     }
                 } catch (JwtException | IllegalArgumentException _) {
@@ -63,25 +71,41 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
-    private boolean authenticateRequest(String token, HttpServletRequest request) {
+    private enum AuthOutcome {
+        OK, INVALID_BRANCH, PASSWORD_CHANGE_REQUIRED
+    }
+
+    private void writeForbidden(HttpServletResponse response, String code, String detail) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/problem+json");
+        response.setCharacterEncoding("UTF-8");
+        String codeField = code == null ? "" : "\"code\":\"" + code + "\",";
+        response.getWriter().write("{\"status\":403," + codeField + "\"detail\":\"" + detail + "\"}");
+    }
+
+    private AuthOutcome authenticateRequest(String token, HttpServletRequest request) {
         Claims claims = jwtTokenProvider.extractAllClaims(token);
         var resolved = sessions.resolve(token, claims, null);
-        if (resolved.isEmpty()) return true;
+        if (resolved.isEmpty()) return AuthOutcome.OK;
         var context = resolved.get();
+        if (context.mustChangePassword() && !PASSWORD_CHANGE_ALLOWED_PATHS.contains(request.getRequestURI())) {
+            return AuthOutcome.PASSWORD_CHANGE_REQUIRED;
+        }
         String header = request.getHeader("X-Branch-Id");
         UUID requestedBranch;
         try {
             requestedBranch = header == null ? null : UUID.fromString(header.trim());
         } catch (IllegalArgumentException _) {
-            return false;
+            return AuthOutcome.INVALID_BRANCH;
         }
         if (requestedBranch != null) {
-            if (!context.isBranchAccessible(requestedBranch)) return false;
-            context = new TenantContext(context.tenantId(), context.branchIds(), requestedBranch, context.userId(), context.username(), context.roles());
+            if (!context.isBranchAccessible(requestedBranch)) return AuthOutcome.INVALID_BRANCH;
+            context = new TenantContext(context.tenantId(), context.branchIds(), requestedBranch, context.userId(),
+                    context.username(), context.roles(), context.mustChangePassword());
         }
         TenantContextHolder.setContext(context);
         setSecurityAuthentication(context.username(), context.roles(), request);
-        return true;
+        return AuthOutcome.OK;
     }
 
     private void setSecurityAuthentication(String username, List<String> roles, HttpServletRequest request) {

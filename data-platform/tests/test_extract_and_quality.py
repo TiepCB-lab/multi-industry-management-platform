@@ -133,6 +133,8 @@ class TestExtractFunctionsWithMockDB(unittest.TestCase):
         self.assertIn("branches", res)
         self.assertIn("resources", res)
         self.assertIn("catalog", res)
+        tenants_sql = str(mock_read_sql.call_args_list[0][0][0])
+        self.assertIn("WHERE NOT is_system", tenants_sql)
         # KI-01: public.branches không có cột city; không được select trực tiếp b.city
         branches_sql = str(mock_read_sql.call_args_list[1][0][0])
         self.assertIn("CAST(NULL AS VARCHAR(100)) AS city", branches_sql)

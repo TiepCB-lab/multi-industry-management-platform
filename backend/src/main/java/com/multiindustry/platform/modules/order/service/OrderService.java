@@ -48,10 +48,12 @@ public class OrderService {
     private final TenantConfigurationRepository configurations;
     private final ConfigurationValidator validator;
     private final IndustryResourcePolicy industryPolicy;
+    private final com.multiindustry.platform.modules.tenant.service.TenantService tenants;
 
     public OrderService(OrderRepository orderRepository, CatalogService catalogService,
             OperationalResourceRepository resources, BranchRepository branches, TenantConfigurationRepository configurations,
-            ConfigurationValidator validator, IndustryResourcePolicy industryPolicy) {
+            ConfigurationValidator validator, IndustryResourcePolicy industryPolicy,
+            com.multiindustry.platform.modules.tenant.service.TenantService tenants) {
         this.orderRepository = orderRepository;
         this.catalogService = catalogService;
         this.resources = resources;
@@ -59,9 +61,11 @@ public class OrderService {
         this.configurations = configurations;
         this.validator = validator;
         this.industryPolicy = industryPolicy;
+        this.tenants = tenants;
     }
 
     public Order createOrder(UUID tenantId, UUID branchId, UUID resourceId, UUID sessionId, String snapshot) {
+        tenants.lockActive(tenantId);
         String orderNumber = "ORD-" + UUID.randomUUID();
         Order order = new Order(tenantId, branchId, orderNumber);
         order.setResourceId(resourceId);
@@ -117,6 +121,7 @@ public class OrderService {
     }
 
     public Order transferTable(TenantContext context, UUID orderId, UUID targetResourceId) {
+        tenants.lockActive(context.tenantId());
         if (targetResourceId == null) {
             throw new IllegalStateTransitionException("Vui lòng chọn bàn đích");
         }
@@ -194,6 +199,7 @@ public class OrderService {
     }
 
     public Order createSale(TenantContext context, UUID branchId, UUID resourceId) {
+        tenants.lockActive(context.tenantId());
         requireBranch(context, branchId);
         String snapshot = configurations.findByTenantIdAndStatus(context.tenantId(), "ACTIVE")
                 .map(config -> config.getSchemaData()).orElse(null);

@@ -38,7 +38,7 @@ class SessionServiceTest {
     private final ClockProvider clock = mock(ClockProvider.class);
     private final TenantConfigurationRepository configurations = mock(TenantConfigurationRepository.class);
     private final SessionService service = new SessionService(sessions, resources, orders, orderRepository, policies,
-            new TimeBasedPricingStrategy(), clock, configurations, new ConfigurationValidator(), mock(IndustryResourcePolicy.class));
+            new TimeBasedPricingStrategy(), clock, configurations, new ConfigurationValidator(), mock(IndustryResourcePolicy.class), mock(com.multiindustry.platform.modules.tenant.service.TenantService.class));
     private final UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), resourceId = UUID.randomUUID();
     private final TenantContext context = new TenantContext(tenant, List.of(branch), branch, UUID.randomUUID(), "staff", List.of());
     private final OffsetDateTime now = OffsetDateTime.of(2026, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC);

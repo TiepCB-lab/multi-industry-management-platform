@@ -31,4 +31,7 @@ public class Tenant extends BaseEntity {
     @Builder.Default
     private TenantStatus status = TenantStatus.ACTIVE;
 
+    @Column(name = "is_system", nullable = false)
+    private boolean system;
+
 }

@@ -17,7 +17,8 @@ import static org.mockito.Mockito.*;
 
 class AuthServiceTest {
     private final UserRepository users = mock(UserRepository.class);
-    private final AuthService service = new AuthService(users, mock(PasswordEncoder.class), mock(JwtTokenProvider.class));
+    private final AuthService service = new AuthService(users, mock(PasswordEncoder.class), mock(JwtTokenProvider.class),
+            mock(com.multiindustry.platform.modules.tenant.repository.TenantRepository.class));
 
     @Test
     void profileContainsIndependentCopiesOfRolesAndBranches() {
