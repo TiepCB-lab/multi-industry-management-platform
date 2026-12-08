@@ -150,4 +150,57 @@ class SessionPostgresIntegrationTest {
         assertEquals("AVAILABLE", db.queryForObject("select status from operational_resources where id=?", String.class, secondResource));
         mvc.perform(post("/api/v1/sessions/" + secondSession + "/end").header("Authorization", auth)).andExpect(status().isConflict());
     }
+
+    @Test
+    void listsSessionsFilteredByStatusesDateRangeAndLimit() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), resource = UUID.randomUUID(), policy = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?)", tenant, "F" + tenant, "Filter", "ENTERTAINMENT_KARAOKE", "ACTIVE");
+        db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", branch, tenant, "HQ", "HQ");
+        db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,0,60000,'PRORATED',true)", policy, tenant, "Giá giờ");
+        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'ROOM_KARAOKE',4,'AVAILABLE',0,?)", resource, tenant, branch, "P1", "Phòng 1", policy);
+        UUID o1 = UUID.randomUUID(), o2 = UUID.randomUUID(), o3 = UUID.randomUUID();
+        UUID s1 = UUID.randomUUID(), s2 = UUID.randomUUID(), s3 = UUID.randomUUID();
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status) values (?,?,?,?,'OPEN')", o1, tenant, branch, "ORD-F1");
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status) values (?,?,?,?,'COMPLETED')", o2, tenant, branch, "ORD-F2");
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status) values (?,?,?,?,'CANCELLED')", o3, tenant, branch, "ORD-F3");
+        db.update("insert into sessions(id,tenant_id,branch_id,resource_id,order_id,pricing_policy_id,pricing_snapshot,start_time,status) values (?,?,?,?,?,?, '{}'::jsonb, '2026-12-08T10:00:00+07:00', 'ACTIVE')", s1, tenant, branch, resource, o1, policy);
+        db.update("insert into sessions(id,tenant_id,branch_id,resource_id,order_id,pricing_policy_id,pricing_snapshot,start_time,end_time,status) values (?,?,?,?,?,?, '{}'::jsonb, '2026-12-08T09:00:00+07:00', '2026-12-08T09:30:00+07:00', 'COMPLETED')", s2, tenant, branch, resource, o2, policy);
+        db.update("insert into sessions(id,tenant_id,branch_id,resource_id,order_id,pricing_policy_id,pricing_snapshot,start_time,end_time,status) values (?,?,?,?,?,?, '{}'::jsonb, '2026-12-01T09:00:00+07:00', '2026-12-01T09:10:00+07:00', 'CANCELLED')", s3, tenant, branch, resource, o3, policy);
+        String auth = token(tenant, Set.of(branch));
+
+        mvc.perform(get("/api/v1/sessions")
+                        .param("branchId", branch.toString())
+                        .param("statuses", "COMPLETED", "CANCELLED")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(s2.toString()))
+                .andExpect(jsonPath("$[1].id").value(s3.toString()));
+
+        mvc.perform(get("/api/v1/sessions")
+                        .param("branchId", branch.toString())
+                        .param("statuses", "COMPLETED", "CANCELLED")
+                        .param("from", "2026-12-08")
+                        .param("to", "2026-12-08")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(s2.toString()));
+
+        mvc.perform(get("/api/v1/sessions")
+                        .param("branchId", branch.toString())
+                        .param("statuses", "COMPLETED", "CANCELLED")
+                        .param("limit", "1")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(s2.toString()));
+
+        mvc.perform(get("/api/v1/sessions")
+                        .param("branchId", branch.toString())
+                        .param("from", "2026-12-09")
+                        .param("to", "2026-12-08")
+                        .header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+    }
 }

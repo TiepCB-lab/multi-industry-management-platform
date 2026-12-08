@@ -14,9 +14,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -41,9 +43,17 @@ public class OrderController {
     public OrderResponse get(@PathVariable UUID id) { return response(orders.get(context(), id)); }
 
     @GetMapping
-    public List<OrderResponse> list(@RequestParam(required = false) UUID branchId, @RequestParam(required = false) OrderStatus status) {
+    public List<OrderResponse> list(
+            @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) List<OrderStatus> statuses,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Integer limit) {
         if (branchId == null) throw new BusinessRuleException("Vui lòng chọn chi nhánh");
-        return orders.list(context(), branchId, status).stream().map(OrderController::response).toList();
+        var filter = new OrderService.OrderListFilter(status, statuses, from, to, q, limit);
+        return orders.list(context(), branchId, filter).stream().map(OrderController::response).toList();
     }
 
     @PostMapping("/{id}/checkout")

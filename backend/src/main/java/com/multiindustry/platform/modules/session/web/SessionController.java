@@ -9,8 +9,10 @@ import com.multiindustry.platform.modules.session.web.dto.SessionResponseDto;
 import com.multiindustry.platform.modules.session.web.dto.StartSessionRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -67,8 +69,13 @@ public class SessionController {
     @PreAuthorize("hasAnyRole('CASHIER','STAFF','BRANCH_MANAGER','BUSINESS_OWNER')")
     public List<SessionResponseDto> listSessions(
             @RequestParam UUID branchId,
-            @RequestParam(required = false) SessionStatus status) {
-        return sessions.listSessions(branchId, status, context()).stream()
+            @RequestParam(required = false) SessionStatus status,
+            @RequestParam(required = false) List<SessionStatus> statuses,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Integer limit) {
+        var filter = new SessionService.SessionListFilter(status, statuses, from, to, limit);
+        return sessions.listSessions(branchId, filter, context()).stream()
                 .map(SessionResponseDto::fromEntity)
                 .toList();
     }

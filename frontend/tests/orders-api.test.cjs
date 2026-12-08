@@ -242,3 +242,29 @@ test('getOrderReceipt sends GET to /orders/:id/receipt', async () => {
   assert.equal(receipt.receiptType, 'OFFICIAL');
 });
 
+test('listOrders forwards statuses, date range, query, and limit options', async () => {
+  let requestedParams = null;
+  const mockClient = {
+    get: async (_url, config) => {
+      requestedParams = config?.params;
+      return { data: [] };
+    },
+  };
+  const api = await loadOrdersApi(mockClient);
+  await api.listOrders('branch-1', {
+    statuses: ['COMPLETED', 'CANCELLED'],
+    from: '2026-12-01',
+    to: '2026-12-08',
+    q: 'ORD-99',
+    limit: 21,
+  });
+  assert.deepEqual({ ...requestedParams }, {
+    branchId: 'branch-1',
+    statuses: 'COMPLETED,CANCELLED',
+    from: '2026-12-01',
+    to: '2026-12-08',
+    q: 'ORD-99',
+    limit: '21',
+  });
+});
+

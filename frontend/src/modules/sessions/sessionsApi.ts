@@ -124,18 +124,31 @@ export async function getSession(id: string): Promise<SessionDto> {
   return response.data;
 }
 
+export interface ListSessionsOptions {
+  status?: SessionStatus | "ALL";
+  statuses?: SessionStatus[];
+  from?: string;
+  to?: string;
+  limit?: number;
+}
+
 /**
- * Lấy danh sách các phiên sử dụng của một chi nhánh theo trạng thái.
- * GET /api/v1/sessions?branchId={branchId}&status={status}
+ * Lấy danh sách các phiên sử dụng của một chi nhánh theo trạng thái và khoảng ngày.
+ * GET /api/v1/sessions?branchId={branchId}&status={status}&statuses={statuses}&from={from}&to={to}&limit={limit}
  */
 export async function listSessions(
   branchId: string,
-  status?: SessionStatus | "ALL"
+  statusOrOptions?: SessionStatus | "ALL" | ListSessionsOptions
 ): Promise<SessionDto[]> {
+  const opts: ListSessionsOptions = typeof statusOrOptions === "string"
+    ? { status: statusOrOptions }
+    : (statusOrOptions ?? {});
   const params: Record<string, string> = { branchId };
-  if (status && status !== "ALL") {
-    params.status = status;
-  }
+  if (opts.status && opts.status !== "ALL") params.status = opts.status;
+  if (opts.statuses?.length) params.statuses = opts.statuses.join(",");
+  if (opts.from) params.from = opts.from;
+  if (opts.to) params.to = opts.to;
+  if (opts.limit) params.limit = String(opts.limit);
 
   const response = await apiClient.get<SessionDto[]>("/sessions", { params });
   return response.data;

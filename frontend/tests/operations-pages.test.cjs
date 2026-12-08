@@ -73,4 +73,28 @@ test('sessions and settlement show server state and respect visible role control
   assert.match(receiptModalHtml, /TXN-1/);
   assert.match(receiptModalHtml, /In \/ Lưu PDF/);
   assert.doesNotMatch(receiptModalHtml, /Tải hóa đơn/);
+  assert.match(html, /Đang hoạt động/);
+  assert.match(html, /Lịch sử/);
+  assert.match(html, /order-list-panel/);
+});
+
+test('cash change helpers generate Vietnamese bill suggestions and detect change or shortage', async () => {
+  const { createServer } = await import('vite');
+  if (!server) server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const settlement = await server.ssrLoadModule('/src/modules/orders/OrderSettlement.tsx');
+
+  const suggestions135k = settlement.buildCashSuggestions(135000);
+  assert.equal(suggestions135k[0], 135000);
+  assert.ok(suggestions135k.includes(150000));
+  assert.ok(suggestions135k.includes(200000));
+  assert.ok(suggestions135k.includes(500000));
+
+  assert.equal(settlement.parseCashInput('200.000'), 200000);
+  assert.equal(settlement.parseCashInput('500 000'), 500000);
+  assert.equal(settlement.parseCashInput(''), null);
+  assert.equal(settlement.parseCashInput('-1000'), null);
+
+  assert.deepEqual(settlement.calculateCashChange(135000, 200000), { valid: true, change: 65000, shortage: 0 });
+  assert.deepEqual(settlement.calculateCashChange(135000, 135000), { valid: true, change: 0, shortage: 0 });
+  assert.deepEqual(settlement.calculateCashChange(135000, 100000), { valid: false, change: 0, shortage: 35000 });
 });
