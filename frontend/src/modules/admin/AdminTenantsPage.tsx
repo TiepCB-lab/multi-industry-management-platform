@@ -67,7 +67,6 @@ export function AdminTenantsPage() {
   return (
     <div className="stack">
       <PageHeader
-        eyebrow="QUẢN TRỊ DOANH NGHIỆP"
         title="Danh sách doanh nghiệp"
         description="Cấp phát doanh nghiệp mới kèm chủ doanh nghiệp, chỉnh sửa thông tin hành chính và quản lý trạng thái hoạt động."
         actions={
@@ -87,8 +86,7 @@ export function AdminTenantsPage() {
           <div className="filters">
             <select
               aria-label="Lọc theo ngành"
-              className="select"
-              style={{ width: 175 }}
+              className="select filter-select"
               value={industry}
               onChange={(e) => { setIndustry(e.target.value); setPage(0); }}
             >
@@ -99,8 +97,7 @@ export function AdminTenantsPage() {
             </select>
             <select
               aria-label="Lọc theo trạng thái"
-              className="select"
-              style={{ width: 165 }}
+              className="select filter-select"
               value={status}
               onChange={(e) => { setStatus(e.target.value); setPage(0); }}
             >
@@ -191,7 +188,7 @@ export function AdminTenantsPage() {
               </table>
             </div>
 
-            <div className="flex items-center justify-between px-5 py-4 border-t" style={{ borderColor: 'var(--rule)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-t" style={{ borderColor: 'var(--rule)' }}>
               <span className="muted text-xs">
                 Hiển thị trang {data.page + 1} / {Math.max(1, data.totalPages)} ({data.totalElements} doanh nghiệp)
               </span>

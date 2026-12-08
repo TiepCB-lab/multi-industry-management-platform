@@ -23,7 +23,6 @@ export function AdminDashboardPage() {
   return (
     <div className="dashboard-page">
       <PageHeader
-        eyebrow="QUẢN TRỊ NỀN TẢNG"
         title="Tổng quan hệ thống"
         description="Theo dõi quy mô doanh nghiệp khách hàng, tài khoản chủ doanh nghiệp và hoạt động quản trị nền tảng."
         actions={

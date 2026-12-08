@@ -23,7 +23,6 @@ export function AdminHealthPage() {
   return (
     <div className="stack">
       <PageHeader
-        eyebrow="VẬN HÀNH NỀN TẢNG"
         title="Tình trạng hệ thống"
         description="Kiểm tra nhanh khả năng kết nối cơ sở dữ liệu, phiên bản migration và thời gian hoạt động (không hiển thị thông tin nhạy cảm)."
         actions={

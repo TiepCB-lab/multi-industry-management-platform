@@ -72,13 +72,12 @@ export function AdminOwnersPage() {
   return (
     <div className="stack">
       <PageHeader
-        eyebrow="QUẢN TRỊ TÀI KHOẢN"
         title="Chủ doanh nghiệp (Owner)"
         description="Quản lý thông tin, trạng thái hoạt động, đặt lại mật khẩu và mở khóa tài khoản chủ doanh nghiệp trên toàn nền tảng."
       />
 
       {notice && (
-        <output className="branch-notice block" style={{ margin: 0, background: '#eaf4ed', borderColor: '#c7e2d0', color: '#176547' }}>
+        <output className="notice-success">
           {notice}
         </output>
       )}
@@ -93,8 +92,7 @@ export function AdminOwnersPage() {
           <div className="filters">
             <select
               aria-label="Lọc theo trạng thái tài khoản"
-              className="select"
-              style={{ width: 170 }}
+              className="select filter-select"
               value={status}
               onChange={(e) => { setStatus(e.target.value); setPage(0); }}
             >
@@ -194,7 +192,7 @@ export function AdminOwnersPage() {
               </table>
             </div>
 
-            <div className="flex items-center justify-between px-5 py-4 border-t" style={{ borderColor: 'var(--rule)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-t" style={{ borderColor: 'var(--rule)' }}>
               <span className="muted text-xs">
                 Trang {data.page + 1} / {Math.max(1, data.totalPages)} ({data.totalElements} tài khoản)
               </span>
