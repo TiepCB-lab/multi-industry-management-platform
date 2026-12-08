@@ -37,3 +37,28 @@ test('converts thousands and preserves existing fractional VND values', async ()
   for (const value of [0, 0.01, 125.5, 25000, 9999999999999.99]) assert.equal(parseThousands(formatThousands(value)), value);
   for (const value of ['', '-1', '1e3', '0.000001', '10000000000', '25.']) assert.equal(parseThousands(value), null);
 });
+
+test('resolves distinct deterministic icons and tones for Vietnamese product categories', async () => {
+  await helpers();
+  const visuals = await server.ssrLoadModule('/src/modules/catalog/categoryVisuals.tsx');
+  const drink = visuals.resolveCategoryVisual('Đồ uống');
+  const coffee = visuals.resolveCategoryVisual('Cà phê');
+  const beer = visuals.resolveCategoryVisual('Bia & rượu');
+  const food = visuals.resolveCategoryVisual('Món ăn');
+  const grill = visuals.resolveCategoryVisual('Đồ nướng');
+  const seafood = visuals.resolveCategoryVisual('Hải sản');
+  const fruit = visuals.resolveCategoryVisual('Trái cây');
+  const service = visuals.resolveCategoryVisual('Phụ thu', 'SERVICE');
+
+  assert.equal(drink.tone, 'sky');
+  assert.equal(coffee.tone, 'coffee');
+  assert.equal(beer.tone, 'amber');
+  assert.equal(food.tone, 'orange');
+  assert.equal(grill.tone, 'red');
+  assert.equal(seafood.tone, 'teal');
+  assert.equal(fruit.tone, 'emerald');
+  assert.equal(service.tone, 'violet');
+  assert.notEqual(food.icon, grill.icon);
+  assert.notEqual(drink.icon, beer.icon);
+  assert.deepEqual(visuals.resolveCategoryVisual('Nhóm tự đặt A').tone, visuals.resolveCategoryVisual('Nhóm tự đặt A').tone);
+});
