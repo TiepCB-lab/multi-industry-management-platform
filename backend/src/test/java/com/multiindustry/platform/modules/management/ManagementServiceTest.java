@@ -20,14 +20,14 @@ class ManagementServiceTest {
  final UUID tenant=UUID.randomUUID();
  @Test void tenantRejectsDuplicateCode() {
   TenantRepository repo=mock(TenantRepository.class); when(repo.existsByCode("A")).thenReturn(true);
-  TenantService service=new TenantService(repo);
+  TenantService service=new TenantService(repo, mock(org.springframework.jdbc.core.JdbcTemplate.class));
   TenantRequest request=new TenantRequest(" A ","Business",IndustryType.FNB_RESTAURANT);
   assertThrows(DuplicateCodeException.class,()->service.create(request));
   verify(repo,never()).saveAndFlush(any());
  }
  @Test void tenantCannotBeCreatedWithAmbiguousLegacyIndustry() {
   TenantRepository repo=mock(TenantRepository.class);
-  TenantService service=new TenantService(repo);
+  TenantService service=new TenantService(repo, mock(org.springframework.jdbc.core.JdbcTemplate.class));
   TenantRequest request=new TenantRequest("LEGACY","Business",IndustryType.ENTERTAINMENT);
   assertThrows(BusinessRuleException.class,()->service.create(request));
   verify(repo,never()).saveAndFlush(any());

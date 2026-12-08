@@ -44,14 +44,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 3. Kiểm tra phân quyền RBAC cho các vai trò Staff, Manager, Owner (200 OK vs
  * 403 Forbidden)
  */
-@WebMvcTest(controllers = { AuthController.class, SecurityAccessTest.TestRbacController.class })
+@WebMvcTest(controllers = { AuthController.class, SecurityAccessTest.TestRbacController.class, SecurityAccessTest.TestAdminController.class })
 @Import({
         SecurityConfig.class,
         JwtAuthenticationFilter.class,
         JwtAuthenticationEntryPoint.class,
         JwtTokenProvider.class,
         GlobalExceptionHandler.class,
-        SecurityAccessTest.TestRbacController.class
+        SecurityAccessTest.TestRbacController.class,
+        SecurityAccessTest.TestAdminController.class
 })
 public class SecurityAccessTest {
 
@@ -200,6 +201,55 @@ public class SecurityAccessTest {
         mockMvc.perform(get("/api/v1/test-rbac/owner")
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminRoutesRequireAdminAndAdminCannotUseBusinessRoutes() throws Exception {
+        for (String role : List.of("ROLE_BUSINESS_OWNER", "ROLE_BRANCH_MANAGER", "ROLE_CASHIER")) {
+            String token = jwtTokenProvider.generateToken(createTestUser("business_" + role, Set.of(role)));
+            mockMvc.perform(get("/api/v1/admin/test").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        }
+        String admin = jwtTokenProvider.generateToken(createTestUser("admin", Set.of("ROLE_SYSTEM_ADMIN", "ROLE_BUSINESS_OWNER")));
+        mockMvc.perform(get("/api/v1/admin/test").header("Authorization", "Bearer " + admin)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/test-rbac/owner").header("Authorization", "Bearer " + admin)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/test")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/test-rbac/staff")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void forcedPasswordChangeBlocksBusinessAndAdminApisButAllowsAuthEndpoints() throws Exception {
+        User owner = createTestUser("must_change_owner", Set.of("ROLE_BUSINESS_OWNER"));
+        String token = jwtTokenProvider.generateToken(owner);
+        when(sessions.resolve(org.mockito.ArgumentMatchers.eq(token), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.nullable(UUID.class)))
+                .thenReturn(java.util.Optional.of(new com.multiindustry.platform.common.security.TenantContext(
+                        owner.getTenantId(), List.of(), null, owner.getId(), owner.getUsername(),
+                        List.of("ROLE_BUSINESS_OWNER"), true)));
+        when(authService.getCurrentUserProfile(owner.getId(), owner.getTenantId()))
+                .thenReturn(com.multiindustry.platform.modules.identity.dto.UserProfileResponse.builder()
+                        .userId(owner.getId()).username(owner.getUsername()).fullName(owner.getFullName())
+                        .status("ACTIVE").tenantId(owner.getTenantId()).roles(Set.of("ROLE_BUSINESS_OWNER"))
+                        .branchIds(Set.of()).build());
+
+        mockMvc.perform(get("/api/v1/test-rbac/owner").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/auth/password")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"oldpass12\",\"newPassword\":\"newpass12\"}"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/logout")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @RestController
+    @RequestMapping("/api/v1/admin")
+    static class TestAdminController {
+        @GetMapping("/test")
+        public ResponseEntity<String> test() { return ResponseEntity.ok("Admin OK"); }
     }
 
     // --- Helper tạo User thử nghiệm ---

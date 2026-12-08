@@ -49,6 +49,9 @@ public class User extends BaseEntity {
     @Column(name = "auth_version", nullable = false)
     private long authVersion;
 
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "role", nullable = false, length = 50)

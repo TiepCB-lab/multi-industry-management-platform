@@ -39,12 +39,18 @@ public class AuthenticatedSessionService {
                 Integer.class, hash(token));
         if (revoked == null || revoked != 0)
             return Optional.empty();
+        Boolean activeTenant = db.queryForObject("SELECT EXISTS(SELECT 1 FROM tenants WHERE id = ? AND status = 'ACTIVE')", Boolean.class, tenantId);
+        if (!Boolean.TRUE.equals(activeTenant)) return Optional.empty();
         return users.findByIdAndTenantId(userId, tenantId)
                 .filter(user -> "ACTIVE".equalsIgnoreCase(user.getStatus()))
                 .filter(user -> {
                     Object version = claims.get("auth_version");
                     return version == null ? user.getAuthVersion() == 0
                             : version instanceof Number number && number.longValue() == user.getAuthVersion();
+                })
+                .filter(user -> {
+                    Boolean systemTenant = db.queryForObject("SELECT is_system FROM tenants WHERE id = ?", Boolean.class, tenantId);
+                    return systemTenant != null && (!systemTenant || user.getRoles().contains("ROLE_SYSTEM_ADMIN") || user.getRoles().contains("SYSTEM_ADMIN"));
                 })
                 .map(user -> {
                     List<UUID> branches = users.findTenantBranchIds(userId, tenantId);
@@ -53,7 +59,7 @@ public class AuthenticatedSessionService {
                         branch = requestedBranch;
                     }
                     return new TenantContext(tenantId, branches, branch, userId, user.getUsername(),
-                            List.copyOf(user.getRoles()));
+                            List.copyOf(user.getRoles()), user.isMustChangePassword());
                 });
     }
 

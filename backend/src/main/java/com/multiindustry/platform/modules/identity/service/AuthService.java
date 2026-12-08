@@ -8,6 +8,8 @@ import com.multiindustry.platform.modules.identity.dto.LoginRequest;
 import com.multiindustry.platform.modules.identity.dto.LoginResponse;
 import com.multiindustry.platform.modules.identity.dto.UserProfileResponse;
 import com.multiindustry.platform.modules.identity.repository.UserRepository;
+import com.multiindustry.platform.modules.tenant.domain.TenantStatus;
+import com.multiindustry.platform.modules.tenant.repository.TenantRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,14 +29,17 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final TenantRepository tenantRepository;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtTokenProvider jwtTokenProvider) {
+            JwtTokenProvider jwtTokenProvider,
+            TenantRepository tenantRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.tenantRepository = tenantRepository;
     }
 
     /**
@@ -48,6 +53,9 @@ public class AuthService {
 
         if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
             throw new BusinessRuleException("Tài khoản người dùng đã bị khóa hoặc ngừng kích hoạt");
+        }
+        if (tenantRepository.findById(user.getTenantId()).filter(t -> t.getStatus() == TenantStatus.ACTIVE).isEmpty()) {
+            throw new BusinessRuleException("Doanh nghiệp không hoạt động");
         }
 
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -80,6 +88,7 @@ public class AuthService {
                 .tenantId(user.getTenantId())
                 .roles(user.getRoles())
                 .branchIds(branchIds)
+                .mustChangePassword(user.isMustChangePassword())
                 .build();
     }
 
@@ -100,6 +109,7 @@ public class AuthService {
                 .tenantId(user.getTenantId())
                 .roles(Set.copyOf(user.getRoles()))
                 .branchIds(Set.copyOf(userRepository.findTenantBranchIds(userId, tenantId)))
+                .mustChangePassword(user.isMustChangePassword())
                 .build();
     }
 }

@@ -46,11 +46,13 @@ public class SessionService {
     private final TenantConfigurationRepository configurations;
     private final ConfigurationValidator configurationValidator;
     private final IndustryResourcePolicy industryPolicy;
+    private final com.multiindustry.platform.modules.tenant.service.TenantService tenants;
     private final JsonMapper json = JsonMapper.builder().build();
 
     public SessionService(SessionRepository sessions, OperationalResourceRepository resources, OrderService orders,
             OrderRepository orderRepository, PricingPolicyRepository policies, TimeBasedPricingStrategy pricing, ClockProvider clock,
-            TenantConfigurationRepository configurations, ConfigurationValidator configurationValidator, IndustryResourcePolicy industryPolicy) {
+            TenantConfigurationRepository configurations, ConfigurationValidator configurationValidator, IndustryResourcePolicy industryPolicy,
+            com.multiindustry.platform.modules.tenant.service.TenantService tenants) {
         this.sessions = sessions;
         this.resources = resources;
         this.orders = orders;
@@ -61,10 +63,12 @@ public class SessionService {
         this.configurations = configurations;
         this.configurationValidator = configurationValidator;
         this.industryPolicy = industryPolicy;
+        this.tenants = tenants;
     }
 
     public Session startSession(UUID resourceId, UUID pricingPolicyId, TenantContext context, UUID branchId) {
         UUID tenantId = tenant(context);
+        tenants.lockActive(tenantId);
         OperationalResource resource = resources.findByIdAndTenantIdForUpdate(resourceId, tenantId).orElseThrow(SessionService::notFound);
         validateResourceReadyForStart(resource, resourceId, tenantId, branchId, context);
         if (pricingPolicyId == null) throw new BusinessRuleException("Vui lòng chọn bảng giá hoạt động");
@@ -130,6 +134,7 @@ public class SessionService {
 
     public Session transferSession(UUID id, UUID targetResourceId, UUID pricingPolicyId, TenantContext context) {
         UUID tenantId = tenant(context);
+        tenants.lockActive(tenantId);
         if (targetResourceId == null) {
             throw new BusinessRuleException("Vui lòng chọn bàn/phòng đích");
         }

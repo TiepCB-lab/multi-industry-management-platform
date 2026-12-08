@@ -39,7 +39,10 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleIntegrity(DataIntegrityViolationException ex) {
         for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
             if (cause instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
-                return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Mã đã tồn tại");
+                String msg = sql.getMessage() != null && sql.getMessage().contains("users_username_key")
+                        ? "Tên đăng nhập đã tồn tại"
+                        : "Mã đã tồn tại";
+                return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, msg);
             }
         }
         log.error("Lỗi toàn vẹn dữ liệu", ex);

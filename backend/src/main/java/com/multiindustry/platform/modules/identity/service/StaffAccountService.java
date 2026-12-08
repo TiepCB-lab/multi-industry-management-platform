@@ -101,7 +101,11 @@ public class StaffAccountService {
     public void changePassword(UUID tenantId, UUID userId, String currentPassword, String newPassword) {
         User user = users.findLockedByIdAndTenantId(userId, tenantId).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
         if (!passwords.matches(currentPassword, user.getPasswordHash())) throw new BusinessRuleException("Mật khẩu hiện tại không chính xác");
+        if (user.isMustChangePassword() && passwords.matches(newPassword, user.getPasswordHash())) {
+            throw new BusinessRuleException("Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
         setPassword(user, newPassword);
+        user.setMustChangePassword(false);
     }
 
     private User editable(TenantContext context, UUID userId) {
