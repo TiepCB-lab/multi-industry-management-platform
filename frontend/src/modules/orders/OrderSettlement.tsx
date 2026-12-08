@@ -1,8 +1,16 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Receipt } from 'lucide-react';
 import { getProfile } from '@/shared/api/managementApi';
 import { Button, Modal } from '@/shared/components/ui';
 import { cancelOrder, checkoutOrder, recordPayment, type OrderDto, type PaymentMethod } from './ordersApi';
+import { OrderReceiptModal } from './OrderReceiptModal';
+
+const DIALOG_TITLES: Record<'checkout' | 'pay' | 'cancel', string> = {
+  checkout: 'Xác nhận chốt đơn',
+  pay: 'Thanh toán mô phỏng',
+  cancel: 'Xác nhận hủy đơn',
+};
 
 export function OrderSettlement({ order, tenantId, branchId, username }: Readonly<{ order: OrderDto; tenantId: string; branchId: string; username: string }>) {
   const client = useQueryClient();
@@ -11,6 +19,7 @@ export function OrderSettlement({ order, tenantId, branchId, username }: Readonl
   const canPay = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER', 'ROLE_CASHIER'].includes(role));
   const canCancel = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role));
   const [dialog, setDialog] = useState<'checkout' | 'pay' | 'cancel' | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
   const [reason, setReason] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const attempt = useRef<{ key: string; method: PaymentMethod; amount: number } | null>(null);
@@ -33,6 +42,8 @@ export function OrderSettlement({ order, tenantId, branchId, username }: Readonl
     onError: () => { void refresh(); },
   });
   function open(kind: 'checkout' | 'pay' | 'cancel') { action.reset(); setDialog(kind); }
+  const canExportReceipt = order.status === 'COMPLETED' || order.status === 'PENDING_PAYMENT';
+  const receiptButtonLabel = order.status === 'COMPLETED' ? 'Xuất hóa đơn' : 'Phiếu tạm tính';
   return <>
     {profile.isError && <p role="alert" className="order-hint">Không kiểm tra được quyền thanh toán. <Button variant="secondary" size="sm" onClick={() => void profile.refetch()}>Thử lại</Button></p>}
     {order.status === 'PENDING_PAYMENT' && !Number.isFinite(order.payableAmount) && <p role="alert" className="order-hint">Không xác định được tổng thanh toán từ máy chủ. Vui lòng làm mới đơn.</p>}
@@ -40,8 +51,13 @@ export function OrderSettlement({ order, tenantId, branchId, username }: Readonl
       {order.status === 'OPEN' && !order.sessionId && <Button disabled={action.isPending} onClick={() => open('checkout')}>Chốt đơn</Button>}
       {order.status === 'PENDING_PAYMENT' && canPay && <Button disabled={action.isPending || !Number.isFinite(order.payableAmount)} onClick={() => open('pay')}>Thanh toán</Button>}
       {(order.status === 'OPEN' || order.status === 'PENDING_PAYMENT') && !order.sessionId && canCancel && <Button variant="danger" disabled={action.isPending} onClick={() => open('cancel')}>Hủy đơn</Button>}
+      {canExportReceipt && <Button variant="secondary" disabled={action.isPending} onClick={() => setShowReceipt(true)}><Receipt size={15} /> {receiptButtonLabel}</Button>}
     </div>
-    {dialog && <Modal title={dialog === 'checkout' ? 'Xác nhận chốt đơn' : dialog === 'pay' ? 'Thanh toán mô phỏng' : 'Xác nhận hủy đơn'} closeOnBackdrop={false} onClose={() => { if (!action.isPending) setDialog(null); }}>
+    {order.status === 'PENDING_PAYMENT' && profile.isSuccess && !canPay && (
+      <p className="order-hint">Tài khoản đang đăng nhập không có quyền thu tiền (cần vai trò Thu ngân, Quản lý chi nhánh hoặc Chủ doanh nghiệp).</p>
+    )}
+    {showReceipt && <OrderReceiptModal orderId={order.id} orderNumber={order.orderNumber} onClose={() => setShowReceipt(false)} />}
+    {dialog && <Modal title={DIALOG_TITLES[dialog]} closeOnBackdrop={false} onClose={() => { if (!action.isPending) setDialog(null); }}>
       <div className="stack">
         <p>Đơn <strong>{order.orderNumber}</strong> · Tổng thanh toán: <strong>{Number(order.payableAmount).toLocaleString('vi-VN')} đ</strong></p>
         {dialog === 'checkout' && <p>Chốt đơn để chuyển sang chờ thanh toán. Sau khi chốt không thể sửa món.</p>}

@@ -27,6 +27,10 @@ test('live reports scope results to the selected branch and expose reconciliatio
     const a = render();
     assert.match(a, /1\.000 đ/);
     assert.match(a, /cần đối soát/);
+    assert.match(a, new RegExp(`value="${ui.formatDate(range.start)}"`));
+    assert.match(a, new RegExp(`value="${ui.formatDate(range.end)}"`));
+    assert.equal(page.parseDisplayDate('01/12/2026'), '2026-12-01');
+    assert.equal(page.parseDisplayDate('31/02/2026'), null);
     assert.doesNotMatch(a, /8\.000 đ/);
     session.activeBranchId = 'branch-b';
     const b = render();

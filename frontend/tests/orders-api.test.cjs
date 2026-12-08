@@ -12,7 +12,7 @@ async function loadOrdersApi(mockApiClient) {
   const code = (await stripTypes('src/modules/orders/ordersApi.ts'))
     .replace(/import .* from ["'].*["'];/g, '')
     .replace(/export /g, '') +
-    '\nmodule.exports = { createOrder, getOrder, listOrders, addItemToOrder, updateItemQuantity, removeItemFromOrder, checkoutOrder, recordPayment, cancelOrder, transferOrderResource };';
+    '\nmodule.exports = { createOrder, getOrder, listOrders, addItemToOrder, updateItemQuantity, removeItemFromOrder, checkoutOrder, recordPayment, cancelOrder, transferOrderResource, getOrderReceipt };';
   const module = { exports: {} };
   vm.runInNewContext(code, {
     module,
@@ -215,5 +215,30 @@ test('transferOrderResource sends POST to /orders/:id/transfer-resource', async 
   assert.equal(requestedUrl, '/orders/ord-1/transfer-resource');
   assert.equal(requestedBody.targetResourceId, 'table-2');
   assert.equal(result.resourceId, 'table-2');
+});
+
+test('getOrderReceipt sends GET to /orders/:id/receipt', async () => {
+  let requestedUrl = '';
+  const mockClient = {
+    get: async (url) => {
+      requestedUrl = url;
+      return {
+        data: {
+          receiptNumber: 'HD-ORD-1',
+          receiptType: 'OFFICIAL',
+          orderId: 'ord-1',
+          orderNumber: 'ORD-1',
+          payableAmount: 70000,
+        },
+      };
+    },
+  };
+
+  const api = await loadOrdersApi(mockClient);
+  const receipt = await api.getOrderReceipt('ord-1');
+
+  assert.equal(requestedUrl, '/orders/ord-1/receipt');
+  assert.equal(receipt.receiptNumber, 'HD-ORD-1');
+  assert.equal(receipt.receiptType, 'OFFICIAL');
 });
 

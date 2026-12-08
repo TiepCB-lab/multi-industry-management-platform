@@ -159,6 +159,71 @@ export async function cancelOrder(orderId: string, reason: string): Promise<Orde
   return response.data;
 }
 
+export interface ReceiptLineItemDto {
+  id: string;
+  itemName: string;
+  unitPrice: number;
+  quantity: number;
+  totalPrice: number;
+}
+
+export interface ReceiptSessionItemDto {
+  sessionId: string;
+  resourceId: string;
+  resourceName?: string | null;
+  startTime: string;
+  endTime?: string | null;
+  durationMinutes: number;
+  timeCharge: number;
+}
+
+export interface ReceiptPaymentItemDto {
+  paymentId: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: string;
+  amountPaid: number;
+  transactionReference?: string | null;
+  recordedAt: string;
+  recordedBy?: string | null;
+}
+
+export interface OrderReceiptDto {
+  receiptNumber: string;
+  receiptType: "OFFICIAL" | "PROVISIONAL";
+  issuedAt: string;
+  orderId: string;
+  orderNumber: string;
+  orderStatus: OrderStatus;
+  businessName?: string | null;
+  industryType?: string | null;
+  branchName?: string | null;
+  branchAddress?: string | null;
+  branchPhone?: string | null;
+  resourceName?: string | null;
+  items: ReceiptLineItemDto[];
+  sessions: ReceiptSessionItemDto[];
+  subtotal: number;
+  timeCharge: number;
+  taxAmount: number;
+  discountAmount: number;
+  totalAmount: number;
+  payableAmount: number;
+  roundingAdjustment: number;
+  payment?: ReceiptPaymentItemDto | null;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Lấy dữ liệu hóa đơn thanh toán hoặc phiếu tạm tính cho đơn hàng.
+ * GET /api/v1/orders/{id}/receipt
+ */
+export async function getOrderReceipt(orderId: string): Promise<OrderReceiptDto> {
+  const response = await apiClient.get<OrderReceiptDto>(`/orders/${orderId}/receipt`);
+  return response.data;
+}
+
 /**
  * Đổi bàn cho đơn hàng F&B đang phục vụ.
  * POST /api/v1/orders/{id}/transfer-resource
