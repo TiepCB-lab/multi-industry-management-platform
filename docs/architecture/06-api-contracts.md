@@ -1,5 +1,7 @@
 # 06. Hợp Đồng Giao Diện Lập Trình (API Contracts)
 
+> F-ADMIN (08/12/2026): Khu vực `/api/v1/admin/**` yêu cầu `ROLE_SYSTEM_ADMIN` và không phụ thuộc `X-Branch-Id`: `GET /context`, `GET /dashboard`, `GET/POST /tenants`, `GET/PATCH /tenants/{id}`, `POST /tenants/{id}/{suspend,activate,owners}`, `GET /owners`, `PATCH /owners/{id}`, `POST /owners/{id}/{deactivate,activate,reset-password,unlock}`, `GET /audit`, `GET /health`. Người dùng có `mustChangePassword=true` chỉ được phép gọi `/api/v1/auth/{me,password,logout}`; mọi endpoint khác bị từ chối HTTP 403 với `code="PASSWORD_CHANGE_REQUIRED"`. Bootstrap System Admin chạy bởi operator ở chế độ non-web, không có endpoint công khai; xem README.
+
 > Cập nhật 06/12/2026: tài liệu gồm hợp đồng thiết kế và các ghi chú triển khai; controller/DTO trong source là nguồn đối chiếu hành vi hiện tại. API khu vực, sơ đồ và trạng thái vận hành F17 được mô tả tại [sơ đồ mặt bằng](12-resource-floor-plans.md). OpenAPI versioned chưa được xác nhận đầy đủ.
 
 ---

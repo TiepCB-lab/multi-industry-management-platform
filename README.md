@@ -142,6 +142,52 @@ Frontend được phục vụ tại `http://localhost:5173`; `/api/**` được 
 
 Kiểm tra sau khi khởi động bằng `docker compose ps` và `Invoke-RestMethod http://localhost:8080/actuator/health`. PostgreSQL cần có trạng thái healthy và health API trả `UP`. Nếu backend không lên, xem `docker compose logs --tail=100 backend` để xác định lỗi kết nối hoặc migration. Trạng thái container và healthcheck chưa xác nhận luồng giao diện hoặc báo cáo hoạt động đầy đủ.
 
+### Dữ liệu mẫu & Tài khoản kiểm thử giao diện
+
+Dữ liệu mẫu đầy đủ cho **3 ngành (F&B, Bi-a, Karaoke)**, **System Admin**, hồ sơ nhân viên, sơ đồ mặt bằng và 1 năm dữ liệu báo cáo nằm ở `backend/scripts/seed_reporting_demo.sql` (không chạy cùng Flyway). Xem danh sách tài khoản mẫu (`sysadmin`, `fnbowner`, `biaowner`, `karaokeowner`, manager, cashier) và hướng dẫn chi tiết từng bước tại [hướng dẫn chạy seed](backend/scripts/SEED_GUIDE.md).
+
+Chỉ sử dụng trên database thử nghiệm/demo (tên kết thúc bằng `_test` hoặc `_demo`, hoặc `mimp_db` cục bộ khi bật cờ `mimp.allow_local_dev_seed=true`); không chạy trên dữ liệu thật. Script tự từ chối chạy lặp nếu dữ liệu mẫu đã tồn tại:
+
+```sh
+psql -v ON_ERROR_STOP=1 -d "$MIMP_DEMO_DATABASE_URL" -f backend/scripts/seed_reporting_demo.sql
+```
+
+### Khởi tạo quản trị nền tảng
+
+Quy trình sau dành cho người vận hành được ủy quyền, trên môi trường đã được sao lưu và xác minh cấu hình. Không có API đăng ký System Admin công khai.
+
+**Chưa triển khai production:** tài khoản demo V6 còn được tạo bởi migration cũ. Cần kiểm tra trạng thái và cấu hình bảo mật theo quy trình bên dưới trước khi triển khai.
+
+1. Cấu hình database riêng cho môi trường, cung cấp `JWT_SECRET` duy nhất qua hệ thống quản lý bí mật và chọn Spring profile `production` (hoặc `prod`) khi chạy dịch vụ thật. Không dùng `.env.example` hay giá trị JWT mặc định. Profile production từ chối khởi động nếu JWT secret mặc định/ngắn hoặc tài khoản demo đã biết còn hoạt động.
+2. Migration V20–V21 tạo System Tenant và chuyển tài khoản có vai trò System Admin sang tenant này, tăng `auth_version` để vô hiệu token cũ. Migration không đổi mật khẩu, không xóa doanh nghiệp hoặc chi nhánh. Nếu Admin cũ liên kết hồ sơ nhân viên, migration dừng để người vận hành kiểm tra và xử lý liên kết trước; không sửa migration đã phát hành. Tài khoản demo cần được nhận diện và xử lý có kiểm soát; không tự động vô hiệu nếu tài khoản đã được sử dụng thực tế.
+3. Nếu đã có System Admin không phải tài khoản demo, tiếp tục sử dụng tài khoản hiện có; bootstrap không ghi đè hoặc đặt lại mật khẩu. Với database mới chỉ có tài khoản demo, sau khi người vận hành xác minh và vô hiệu các tài khoản demo một cách có kiểm soát, chạy bootstrap **một lần trong chế độ không mở web**. Secret file phải do hệ thống quản lý secret cung cấp, chỉ người vận hành hoặc tài khoản chạy process được đọc, nằm ngoài repository và không nằm trong log.
+
+Với database mới và chỉ sau khi đã xác minh hai tài khoản V6 không chứa tài khoản đang được sử dụng thực tế, operator có thể thực hiện transaction sau bằng công cụ PostgreSQL được cấp quyền. Tài khoản vẫn được giữ lại; phiên cũ của chúng bị thu hồi. Không chạy lệnh này chỉ dựa vào tên hoặc giả định trên database đang vận hành.
+
+```sql
+BEGIN;
+UPDATE users SET status = 'INACTIVE', auth_version = auth_version + 1
+WHERE id IN ('a0000000-0000-0000-0000-000000000001',
+             'a0000000-0000-0000-0000-000000000002')
+  AND UPPER(status) = 'ACTIVE';
+COMMIT;
+```
+
+Ví dụ dưới đây dành cho môi trường shell đã cấu hình sẵn `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` và có backend JAR đã build; thay các giá trị nhận diện và đường dẫn secret bằng giá trị thực tế. Không đưa mật khẩu vào biến lệnh, lịch sử shell hoặc tham số CLI.
+
+```sh
+export SPRING_MAIN_WEB_APPLICATION_TYPE=none
+export MIMP_BOOTSTRAP_ENABLED=true
+export MIMP_BOOTSTRAP_USERNAME='<username-do-operator-chon>'
+export MIMP_BOOTSTRAP_FULL_NAME='<ho-ten-admin>'
+export MIMP_BOOTSTRAP_PASSWORD_FILE=/run/secrets/mimp_bootstrap_password
+java -jar management-platform-0.0.1-SNAPSHOT.jar
+```
+
+Bootstrap dùng khóa transaction PostgreSQL để chống chạy đồng thời, từ chối ghi đè khi đã có Admin phù hợp và không thay đổi mật khẩu hiện có. Sau đó xóa quyền truy cập vào secret file theo quy trình của môi trường, khởi động lại dịch vụ ở profile production và đăng nhập tại `/login`; Admin được đưa đến `/admin/dashboard`. Đổi mật khẩu ban đầu qua nút **Đổi mật khẩu**, sau đó đăng nhập lại. Không dùng lệnh bootstrap để reset mật khẩu. Không đưa các biến `MIMP_BOOTSTRAP_*` vào dịch vụ web thường trực.
+
+Chỉ bật profile production không thay thế các bước bảo mật và kiểm thử triển khai. Chưa triển khai MFA, quản lý khóa, sao lưu tự động hoặc khôi phục thảm họa trong ADMIN.1.
+
 ### Sao lưu và khôi phục PostgreSQL
 
 Thực hiện trên PowerShell tại thư mục dự án khi container `postgres` đang chạy. Ví dụ sau dùng tên database `mimp_db` và user `postgres` mặc định trong `.env.example`. Thay bằng giá trị thực tế nếu bạn đã đổi.
