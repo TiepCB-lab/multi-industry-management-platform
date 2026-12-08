@@ -9,9 +9,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Repository truy vấn dữ liệu phiên sử dụng dịch vụ giải trí.
@@ -40,4 +43,21 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
     List<Session> findByTenantIdAndBranchIdOrderByStartTimeDesc(UUID tenantId, UUID branchId);
 
     List<Session> findByTenantIdAndBranchIdAndStatusOrderByStartTimeDesc(UUID tenantId, UUID branchId, SessionStatus status);
+
+    @Query("""
+            SELECT s FROM Session s
+            WHERE s.tenantId = :tenantId
+              AND s.branchId = :branchId
+              AND s.status IN :statuses
+              AND s.startTime >= :fromTs
+              AND s.startTime < :toTs
+            ORDER BY s.startTime DESC
+            """)
+    List<Session> findFiltered(
+            @Param("tenantId") UUID tenantId,
+            @Param("branchId") UUID branchId,
+            @Param("statuses") Collection<SessionStatus> statuses,
+            @Param("fromTs") OffsetDateTime fromTs,
+            @Param("toTs") OffsetDateTime toTs,
+            Pageable pageable);
 }

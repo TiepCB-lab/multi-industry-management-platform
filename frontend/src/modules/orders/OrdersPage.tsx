@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { listCatalogItems, type CatalogItemDto } from '@/modules/catalog/catalogApi';
+import { CategoryFilterBar, CategoryIconBadge, filterCatalogItems } from '@/modules/catalog/categoryVisuals';
 import { getAllowedResourceType, listResources, type OperationalResourceDto, type ResourceType } from '@/modules/resources/resourcesApi';
-import { Button, EmptyState, Modal, PageHeader, SearchInput } from '@/shared/components/ui';
-import { addItemToOrder, createOrder, listOrders, removeItemFromOrder, transferOrderResource, updateItemQuantity, type OrderDto, type OrderStatus } from './ordersApi';
+import { Button, EmptyState, Modal, OperationalListPanel, PageHeader, SearchInput } from '@/shared/components/ui';
+import { HISTORY_PAGE_SIZE, resolveHistoryDates, type HistoryRangePreset } from '@/shared/lib/historyRange';
+import { addItemToOrder, createOrder, getOrder, listOrders, removeItemFromOrder, transferOrderResource, updateItemQuantity, type OrderDto, type OrderStatus } from './ordersApi';
 import { OrderSettlement } from './OrderSettlement';
 import { OrderSessionSummary } from './OrderSessionSummary';
 
@@ -15,10 +17,9 @@ const labels: Record<OrderStatus, string> = {
 };
 const amount = (value: number) => `${Number(value).toLocaleString('vi-VN')} đ`;
 
-const ORDER_GROUPS: Array<{ title: string; statuses: OrderStatus[] }> = [
+const ACTIVE_ORDER_GROUPS: Array<{ title: string; statuses: OrderStatus[] }> = [
   { title: 'Đang phục vụ', statuses: ['OPEN'] },
   { title: 'Chờ thanh toán', statuses: ['PENDING_PAYMENT'] },
-  { title: 'Đã hoàn tất', statuses: ['COMPLETED', 'CANCELLED'] },
 ];
 
 function formatOrderListAmount(order: OrderDto) {
@@ -36,8 +37,80 @@ function resolveResourceLabel(order: OrderDto, resources: OperationalResourceDto
   return resources?.find(resource => resource.id === order.resourceId)?.name ?? 'Bàn / phòng';
 }
 
+function OrderListBody({
+  listTab,
+  visible,
+  normalizedSearch,
+  isPending,
+  isError,
+  isSuccess,
+  error,
+  resources,
+  selectedId,
+  onRefresh,
+  onSelect,
+}: Readonly<{
+  listTab: 'active' | 'history';
+  visible: OrderDto[];
+  normalizedSearch: string;
+  isPending: boolean;
+  isError: boolean;
+  isSuccess: boolean;
+  error: Error | null;
+  resources: OperationalResourceDto[] | undefined;
+  selectedId: string;
+  onRefresh: () => void;
+  onSelect: (id: string) => void;
+}>) {
+  if (isPending) return <output className="block p-5">Đang tải đơn hàng...</output>;
+  if (isError) {
+    return (
+      <div role="alert" className="p-5">
+        Không tải được đơn hàng: {error?.message} <Button variant="secondary" onClick={onRefresh}>Thử lại</Button>
+      </div>
+    );
+  }
+  if (!isSuccess) return null;
+  if (visible.length === 0) {
+    const emptyTitle = listTab === 'active' ? 'Chưa có đơn hàng đang mở' : 'Không có đơn hàng trong lịch sử';
+    let emptyDesc = listTab === 'active'
+      ? 'Tạo đơn để bắt đầu phục vụ.'
+      : 'Chưa có đơn đã thanh toán hoặc đã hủy trong khoảng ngày này.';
+    if (normalizedSearch) emptyDesc = 'Thử đổi từ khóa hoặc mở rộng khoảng thời gian.';
+    return <EmptyState title={emptyTitle} description={emptyDesc} />;
+  }
+  const renderOrderRow = (order: OrderDto) => (
+    <button type="button" className={`order-list-row ${selectedId === order.id ? 'is-selected' : ''}`} aria-pressed={selectedId === order.id} key={order.id} onClick={() => onSelect(order.id)}>
+      <span><strong>{resolveResourceLabel(order, resources)}</strong><small>{order.orderNumber}</small></span>
+      <span className="order-list-meta"><strong>{formatOrderListAmount(order)}</strong><small>{labels[order.status]}</small></span>
+    </button>
+  );
+  if (listTab === 'active') {
+    return (
+      <div className="order-list">
+        {ACTIVE_ORDER_GROUPS.map(group => {
+          const items = visible.filter(order => group.statuses.includes(order.status));
+          if (items.length === 0) return null;
+          return (
+            <section key={group.title} aria-label={group.title}>
+              <h3 className="order-list-group-title">{group.title} <span>{items.length}</span></h3>
+              {items.map(renderOrderRow)}
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+  return <div className="order-list">{visible.map(renderOrderRow)}</div>;
+}
+
 function OrderListPanel({
+  listTab,
+  activeCount,
   orders,
+  hasMore,
+  search,
+  historyRange,
   isPending,
   isError,
   isSuccess,
@@ -45,10 +118,19 @@ function OrderListPanel({
   error,
   resources,
   selectedId,
+  onTabChange,
+  onSearchChange,
+  onRangeChange,
+  onLoadMore,
   onRefresh,
   onSelect,
 }: Readonly<{
+  listTab: 'active' | 'history';
+  activeCount: number;
   orders: OrderDto[] | undefined;
+  hasMore: boolean;
+  search: string;
+  historyRange: HistoryRangePreset;
   isPending: boolean;
   isError: boolean;
   isSuccess: boolean;
@@ -56,33 +138,54 @@ function OrderListPanel({
   error: Error | null;
   resources: OperationalResourceDto[] | undefined;
   selectedId: string;
+  onTabChange: (tab: 'active' | 'history') => void;
+  onSearchChange: (value: string) => void;
+  onRangeChange: (preset: HistoryRangePreset) => void;
+  onLoadMore: () => void;
   onRefresh: () => void;
   onSelect: (id: string) => void;
 }>) {
-  let content: React.ReactNode = null;
-  if (isPending) {
-    content = <output className="block p-5">Đang tải đơn hàng...</output>;
-  } else if (isError) {
-    content = <div role="alert" className="p-5">Không tải được đơn hàng: {error?.message} <Button variant="secondary" onClick={onRefresh}>Thử lại</Button></div>;
-  } else if (isSuccess && orders) {
-    content = orders.length === 0
-      ? <EmptyState title="Chưa có đơn hàng" description="Tạo đơn để bắt đầu phục vụ." />
-      : <div className="order-list">{ORDER_GROUPS.map(group => {
-          const items = orders.filter(order => group.statuses.includes(order.status));
-          if (items.length === 0) return null;
-          return <section key={group.title} aria-label={group.title}>
-            <h3 className="order-list-group-title">{group.title} <span>{items.length}</span></h3>
-            {items.map(order => <button type="button" className={`order-list-row ${selectedId === order.id ? 'is-selected' : ''}`} aria-pressed={selectedId === order.id} key={order.id} onClick={() => onSelect(order.id)}>
-              <span><strong>{resolveResourceLabel(order, resources)}</strong><small>{order.orderNumber}</small></span>
-              <span className="order-list-meta"><strong>{formatOrderListAmount(order)}</strong><small>{labels[order.status]}</small></span>
-            </button>)}
-          </section>;
-        })}</div>;
-  }
-  return <section className="panel">
-    <div className="panel-header"><h2 className="panel-title">Đơn hàng</h2><Button variant="secondary" size="sm" disabled={isFetching} onClick={onRefresh}>{isFetching ? 'Đang tải…' : 'Làm mới'}</Button></div>
-    {content}
-  </section>;
+  const normalizedSearch = search.trim().toLocaleLowerCase('vi');
+  const visible = (orders ?? []).filter((order) => {
+    if (!normalizedSearch) return true;
+    const target = `${order.orderNumber} ${resolveResourceLabel(order, resources)}`.toLocaleLowerCase('vi');
+    return target.includes(normalizedSearch);
+  });
+
+  return (
+    <OperationalListPanel
+      title="Đơn hàng"
+      tabListLabel="Phân loại đơn hàng"
+      rangeGroupLabel="Khoảng thời gian lịch sử đơn hàng"
+      searchPlaceholder="Tìm mã đơn, bàn / phòng…"
+      itemNoun="đơn"
+      listTab={listTab}
+      activeCount={activeCount}
+      hasMore={hasMore}
+      search={search}
+      historyRange={historyRange}
+      isFetching={isFetching}
+      onTabChange={onTabChange}
+      onSearchChange={onSearchChange}
+      onRangeChange={onRangeChange}
+      onLoadMore={onLoadMore}
+      onRefresh={onRefresh}
+    >
+      <OrderListBody
+        listTab={listTab}
+        visible={visible}
+        normalizedSearch={normalizedSearch}
+        isPending={isPending}
+        isError={isError}
+        isSuccess={isSuccess}
+        error={error}
+        resources={resources}
+        selectedId={selectedId}
+        onRefresh={onRefresh}
+        onSelect={onSelect}
+      />
+    </OperationalListPanel>
+  );
 }
 
 function OrderItemsTable({
@@ -113,6 +216,69 @@ function OrderItemsTable({
   </table></div>;
 }
 
+function OrderAddItemsSection({
+  orderId,
+  search,
+  categories,
+  categoryFilter,
+  categoryCounts,
+  categoryTypes,
+  totalProducts,
+  products,
+  catalogPending,
+  catalogError,
+  catalogErrorMessage,
+  catalogSuccess,
+  editPending,
+  onSearchChange,
+  onCategoryChange,
+  onRefetchCatalog,
+  onRunEdit,
+}: Readonly<{
+  orderId: string;
+  search: string;
+  categories: string[];
+  categoryFilter: string;
+  categoryCounts: Record<string, number>;
+  categoryTypes: Record<string, CatalogItemDto['itemType']>;
+  totalProducts: number;
+  products: CatalogItemDto[];
+  catalogPending: boolean;
+  catalogError: boolean;
+  catalogErrorMessage: string | undefined;
+  catalogSuccess: boolean;
+  editPending: boolean;
+  onSearchChange: (value: string) => void;
+  onCategoryChange: (value: string) => void;
+  onRefetchCatalog: () => void;
+  onRunEdit: (operation: () => Promise<OrderDto>) => void;
+}>) {
+  return (
+    <div className="order-products">
+      <h3>Thêm món</h3>
+      <SearchInput value={search} onChange={onSearchChange} placeholder="Tìm tên, mã hoặc nhóm món…" />
+      {catalogSuccess && <CategoryFilterBar categories={categories} selected={categoryFilter} counts={categoryCounts} total={totalProducts} itemTypes={categoryTypes} onSelect={onCategoryChange} />}
+      {catalogPending && <p>Đang tải danh mục...</p>}
+      {catalogError && <p role="alert">Không tải được danh mục: {catalogErrorMessage} <Button variant="secondary" size="sm" onClick={onRefetchCatalog}>Thử lại</Button></p>}
+      {catalogSuccess && (products.length > 0
+        ? (
+          <div className="order-product-list">
+            {products.map(item => (
+              <div className="order-product-row" key={item.id}>
+                <div className="order-product-main">
+                  <CategoryIconBadge category={item.category} itemType={item.itemType} />
+                  <span><strong>{item.name}</strong><small>{item.category} · {amount(item.basePrice)} / {item.unit}</small></span>
+                </div>
+                <Button variant="secondary" size="sm" disabled={editPending} onClick={() => onRunEdit(() => addItemToOrder(orderId, { catalogItemId: item.id, quantity: 1 }))}>Thêm</Button>
+              </div>
+            ))}
+          </div>
+        )
+        : <p className="muted">Không có món phù hợp.</p>)}
+    </div>
+  );
+}
+
 function OrderDetailPanel({
   selected,
   ordersReady,
@@ -123,6 +289,11 @@ function OrderDetailPanel({
   branchId,
   username,
   search,
+  categories,
+  categoryFilter,
+  categoryCounts,
+  categoryTypes,
+  totalProducts,
   products,
   catalogPending,
   catalogError,
@@ -132,6 +303,7 @@ function OrderDetailPanel({
   editError,
   editErrorMessage,
   onSearchChange,
+  onCategoryChange,
   onRefetchCatalog,
   onRunEdit,
   onOpenTransferTable,
@@ -146,6 +318,11 @@ function OrderDetailPanel({
   branchId: string;
   username: string;
   search: string;
+  categories: string[];
+  categoryFilter: string;
+  categoryCounts: Record<string, number>;
+  categoryTypes: Record<string, CatalogItemDto['itemType']>;
+  totalProducts: number;
   products: CatalogItemDto[];
   catalogPending: boolean;
   catalogError: boolean;
@@ -155,6 +332,7 @@ function OrderDetailPanel({
   editError: boolean;
   editErrorMessage: string | undefined;
   onSearchChange: (value: string) => void;
+  onCategoryChange: (value: string) => void;
   onRefetchCatalog: () => void;
   onRunEdit: (operation: () => Promise<OrderDto>) => void;
   onOpenTransferTable: () => void;
@@ -164,30 +342,43 @@ function OrderDetailPanel({
     return <section className="panel order-detail"><EmptyState title="Chọn đơn hàng" description="Chọn một đơn để xem và gọi món." /></section>;
   }
   const transferNoun = industryType === 'ROOM_KARAOKE' ? 'phòng' : 'bàn';
-  const sessionBlock = selected.sessionId
-    ? <OrderSessionSummary key={selected.sessionId} sessionId={selected.sessionId} orderId={selected.id} tenantId={tenantId} branchId={branchId} timeCharge={selected.timeCharge} orderStatus={selected.status} />
+  const activeSessionId = selected.sessionId;
+  const sessionBlock = activeSessionId
+    ? <OrderSessionSummary key={activeSessionId} sessionId={activeSessionId} orderId={selected.id} tenantId={tenantId} branchId={branchId} timeCharge={selected.timeCharge} orderStatus={selected.status} />
     : selected.timeCharge > 0 && <div className="order-total"><span>Tiền giờ</span><strong>{amount(selected.timeCharge)}</strong></div>;
 
   return <section className="panel order-detail">
     <div className="panel-header">
       <div><h2 className="panel-title">Chi tiết đơn</h2><p className="muted">{selected.orderNumber} · {labels[selected.status]}</p></div>
-      {selected.status === 'OPEN' && fnb && !selected.sessionId && <Button variant="secondary" size="sm" onClick={onOpenTransferTable}>Đổi bàn</Button>}
-      {selected.status === 'OPEN' && !fnb && selected.sessionId && <Button variant="secondary" size="sm" onClick={() => onOpenTransferSession(selected.sessionId!)}>Chuyển {transferNoun}</Button>}
+      {selected.status === 'OPEN' && fnb && !activeSessionId && <Button variant="secondary" size="sm" onClick={onOpenTransferTable}>Đổi bàn</Button>}
+      {selected.status === 'OPEN' && !fnb && activeSessionId && <Button variant="secondary" size="sm" onClick={() => onOpenTransferSession(activeSessionId)}>Chuyển {transferNoun}</Button>}
     </div>
-    {selected.sessionId && selected.status === 'OPEN' && <p className="order-hint">Kết thúc phiên sử dụng để chốt tiền giờ trước khi thanh toán.</p>}
+    {activeSessionId && selected.status === 'OPEN' && <p className="order-hint">Kết thúc phiên sử dụng để chốt tiền giờ trước khi thanh toán.</p>}
     <OrderItemsTable order={selected} editable={editable} busy={editPending} onRunEdit={onRunEdit} />
     {sessionBlock}
     <div className="order-total order-grand-total"><span>{selected.status === 'OPEN' ? 'Tạm tính theo máy chủ' : 'Tổng thanh toán'}</span><strong>{formatOrderGrandTotal(selected)}</strong></div>
     {editError && <p role="alert" className="order-hint">Chưa xác nhận được thay đổi: {editErrorMessage}. Kiểm tra lại đơn trước khi thử lại.</p>}
-    {editable && <div className="order-products">
-      <h3>Thêm món</h3>
-      <SearchInput value={search} onChange={onSearchChange} placeholder="Tìm tên, mã hoặc nhóm món…" />
-      {catalogPending && <p>Đang tải danh mục...</p>}
-      {catalogError && <p role="alert">Không tải được danh mục: {catalogErrorMessage} <Button variant="secondary" size="sm" onClick={onRefetchCatalog}>Thử lại</Button></p>}
-      {catalogSuccess && (products.length
-        ? <div className="order-product-list">{products.map(item => <div className="order-product-row" key={item.id}><span><strong>{item.name}</strong><small>{item.category} · {amount(item.basePrice)} / {item.unit}</small></span><Button variant="secondary" size="sm" disabled={editPending} onClick={() => onRunEdit(() => addItemToOrder(selected.id, { catalogItemId: item.id, quantity: 1 }))}>Thêm</Button></div>)}</div>
-        : <p className="muted">Không có món phù hợp.</p>)}
-    </div>}
+    {editable && (
+      <OrderAddItemsSection
+        orderId={selected.id}
+        search={search}
+        categories={categories}
+        categoryFilter={categoryFilter}
+        categoryCounts={categoryCounts}
+        categoryTypes={categoryTypes}
+        totalProducts={totalProducts}
+        products={products}
+        catalogPending={catalogPending}
+        catalogError={catalogError}
+        catalogErrorMessage={catalogErrorMessage}
+        catalogSuccess={catalogSuccess}
+        editPending={editPending}
+        onSearchChange={onSearchChange}
+        onCategoryChange={onCategoryChange}
+        onRefetchCatalog={onRefetchCatalog}
+        onRunEdit={onRunEdit}
+      />
+    )}
     <OrderSettlement key={selected.id} order={selected} tenantId={tenantId} branchId={branchId} username={username} />
   </section>;
 }
@@ -279,12 +470,32 @@ export function OrdersPage() {
   return <OrderWorkspace key={`${session.tenantId}:${branchId}`} tenantId={session.tenantId} branchId={branchId} username={session.username} />;
 }
 
+function resolveServerHistoryQuery(listSearch: string, resources: OperationalResourceDto[] | undefined): string | undefined {
+  const trimmed = listSearch.trim();
+  if (!trimmed) return undefined;
+  const lowered = trimmed.toLocaleLowerCase('vi');
+  const matchesResource = resources?.some(r => r.name.toLocaleLowerCase('vi').includes(lowered)) ?? false;
+  return matchesResource ? undefined : trimmed;
+}
+
 function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: string; branchId: string; username: string }>) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const orderKey = ['orders', tenantId, branchId];
-  const orders = useQuery({ queryKey: orderKey, queryFn: () => listOrders(branchId), retry: false });
+  const [listTab, setListTab] = useState<'active' | 'history'>('active');
+  const [listSearch, setListSearch] = useState('');
+  const [historyRange, setHistoryRange] = useState<HistoryRangePreset>('today');
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE_SIZE);
+  const historyDates = resolveHistoryDates(historyRange);
+  const orders = useQuery({ queryKey: orderKey, queryFn: () => listOrders(branchId, { statuses: ['OPEN', 'PENDING_PAYMENT'] }), retry: false });
   const resources = useQuery({ queryKey: ['resources', tenantId, branchId], queryFn: () => listResources(branchId), retry: false });
+  const serverHistoryQuery = resolveServerHistoryQuery(listSearch, resources.data);
+  const historyOrders = useQuery({
+    queryKey: ['orders-history', tenantId, branchId, historyRange, serverHistoryQuery ?? '', historyLimit],
+    queryFn: () => listOrders(branchId, { statuses: ['COMPLETED', 'CANCELLED'], ...historyDates, q: serverHistoryQuery, limit: historyLimit + 1 }),
+    retry: false,
+    enabled: listTab === 'history',
+  });
   const catalog = useQuery({ queryKey: ['catalog', tenantId], queryFn: listCatalogItems, retry: false });
   const industry = useQuery({ queryKey: ['allowed-resource-type', tenantId], queryFn: getAllowedResourceType, retry: false });
   const [searchParams] = useSearchParams();
@@ -294,13 +505,27 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
   const [transferringTable, setTransferringTable] = useState(false);
   const [targetTableId, setTargetTableId] = useState('');
   const [search, setSearch] = useState('');
-  const selected = orders.data?.find(order => order.id === selectedId);
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const activeItems = orders.data?.filter(order => order.status === 'OPEN' || order.status === 'PENDING_PAYMENT') ?? [];
+  const rawHistory = historyOrders.data ?? [];
+  const hasMoreHistory = rawHistory.length > historyLimit;
+  const historyItems = hasMoreHistory ? rawHistory.slice(0, historyLimit) : rawHistory;
+  const listedSelected = activeItems.find(order => order.id === selectedId) ?? historyItems.find(order => order.id === selectedId);
+  const fallbackOrder = useQuery({
+    queryKey: ['order-detail', tenantId, branchId, selectedId],
+    queryFn: () => getOrder(selectedId),
+    enabled: Boolean(selectedId) && !listedSelected && (orders.isSuccess || historyOrders.isSuccess),
+    retry: false,
+  });
+  const selected = listedSelected ?? fallbackOrder.data;
   const fnb = industry.data === 'TABLE_FNB';
   const editable = selected?.status === 'OPEN' && (fnb || !!selected.sessionId);
 
   const invalidate = async () => {
     await Promise.all([
       client.invalidateQueries({ queryKey: orderKey }),
+      client.invalidateQueries({ queryKey: ['orders-history', tenantId, branchId] }),
+      client.invalidateQueries({ queryKey: ['order-detail', tenantId, branchId] }),
       client.invalidateQueries({ queryKey: ['resources', tenantId, branchId] }),
       client.invalidateQueries({ queryKey: ['resource-operational-view', tenantId, branchId] }),
       client.invalidateQueries({ queryKey: ['order-sessions', tenantId, branchId] }),
@@ -309,11 +534,14 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
   };
   const create = useMutation({
     mutationFn: () => createOrder({ branchId, resourceId: resourceId || undefined }),
-    onSuccess: async order => { await invalidate(); setSelectedId(order.id); setCreating(false); setResourceId(''); },
+    onSuccess: async order => { setListTab('active'); await invalidate(); setSelectedId(order.id); setCreating(false); setResourceId(''); },
     onError: () => { void invalidate(); },
   });
   const transferTable = useMutation({
-    mutationFn: () => transferOrderResource(selected!.id, targetTableId),
+    mutationFn: () => {
+      if (!selected) return Promise.reject(new Error('Chưa chọn đơn hàng'));
+      return transferOrderResource(selected.id, targetTableId);
+    },
     onSuccess: async () => { setTransferringTable(false); setTargetTableId(''); await invalidate(); },
     onError: () => { void invalidate(); },
   });
@@ -324,7 +552,11 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
   });
 
   const available = resources.data?.filter(resource => resource.resourceType === 'TABLE_FNB' && resource.status === 'AVAILABLE') ?? [];
-  const products = catalog.data?.filter(item => item.isActive && `${item.name} ${item.code} ${item.category}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi'))) ?? [];
+  const activeProducts = catalog.data?.filter(item => item.isActive) ?? [];
+  const catalogPicker = filterCatalogItems(activeProducts, categoryFilter, search);
+  const currentList = listTab === 'active'
+    ? { items: activeItems, hasMore: false, query: orders }
+    : { items: historyItems, hasMore: hasMoreHistory, query: historyOrders };
 
   function submitCreate(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -340,20 +572,29 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
     {industry.isSuccess && !fnb && <p className="panel p-5">Đơn cho bàn bi-a và phòng karaoke được tạo từ phiên sử dụng.</p>}
     <div className="order-workspace">
       <OrderListPanel
-        orders={orders.data}
-        isPending={orders.isPending}
-        isError={orders.isError}
-        isSuccess={orders.isSuccess}
-        isFetching={orders.isFetching}
-        error={orders.error}
+        listTab={listTab}
+        activeCount={activeItems.length}
+        orders={currentList.items}
+        hasMore={currentList.hasMore}
+        search={listSearch}
+        historyRange={historyRange}
+        isPending={currentList.query.isPending}
+        isError={currentList.query.isError}
+        isSuccess={currentList.query.isSuccess}
+        isFetching={currentList.query.isFetching}
+        error={currentList.query.error}
         resources={resources.data}
         selectedId={selectedId}
-        onRefresh={() => void orders.refetch()}
+        onTabChange={next => { setListTab(next); setHistoryLimit(HISTORY_PAGE_SIZE); }}
+        onSearchChange={value => { setListSearch(value); setHistoryLimit(HISTORY_PAGE_SIZE); }}
+        onRangeChange={preset => { setHistoryRange(preset); setHistoryLimit(HISTORY_PAGE_SIZE); }}
+        onLoadMore={() => setHistoryLimit(limit => limit + HISTORY_PAGE_SIZE)}
+        onRefresh={() => void currentList.query.refetch()}
         onSelect={id => { edit.reset(); setSelectedId(id); }}
       />
       <OrderDetailPanel
         selected={selected}
-        ordersReady={orders.isSuccess}
+        ordersReady={orders.isSuccess || historyOrders.isSuccess || fallbackOrder.isSuccess}
         fnb={fnb}
         industryType={industry.data}
         editable={editable}
@@ -361,7 +602,12 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
         branchId={branchId}
         username={username}
         search={search}
-        products={products}
+        categories={catalogPicker.categories}
+        categoryFilter={catalogPicker.activeCategory}
+        categoryCounts={catalogPicker.counts}
+        categoryTypes={catalogPicker.itemTypes}
+        totalProducts={activeProducts.length}
+        products={catalogPicker.visible}
         catalogPending={catalog.isPending}
         catalogError={catalog.isError}
         catalogErrorMessage={catalog.error?.message}
@@ -370,6 +616,7 @@ function OrderWorkspace({ tenantId, branchId, username }: Readonly<{ tenantId: s
         editError={edit.isError}
         editErrorMessage={edit.error?.message}
         onSearchChange={setSearch}
+        onCategoryChange={setCategoryFilter}
         onRefetchCatalog={() => void catalog.refetch()}
         onRunEdit={runEdit}
         onOpenTransferTable={() => { transferTable.reset(); setTargetTableId(''); void resources.refetch(); setTransferringTable(true); }}

@@ -5,6 +5,7 @@ import com.multiindustry.platform.common.exception.BusinessRuleException;
 import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContext;
+import com.multiindustry.platform.common.util.BusinessTimeWindow;
 import com.multiindustry.platform.common.util.ClockProvider;
 import com.multiindustry.platform.modules.configuration.domain.PricingPolicy;
 import com.multiindustry.platform.modules.configuration.domain.PricingStrategyType;
@@ -26,7 +27,10 @@ import com.multiindustry.platform.modules.session.domain.Session;
 import com.multiindustry.platform.modules.session.domain.SessionStatus;
 import com.multiindustry.platform.modules.session.repository.SessionRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -289,13 +293,56 @@ public class SessionService {
 
     @Transactional(readOnly = true)
     public List<Session> listSessions(UUID branchId, SessionStatus status, TenantContext context) {
+        return querySessions(branchId, new SessionListFilter(status, null, null, null, null), context);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Session> listSessions(UUID branchId, SessionListFilter filter, TenantContext context) {
+        SessionListFilter effectiveFilter = filter != null ? filter : new SessionListFilter(null, null, null, null, null);
+        return querySessions(branchId, effectiveFilter, context);
+    }
+
+    private List<Session> querySessions(UUID branchId, SessionListFilter filter, TenantContext context) {
         UUID tenantId = tenant(context);
         requireAccess(context, branchId);
-        if (status != null) {
-            return sessions.findByTenantIdAndBranchIdAndStatusOrderByStartTimeDesc(tenantId, branchId, status);
+        BusinessTimeWindow.validateRange(filter.from(), filter.to());
+        if (!hasSessionFilter(filter)) {
+            return listUnfilteredSessions(tenantId, branchId, filter.status());
         }
-        return sessions.findByTenantIdAndBranchIdOrderByStartTimeDesc(tenantId, branchId);
+        EnumSet<SessionStatus> effectiveStatuses = resolveSessionStatuses(filter.status(), filter.statuses());
+        return sessions.findFiltered(
+                tenantId,
+                branchId,
+                effectiveStatuses,
+                BusinessTimeWindow.rangeStart(filter.from()),
+                BusinessTimeWindow.rangeEnd(filter.to()),
+                BusinessTimeWindow.limitPageable(filter.limit()));
     }
+
+    private List<Session> listUnfilteredSessions(UUID tenantId, UUID branchId, SessionStatus status) {
+        return status != null
+                ? sessions.findByTenantIdAndBranchIdAndStatusOrderByStartTimeDesc(tenantId, branchId, status)
+                : sessions.findByTenantIdAndBranchIdOrderByStartTimeDesc(tenantId, branchId);
+    }
+
+    private static boolean hasSessionFilter(SessionListFilter filter) {
+        boolean hasStatuses = filter.statuses() != null && !filter.statuses().isEmpty();
+        return hasStatuses || filter.from() != null || filter.to() != null || filter.limit() != null;
+    }
+
+    private static EnumSet<SessionStatus> resolveSessionStatuses(SessionStatus status, Collection<SessionStatus> statuses) {
+        EnumSet<SessionStatus> resolved = EnumSet.noneOf(SessionStatus.class);
+        if (statuses != null) resolved.addAll(statuses);
+        if (status != null) resolved.add(status);
+        return resolved.isEmpty() ? EnumSet.allOf(SessionStatus.class) : resolved;
+    }
+
+    public record SessionListFilter(
+            SessionStatus status,
+            Collection<SessionStatus> statuses,
+            LocalDate from,
+            LocalDate to,
+            Integer limit) { }
 
     @Transactional(readOnly = true)
     public List<Session> listSessionsByOrder(UUID orderId, TenantContext context) {

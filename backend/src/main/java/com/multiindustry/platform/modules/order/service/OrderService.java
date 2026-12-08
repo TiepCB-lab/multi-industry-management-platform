@@ -5,6 +5,7 @@ import com.multiindustry.platform.modules.catalog.domain.CatalogItem;
 import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContext;
+import com.multiindustry.platform.common.util.BusinessTimeWindow;
 import com.multiindustry.platform.modules.configuration.repository.TenantConfigurationRepository;
 import com.multiindustry.platform.modules.configuration.validator.ConfigurationValidator;
 import com.multiindustry.platform.modules.order.domain.Order;
@@ -21,6 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.List;
 import java.time.OffsetDateTime;
@@ -225,14 +230,65 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<Order> list(TenantContext context, UUID branchId, OrderStatus status) {
+        return queryOrders(context, branchId, new OrderListFilter(status, null, null, null, null, null));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Order> list(TenantContext context, UUID branchId, OrderListFilter filter) {
+        OrderListFilter effectiveFilter = filter != null ? filter : new OrderListFilter(null, null, null, null, null, null);
+        return queryOrders(context, branchId, effectiveFilter);
+    }
+
+    private List<Order> queryOrders(TenantContext context, UUID branchId, OrderListFilter filter) {
         requireBranch(context, branchId);
         if (branches.findByIdAndTenantId(branchId, context.tenantId()).isEmpty()) throw notFound();
-        List<Order> result = status == null
-                ? orderRepository.findAllByTenantIdAndBranchIdOrderByCreatedAtDesc(context.tenantId(), branchId)
-                : orderRepository.findAllByTenantIdAndBranchIdAndStatusOrderByCreatedAtDesc(context.tenantId(), branchId, status);
+        BusinessTimeWindow.validateRange(filter.from(), filter.to());
+        String normalizedQuery = filter.query() == null ? "" : filter.query().trim().toLowerCase(Locale.ROOT);
+        List<Order> result = hasOrderFilter(filter, normalizedQuery)
+                ? findFilteredOrders(context.tenantId(), branchId, filter, normalizedQuery)
+                : findUnfilteredOrders(context.tenantId(), branchId, filter.status());
         result.forEach(order -> Hibernate.initialize(order.getItems()));
         return result;
     }
+
+    private List<Order> findUnfilteredOrders(UUID tenantId, UUID branchId, OrderStatus status) {
+        return status == null
+                ? orderRepository.findAllByTenantIdAndBranchIdOrderByCreatedAtDesc(tenantId, branchId)
+                : orderRepository.findAllByTenantIdAndBranchIdAndStatusOrderByCreatedAtDesc(tenantId, branchId, status);
+    }
+
+    private List<Order> findFilteredOrders(UUID tenantId, UUID branchId, OrderListFilter filter, String normalizedQuery) {
+        EnumSet<OrderStatus> effectiveStatuses = resolveOrderStatuses(filter.status(), filter.statuses());
+        String pattern = normalizedQuery.isEmpty() ? "" : "%" + normalizedQuery + "%";
+        return orderRepository.findFiltered(
+                tenantId,
+                branchId,
+                effectiveStatuses,
+                BusinessTimeWindow.rangeStart(filter.from()),
+                BusinessTimeWindow.rangeEnd(filter.to()),
+                pattern,
+                BusinessTimeWindow.limitPageable(filter.limit()));
+    }
+
+    private static boolean hasOrderFilter(OrderListFilter filter, String normalizedQuery) {
+        boolean hasStatuses = filter.statuses() != null && !filter.statuses().isEmpty();
+        return hasStatuses || filter.from() != null || filter.to() != null || !normalizedQuery.isEmpty() || filter.limit() != null;
+    }
+
+    private static EnumSet<OrderStatus> resolveOrderStatuses(OrderStatus status, Collection<OrderStatus> statuses) {
+        EnumSet<OrderStatus> resolved = EnumSet.noneOf(OrderStatus.class);
+        if (statuses != null) resolved.addAll(statuses);
+        if (status != null) resolved.add(status);
+        return resolved.isEmpty() ? EnumSet.allOf(OrderStatus.class) : resolved;
+    }
+
+    public record OrderListFilter(
+            OrderStatus status,
+            Collection<OrderStatus> statuses,
+            LocalDate from,
+            LocalDate to,
+            String query,
+            Integer limit) { }
 
     @Transactional(readOnly = true)
     public Order get(TenantContext context, UUID orderId) {

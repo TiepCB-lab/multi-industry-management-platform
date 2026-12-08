@@ -79,14 +79,34 @@ export async function getOrder(orderId: string): Promise<OrderDto> {
   return response.data;
 }
 
+export interface ListOrdersOptions {
+  status?: OrderStatus | "ALL";
+  statuses?: OrderStatus[];
+  from?: string;
+  to?: string;
+  q?: string;
+  limit?: number;
+}
+
 /**
- * Lấy danh sách đơn hàng theo chi nhánh và trạng thái.
+ * Lấy danh sách đơn hàng theo chi nhánh, trạng thái, khoảng ngày và tìm kiếm.
  * GET /api/v1/orders
  */
-export async function listOrders(branchId?: string, status?: OrderStatus | "ALL"): Promise<OrderDto[]> {
+export async function listOrders(
+  branchId?: string,
+  statusOrOptions?: OrderStatus | "ALL" | ListOrdersOptions
+): Promise<OrderDto[]> {
+  const opts: ListOrdersOptions = typeof statusOrOptions === "string"
+    ? { status: statusOrOptions }
+    : (statusOrOptions ?? {});
   const params: Record<string, string> = {};
   if (branchId) params.branchId = branchId;
-  if (status && status !== "ALL") params.status = status;
+  if (opts.status && opts.status !== "ALL") params.status = opts.status;
+  if (opts.statuses?.length) params.statuses = opts.statuses.join(",");
+  if (opts.from) params.from = opts.from;
+  if (opts.to) params.to = opts.to;
+  if (opts.q?.trim()) params.q = opts.q.trim();
+  if (opts.limit) params.limit = String(opts.limit);
 
   const response = await apiClient.get<OrderDto[]>("/orders", { params });
   return response.data;

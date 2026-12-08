@@ -151,4 +151,65 @@ class OrderPostgresIntegrationTest {
         mvc.perform(delete("/api/v1/orders/" + orderId + "/items/" + itemId).header("Authorization", auth))
                 .andExpect(status().isConflict());
     }
+
+    @Test
+    void listsOrdersFilteredByStatusesDateRangeQueryAndLimit() throws Exception {
+        Tenant tenant = tenants.saveAndFlush(Tenant.builder().code("OF" + UUID.randomUUID()).name("OrderFilter")
+                .industryType(IndustryType.FNB_RESTAURANT).build());
+        Branch branch = branches.saveAndFlush(Branch.builder().tenantId(tenant.getId()).code("HQ").name("HQ").build());
+        User user = User.builder().tenantId(tenant.getId()).username("order-filter").fullName("Filter").status("ACTIVE")
+                .roles(Set.of("ROLE_CASHIER")).branchIds(Set.of(branch.getId())).build();
+        user.setId(UUID.randomUUID());
+        com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(db, user);
+        String auth = "Bearer " + tokens.generateToken(user);
+
+        UUID o1 = UUID.randomUUID(), o2 = UUID.randomUUID(), o3 = UUID.randomUUID();
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,created_at,updated_at) values (?,?,?,'ORD-LIVE-01','OPEN','2026-12-08T10:00:00+07:00','2026-12-08T10:00:00+07:00')", o1, tenant.getId(), branch.getId());
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,created_at,updated_at) values (?,?,?,'ORD-HIST-99','COMPLETED','2026-12-08T08:00:00+07:00','2026-12-08T08:30:00+07:00')", o2, tenant.getId(), branch.getId());
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,created_at,updated_at) values (?,?,?,'ORD-OLD-01','CANCELLED','2026-12-01T08:00:00+07:00','2026-12-01T08:10:00+07:00')", o3, tenant.getId(), branch.getId());
+        em.flush(); em.clear();
+
+        mvc.perform(get("/api/v1/orders")
+                        .param("branchId", branch.getId().toString())
+                        .param("statuses", "COMPLETED", "CANCELLED")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(o2.toString()))
+                .andExpect(jsonPath("$[1].id").value(o3.toString()));
+
+        mvc.perform(get("/api/v1/orders")
+                        .param("branchId", branch.getId().toString())
+                        .param("statuses", "COMPLETED", "CANCELLED")
+                        .param("from", "2026-12-08")
+                        .param("to", "2026-12-08")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(o2.toString()));
+
+        mvc.perform(get("/api/v1/orders")
+                        .param("branchId", branch.getId().toString())
+                        .param("q", "hist-99")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(o2.toString()));
+
+        mvc.perform(get("/api/v1/orders")
+                        .param("branchId", branch.getId().toString())
+                        .param("statuses", "COMPLETED", "CANCELLED")
+                        .param("limit", "1")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(o2.toString()));
+
+        mvc.perform(get("/api/v1/orders")
+                        .param("branchId", branch.getId().toString())
+                        .param("from", "2026-12-09")
+                        .param("to", "2026-12-08")
+                        .header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+    }
 }
