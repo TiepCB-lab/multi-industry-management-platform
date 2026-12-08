@@ -1,7 +1,20 @@
 import { apiClient } from './apiClient';
 
 import type { CurrentUser } from '@/modules/auth/authApi';
-export interface DashboardSummary { revenue: number; completed: number; occupied: number; resources: number; pending: number; fetchedAt: string }
+export interface DashboardSummary {
+  revenue: number;
+  completed: number;
+  occupied: number;
+  resources: number;
+  pending: number;
+  fetchedAt: string;
+  cashRevenue?: number;
+  cashCount?: number;
+  transferRevenue?: number;
+  transferCount?: number;
+  cardRevenue?: number;
+  cardCount?: number;
+}
 export interface PricingPolicy { id: string; name: string }
 export interface TimePricingPolicy extends PricingPolicy { unitDurationMinutes: number; minimumDurationMinutes: number; ratePerUnit: number; roundingMode: 'CEILING' | 'FLOOR' | 'HALF_UP' | 'PRORATED'; active: boolean }
 export type TimePricingInput = Omit<TimePricingPolicy, 'id' | 'active'>;
@@ -26,6 +39,8 @@ export const getDashboard = async (branchId: string) => (await apiClient.get<Das
 export const getPolicies = async () => (await apiClient.get<PricingPolicy[]>('/configurations/pricing-policies')).data;
 export const listTimePricingPolicies = async () => (await apiClient.get<TimePricingPolicy[]>('/pricing-policies')).data;
 export const saveTimePricingPolicy = async (data: TimePricingInput, id?: string) => (id ? await apiClient.put<TimePricingPolicy>(`/pricing-policies/${id}`, data) : await apiClient.post<TimePricingPolicy>('/pricing-policies', data)).data;
+export const setTimePricingPolicyStatus = async (id: string, active: boolean) => (await apiClient.patch<TimePricingPolicy>(`/pricing-policies/${id}/status`, { active })).data;
+export const deleteTimePricingPolicy = async (id: string) => { await apiClient.delete(`/pricing-policies/${id}`); };
 export async function getActiveConfiguration(): Promise<Configuration | null> {
   try { return (await apiClient.get<Configuration>('/configurations/active')).data; }
   catch (error) {

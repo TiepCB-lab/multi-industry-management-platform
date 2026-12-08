@@ -1,5 +1,6 @@
 package com.multiindustry.platform.modules.analytics.service;
 
+import com.multiindustry.platform.common.util.BusinessTimeWindow;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -155,6 +156,44 @@ public class AnalyticsService {
             ), tenantId, startDate, endDate, tenantId);
     }
 
+    /**
+     * Báo cáo đối soát doanh thu theo hình thức thanh toán (Tiền mặt, Chuyển khoản, Thẻ)
+     * đọc trực tiếp thời gian thực từ payment_records theo ngày Việt Nam để chốt sổ.
+     */
+    public List<PaymentMethodDailyRevenue> getDailyPaymentMethodRevenue(
+            UUID tenantId, UUID branchId, LocalDate startDate, LocalDate endDate) {
+        OffsetDateTime start = BusinessTimeWindow.rangeStart(startDate);
+        OffsetDateTime end = BusinessTimeWindow.rangeEnd(endDate);
+        return jdbcTemplate.query("""
+            SELECT (p.recorded_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS business_date,
+                   COALESCE(SUM(p.amount_paid) FILTER (WHERE p.payment_method = 'CASH'), 0) AS cash_revenue,
+                   COUNT(*) FILTER (WHERE p.payment_method = 'CASH') AS cash_count,
+                   COALESCE(SUM(p.amount_paid) FILTER (WHERE p.payment_method = 'TRANSFER'), 0) AS transfer_revenue,
+                   COUNT(*) FILTER (WHERE p.payment_method = 'TRANSFER') AS transfer_count,
+                   COALESCE(SUM(p.amount_paid) FILTER (WHERE p.payment_method = 'CARD'), 0) AS card_revenue,
+                   COUNT(*) FILTER (WHERE p.payment_method = 'CARD') AS card_count,
+                   COALESCE(SUM(p.amount_paid), 0) AS total_revenue,
+                   COUNT(*) AS total_count
+            FROM payment_records p
+            JOIN orders o ON o.id = p.order_id AND o.tenant_id = p.tenant_id
+            WHERE p.tenant_id = ? AND o.branch_id = ?
+              AND p.payment_status = 'SUCCESS'
+              AND p.recorded_at >= ? AND p.recorded_at < ?
+            GROUP BY business_date
+            ORDER BY business_date
+            """, (rs, row) -> new PaymentMethodDailyRevenue(
+                rs.getObject("business_date", LocalDate.class),
+                rs.getBigDecimal("cash_revenue"),
+                rs.getLong("cash_count"),
+                rs.getBigDecimal("transfer_revenue"),
+                rs.getLong("transfer_count"),
+                rs.getBigDecimal("card_revenue"),
+                rs.getLong("card_count"),
+                rs.getBigDecimal(TOTAL_REVENUE_COLUMN),
+                rs.getLong("total_count")
+            ), tenantId, branchId, start, end);
+    }
+
     public record DailyRevenue(
         LocalDate date,
         BigDecimal totalRevenue,
@@ -199,5 +238,17 @@ public class AnalyticsService {
         String branchName,
         BigDecimal totalRevenue,
         long completedOrdersCount
+    ) { }
+
+    public record PaymentMethodDailyRevenue(
+        LocalDate date,
+        BigDecimal cashRevenue,
+        long cashCount,
+        BigDecimal transferRevenue,
+        long transferCount,
+        BigDecimal cardRevenue,
+        long cardCount,
+        BigDecimal totalRevenue,
+        long totalCount
     ) { }
 }

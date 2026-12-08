@@ -212,6 +212,75 @@ class ManagementDashboardPostgresTest {
         mvc.perform(get("/api/v1/configurations/active").header("Authorization", owner)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(firstId));
     }
 
+    @Test
+    @Transactional
+    void dashboardBreaksDownTodayRevenueByPaymentMethod() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), otherBranch = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,'FNB_RESTAURANT','ACTIVE')", tenant, "T-" + tenant, "Test");
+        db.update("insert into branches(id,tenant_id,code,name) values (?,?,?,'B1'), (?,?,?,'B2')", branch, tenant, "B1-" + branch, otherBranch, tenant, "B2-" + otherBranch);
+        insertPayment(tenant, branch, "CASH", 100000, "SUCCESS", "current_timestamp");
+        insertPayment(tenant, branch, "TRANSFER", 250000, "SUCCESS", "current_timestamp");
+        insertPayment(tenant, branch, "CARD", 150000, "SUCCESS", "current_timestamp");
+        insertPayment(tenant, branch, "CASH", 999999, "FAILED", "current_timestamp");
+        insertPayment(tenant, otherBranch, "CASH", 888888, "SUCCESS", "current_timestamp");
+
+        mvc.perform(get("/api/v1/analytics/dashboard").param("branchId", branch.toString()).header("Authorization", token(tenant, branch, "ROLE_BUSINESS_OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revenue").value(500000))
+                .andExpect(jsonPath("$.completed").value(3))
+                .andExpect(jsonPath("$.cashRevenue").value(100000))
+                .andExpect(jsonPath("$.cashCount").value(1))
+                .andExpect(jsonPath("$.transferRevenue").value(250000))
+                .andExpect(jsonPath("$.transferCount").value(1))
+                .andExpect(jsonPath("$.cardRevenue").value(150000))
+                .andExpect(jsonPath("$.cardCount").value(1));
+    }
+
+    @Test
+    @Transactional
+    void dailyPaymentMethodRevenueBucketsByVietnamDayAndScopesBranch() throws Exception {
+        UUID tenant = UUID.randomUUID(), branch = UUID.randomUUID(), otherBranch = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,'FNB_RESTAURANT','ACTIVE')", tenant, "T-" + tenant, "Test");
+        db.update("insert into branches(id,tenant_id,code,name) values (?,?,?,'B1'), (?,?,?,'B2')", branch, tenant, "B1-" + branch, otherBranch, tenant, "B2-" + otherBranch);
+        insertPayment(tenant, branch, "CASH", 50000, "SUCCESS", "'2026-11-15T05:00:00Z'::timestamptz");
+        insertPayment(tenant, branch, "TRANSFER", 80000, "SUCCESS", "'2026-11-15T10:00:00Z'::timestamptz");
+        insertPayment(tenant, branch, "CASH", 99999, "FAILED", "'2026-11-15T11:00:00Z'::timestamptz");
+        insertPayment(tenant, otherBranch, "CARD", 77777, "SUCCESS", "'2026-11-15T11:00:00Z'::timestamptz");
+        // 17:30 UTC on 2026-11-15 is 00:30 +07:00 on 2026-11-16
+        insertPayment(tenant, branch, "CARD", 120000, "SUCCESS", "'2026-11-15T17:30:00Z'::timestamptz");
+
+        String owner = token(tenant, branch, "ROLE_BUSINESS_OWNER");
+        String staff = token(tenant, branch, "ROLE_STAFF");
+        String url = "/api/v1/analytics/revenue/payment-methods";
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-16").header("Authorization", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].date").value("2026-11-15"))
+                .andExpect(jsonPath("$[0].cashRevenue").value(50000))
+                .andExpect(jsonPath("$[0].transferRevenue").value(80000))
+                .andExpect(jsonPath("$[0].cardRevenue").value(0))
+                .andExpect(jsonPath("$[0].totalRevenue").value(130000))
+                .andExpect(jsonPath("$[0].totalCount").value(2))
+                .andExpect(jsonPath("$[1].date").value("2026-11-16"))
+                .andExpect(jsonPath("$[1].cardRevenue").value(120000))
+                .andExpect(jsonPath("$[1].cardCount").value(1))
+                .andExpect(jsonPath("$[1].totalRevenue").value(120000));
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-16").header("Authorization", staff))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(url).param("branchId", otherBranch.toString()).param("startDate", "2026-11-15").param("endDate", "2026-11-16").header("Authorization", owner))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(url).param("branchId", branch.toString()).param("startDate", "2026-11-16").param("endDate", "2026-11-15").header("Authorization", owner))
+                .andExpect(status().isBadRequest());
+    }
+
+    private void insertPayment(UUID tenant, UUID branch, String method, int amount, String paymentStatus, String recordedAtSql) {
+        UUID orderId = UUID.randomUUID();
+        db.update("insert into orders(id,tenant_id,branch_id,order_number,status,subtotal,total_amount) values (?,?,?,?,'COMPLETED',?,?)",
+                orderId, tenant, branch, "ORD-" + orderId, amount, amount);
+        db.update("insert into payment_records(tenant_id,order_id,idempotency_key,payment_method,amount_paid,payment_status,recorded_at) values (?,?,?,?,?,?," + recordedAtSql + ")",
+                tenant, orderId, "key-" + orderId, method, amount, paymentStatus);
+    }
+
     private String token(UUID tenant, UUID branch, String role) {
         User user = User.builder().tenantId(tenant).username("test").fullName("Test").status("ACTIVE").roles(Set.of(role)).branchIds(Set.of(branch)).build();
         user.setId(UUID.randomUUID());

@@ -283,4 +283,53 @@ class AnalyticsApiTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].branchId").value(branchId.toString()));
     }
+
+    @Test
+    @DisplayName("Chủ doanh nghiệp và Quản lý xem được đối soát doanh thu theo hình thức thanh toán")
+    void paymentMethodRevenue_authorized() throws Exception {
+        LocalDate date = LocalDate.of(2026, 11, 15);
+        AnalyticsService.PaymentMethodDailyRevenue row = new AnalyticsService.PaymentMethodDailyRevenue(
+                date,
+                new BigDecimal("200000.00"), 4L,
+                new BigDecimal("350000.00"), 3L,
+                new BigDecimal("150000.00"), 2L,
+                new BigDecimal("700000.00"), 9L
+        );
+        when(analyticsService.getDailyPaymentMethodRevenue(tenantId, branchId, date, date))
+                .thenReturn(List.of(row));
+
+        mvc.perform(get("/api/v1/analytics/revenue/payment-methods")
+                        .param("branchId", branchId.toString())
+                        .param("startDate", "2026-11-15")
+                        .param("endDate", "2026-11-15")
+                        .header("Authorization", token("ROLE_BRANCH_MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].cashRevenue").value(200000.00))
+                .andExpect(jsonPath("$[0].cashCount").value(4))
+                .andExpect(jsonPath("$[0].transferRevenue").value(350000.00))
+                .andExpect(jsonPath("$[0].transferCount").value(3))
+                .andExpect(jsonPath("$[0].cardRevenue").value(150000.00))
+                .andExpect(jsonPath("$[0].cardCount").value(2))
+                .andExpect(jsonPath("$[0].totalRevenue").value(700000.00))
+                .andExpect(jsonPath("$[0].totalCount").value(9));
+    }
+
+    @Test
+    @DisplayName("Đối soát theo hình thức thanh toán chặn nhân viên, sai chi nhánh và sai khoảng ngày")
+    void paymentMethodRevenue_enforcesSecurityAndValidation() throws Exception {
+        String url = "/api/v1/analytics/revenue/payment-methods";
+        mvc.perform(get(url).param("branchId", branchId.toString())
+                        .param("startDate", "2026-11-15").param("endDate", "2026-11-15")
+                        .header("Authorization", token("ROLE_CASHIER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(url).param("branchId", otherBranchId.toString())
+                        .param("startDate", "2026-11-15").param("endDate", "2026-11-15")
+                        .header("Authorization", token("ROLE_BUSINESS_OWNER")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(url).param("branchId", branchId.toString())
+                        .param("startDate", "2026-11-20").param("endDate", "2026-11-15")
+                        .header("Authorization", token("ROLE_BUSINESS_OWNER")))
+                .andExpect(status().isBadRequest());
+    }
 }
