@@ -125,3 +125,29 @@ test('a late branch A response cannot replace branch B cache', async () => {
   assert.deepEqual(client.getQueryData(['resources', 'tenant-a', 'branch-b']), ['branch-b']);
   assert.deepEqual(client.getQueryData(['resources', 'tenant-a', 'branch-a']), ['branch-a']);
 });
+
+test('resource page opens in card view by default, moves zone management to a modal button, and exposes quick open cues', async () => {
+  const seed = role => client => {
+    client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: [role] });
+    client.setQueryData(['allowed-resource-type', 'tenant-a'], 'ROOM_KARAOKE');
+    client.setQueryData(['resource-zones', 'tenant-a', 'branch-a'], {
+      revision: 1,
+      zones: [{ id: 'z-1', name: 'Tầng trệt', sortOrder: 0 }],
+    });
+    client.setQueryData(['resources', 'tenant-a', 'branch-a'], [
+      { id: 'r-1', code: 'ROOM-01', name: 'Phòng VIP 1', resourceType: 'ROOM_KARAOKE', capacity: 10, status: 'AVAILABLE', zoneId: 'z-1', version: 1 },
+      { id: 'r-2', code: 'ROOM-02', name: 'Phòng VIP 2', resourceType: 'ROOM_KARAOKE', capacity: 8, status: 'OCCUPIED', zoneId: 'z-1', version: 1 },
+    ]);
+  };
+  const ownerHtml = await renderPage('resources', 'branch-a', seed('ROLE_BUSINESS_OWNER'));
+  assert.match(ownerHtml, /Quản lý khu vực/);
+  assert.doesNotMatch(ownerHtml, /Quản lý các khu vực của chi nhánh đang chọn/);
+  assert.match(ownerHtml, /resource-grid/);
+  assert.match(ownerHtml, /Mở phiên/);
+  assert.match(ownerHtml, /Xem phiên/);
+  assert.match(ownerHtml, /Tầng trệt/);
+
+  const cashierHtml = await renderPage('resources', 'branch-a', seed('ROLE_CASHIER'));
+  assert.doesNotMatch(cashierHtml, /Quản lý khu vực/);
+  assert.match(cashierHtml, /Mở phiên/);
+});
