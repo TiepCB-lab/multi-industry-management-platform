@@ -260,6 +260,15 @@ export function WorkspaceLayout() {
         <div className="topbar-actions"><button className="global-search" onClick={() => setOverlay('search')}><Search size={17} /><span>Tìm kiếm nhanh</span><kbd>Ctrl K</kbd></button><span className="topbar-divider" /><button className="icon-button" aria-label="Trợ giúp" onClick={() => setOverlay('help')}><CircleHelp size={20} /></button><button className="icon-button notification-button" aria-label="Nhật ký hoạt động" onClick={() => setOverlay('notifications')}><Bell size={20} /></button><span className="avatar avatar-small">{initials}</span></div>
       </header>
       <BranchAlerts hasBranchError={myBranches.isError || branches.isError} hasTenantError={tenant.isError} industryType={tenant.data?.industryType} />
+      {roles.includes('ROLE_BUSINESS_OWNER') && branches.isSuccess && branches.data.length === 0 && (
+        <section className="overview-banner" style={{ margin: '12px 28px 0' }} aria-label="Khởi tạo chi nhánh đầu tiên">
+          <p>
+            <strong>Chào mừng chủ doanh nghiệp!</strong>
+            <span>Doanh nghiệp chưa có chi nhánh nào. Tạo chi nhánh đầu tiên để bắt đầu quản lý bàn/phòng, thực đơn và nhân sự.</span>
+          </p>
+          <button type="button" className="button button-primary button-sm" onClick={() => setCreateBranchOpen(true)}>Tạo chi nhánh đầu tiên</button>
+        </section>
+      )}
       {branchNotice && <div className="branch-notice" role="alert">Chi nhánh đang chọn không còn khả dụng. Đã chuyển sang chi nhánh còn quyền nếu có.</div>}
       <main ref={main} id="main-content" className="main-content" key={`${session?.tenantId}:${session?.activeBranchId}`}><Outlet /></main>
       <footer className="workspace-footer"><span>MIMP Workspace <span>© {new Date().getFullYear()}</span></span><span>Được thiết kế cho một ngày làm việc nhẹ nhàng hơn.</span></footer>

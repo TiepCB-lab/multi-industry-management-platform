@@ -37,7 +37,10 @@ apiClient.interceptors.request.use(
     const session = readSession();
     if (session && config.headers && config.url !== '/auth/login') {
       config.headers.Authorization = `Bearer ${session.accessToken}`;
-      if (session.activeBranchId && !['/auth/me', '/auth/logout', '/auth/password'].includes(config.url ?? '')) config.headers["X-Branch-Id"] = session.activeBranchId;
+      const url = config.url ?? '';
+      if (session.activeBranchId && !['/auth/me', '/auth/logout', '/auth/password'].includes(url) && !url.startsWith('/admin')) {
+        config.headers["X-Branch-Id"] = session.activeBranchId;
+      }
     }
 
     return config;

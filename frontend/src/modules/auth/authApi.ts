@@ -10,6 +10,7 @@ export interface LoginResponse {
   tenantId: string;
   roles: string[];
   branchIds: string[];
+  mustChangePassword?: boolean;
 }
 
 export async function login(username: string, password: string): Promise<LoginResponse> {
@@ -29,6 +30,7 @@ export interface CurrentUser {
   status: string;
   roles: string[];
   branchIds: string[];
+  mustChangePassword?: boolean;
 }
 
 export async function getCurrentUser(): Promise<CurrentUser> {
