@@ -35,7 +35,6 @@ export function AdminAuditPage() {
   return (
     <div className="stack">
       <PageHeader
-        eyebrow="KIỂM TOÁN HỆ THỐNG"
         title="Nhật ký quản trị"
         description="Ghi nhận các thao tác quản trị nền tảng và truy cập bị từ chối. Không lưu mật khẩu, token hoặc dữ liệu kinh doanh."
         actions={
@@ -50,8 +49,7 @@ export function AdminAuditPage() {
           <div className="filters">
             <select
               aria-label="Lọc theo hành động"
-              className="select"
-              style={{ width: 230 }}
+              className="select filter-select filter-select-wide"
               value={action}
               onChange={(e) => { setAction(e.target.value); setPage(0); }}
             >
@@ -62,8 +60,7 @@ export function AdminAuditPage() {
             </select>
             <select
               aria-label="Lọc theo kết quả"
-              className="select"
-              style={{ width: 170 }}
+              className="select filter-select"
               value={outcome}
               onChange={(e) => { setOutcome(e.target.value); setPage(0); }}
             >
@@ -133,7 +130,7 @@ export function AdminAuditPage() {
               </table>
             </div>
 
-            <div className="flex items-center justify-between px-5 py-4 border-t" style={{ borderColor: 'var(--rule)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-t" style={{ borderColor: 'var(--rule)' }}>
               <span className="muted text-xs">
                 Trang {data.page + 1} / {Math.max(1, data.totalPages)} ({data.totalElements} bản ghi)
               </span>

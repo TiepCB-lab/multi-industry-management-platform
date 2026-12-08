@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getBranches, getMyBranches, getProfile, getTenant, type Branch } from '@/shared/api/managementApi';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bell, BookOpen, ChartNoAxesCombined, CircleHelp, Command, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, Search, Settings2, ShoppingBag, Timer, Users, X } from 'lucide-react';
+import { ArrowUpRight, Bell, ChartNoAxesCombined, CircleHelp, Command, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, Search, Settings2, ShoppingBag, Timer, Users, X } from 'lucide-react';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { useNavigationGuard } from '@/shared/store/navigationGuard';
 import { Modal, SearchInput } from '@/shared/components/ui';
@@ -135,60 +135,184 @@ function BranchAlerts({
   </div>;
 }
 
-function WorkspaceOverlays({
+export interface QuickGuideStep {
+  number: string;
+  title: string;
+  detail: string;
+  path?: string;
+}
+
+export interface QuickGuideContent {
+  steps: QuickGuideStep[];
+  ctaLabel: string;
+  ctaPath: string;
+}
+
+function resolveResourceUnit(resourceType: ResourceType | undefined) {
+  if (resourceType === 'ROOM_KARAOKE') return 'phòng';
+  if (resourceType) return 'bàn';
+  return 'bàn & phòng';
+}
+
+export function buildQuickGuide(roles: string[], resourceType: ResourceType | undefined): QuickGuideContent {
+  const isOwner = roles.includes('ROLE_BUSINESS_OWNER');
+  const isManager = isOwner || roles.includes('ROLE_BRANCH_MANAGER');
+  const hasSessions = resourceType === 'TABLE_BILLIARDS' || resourceType === 'ROOM_KARAOKE';
+  const unit = resolveResourceUnit(resourceType);
+
+  if (hasSessions && isManager) {
+    return {
+      steps: [
+        { number: '01', title: `Kiểm tra sơ đồ ${unit}`, detail: `Xem trạng thái sẵn sàng, đang phục vụ và bố trí ${unit} theo chi nhánh đang chọn.`, path: '/resources' },
+        { number: '02', title: isOwner ? 'Thiết lập bảng giá giờ & thực đơn' : 'Quản lý danh mục món & dịch vụ', detail: isOwner ? 'Cấu hình bảng giá tính giờ, ngành kinh doanh và danh sách sản phẩm bán kèm.' : 'Cập nhật sản phẩm, đồ uống và giá bán áp dụng trong chi nhánh.', path: isOwner ? '/settings' : '/catalog' },
+        { number: '03', title: `Mở phiên & gọi món theo ${unit}`, detail: 'Bắt đầu phiên tính giờ, thêm món phát sinh và chốt thanh toán gộp cho khách.', path: '/sessions' },
+        { number: '04', title: 'Xem tổng quan & chốt sổ ngày', detail: 'Theo dõi doanh thu tách riêng Tiền mặt, Chuyển khoản, Thẻ và báo cáo định kỳ.', path: '/reports' },
+      ],
+      ctaLabel: `Mở quản lý ${unit}`,
+      ctaPath: '/resources',
+    };
+  }
+  if (hasSessions) {
+    return {
+      steps: [
+        { number: '01', title: 'Chọn chi nhánh làm việc', detail: 'Dữ liệu vận hành hiển thị theo chi nhánh bạn đang chọn ở thanh trên.' },
+        { number: '02', title: `Xem trạng thái ${unit}`, detail: `Kiểm tra nhanh ${unit} sẵn sàng hoặc đang phục vụ trên danh sách và sơ đồ.`, path: '/resources' },
+        { number: '03', title: 'Mở phiên & phục vụ khách', detail: 'Chọn bảng giá giờ, thêm đồ uống hoặc dịch vụ trong lúc khách sử dụng.', path: '/sessions' },
+        { number: '04', title: 'Chốt đơn & thu tiền', detail: 'Kết thúc phiên, ghi nhận thanh toán Tiền mặt, Chuyển khoản hoặc Thẻ.', path: '/orders' },
+      ],
+      ctaLabel: 'Mở phiên sử dụng',
+      ctaPath: '/sessions',
+    };
+  }
+  if (isManager) {
+    return {
+      steps: [
+        { number: '01', title: `Kiểm tra sơ đồ ${unit}`, detail: `Quản lý khu vực, trạng thái sẵn sàng và bố trí ${unit} của chi nhánh.`, path: '/resources' },
+        { number: '02', title: 'Quản lý thực đơn & giá bán', detail: 'Thêm, chỉnh sửa món ăn, đồ uống và cập nhật giá bán theo chi nhánh.', path: '/catalog' },
+        { number: '03', title: 'Tạo đơn & thanh toán tại bàn', detail: 'Gọi món, chốt đơn và thu tiền Tiền mặt, Chuyển khoản hoặc Thẻ.', path: '/orders' },
+        { number: '04', title: 'Xem tổng quan & chốt sổ ngày', detail: 'Đối chiếu doanh thu theo phương thức thanh toán và hiệu quả bán hàng.', path: '/reports' },
+      ],
+      ctaLabel: `Mở quản lý ${unit}`,
+      ctaPath: '/resources',
+    };
+  }
+  return {
+    steps: [
+      { number: '01', title: 'Chọn chi nhánh làm việc', detail: 'Dữ liệu vận hành hiển thị theo chi nhánh bạn đang chọn ở thanh trên.' },
+      { number: '02', title: `Xem trạng thái ${unit}`, detail: `Kiểm tra nhanh ${unit} trống hoặc đang có khách trên sơ đồ chi nhánh.`, path: '/resources' },
+      { number: '03', title: 'Gọi món & tạo đơn hàng', detail: 'Chọn sản phẩm từ thực đơn và gắn đơn hàng trực tiếp vào bàn phục vụ.', path: '/orders' },
+      { number: '04', title: 'Thu tiền & giải phóng bàn', detail: 'Ghi nhận thanh toán Tiền mặt, Chuyển khoản hoặc Thẻ để hoàn tất đơn.', path: '/orders' },
+    ],
+    ctaLabel: 'Bắt đầu bán hàng',
+    ctaPath: '/orders',
+  };
+}
+
+export function WorkspaceOverlays({
   overlay,
   query,
   navigation,
+  roles,
+  resourceType,
   onQueryChange,
   onClose,
   onNavigate,
 }: Readonly<{
-  overlay: 'search' | 'notifications' | 'help' | null;
+  overlay: 'search' | 'help' | null;
   query: string;
   navigation: ReturnType<typeof buildNavigation>;
+  roles: string[];
+  resourceType: ResourceType | undefined;
   onQueryChange: (value: string) => void;
   onClose: () => void;
   onNavigate: (path: string) => void;
 }>) {
   if (overlay === 'search') {
     const matches = navigation.filter((item) => item.label.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi')));
-    return <Modal title="Bạn muốn đi đến đâu?" description="Tìm màn hình. Phím tắt Ctrl + K." onClose={onClose}>
-      <SearchInput value={query} onChange={onQueryChange} placeholder="Nhập tên màn hình…" />
+    return <Modal title="Bạn muốn đi đến đâu?" description="Tìm màn hình. Phím tắt Ctrl + K." instant onClose={onClose}>
+      <SearchInput value={query} onChange={onQueryChange} placeholder="Nhập tên màn hình…" autoFocus />
       <div className="command-results">{matches.map((item) => <button key={item.path} onClick={() => onNavigate(item.path)}><item.icon size={18} /><span>{item.label}</span><ArrowUpRight size={15} /></button>)}</div>
       <p className="muted text-xs mt-4 inline"><Command size={13} /> Chọn kết quả để mở màn hình tương ứng.</p>
     </Modal>;
   }
-  if (overlay === 'notifications') {
-    return <Modal title="Nhật ký hoạt động" description="Chưa kết nối nhật ký hoạt động với máy chủ." onClose={onClose}><p className="muted">Tính năng đang được hoàn thiện.</p></Modal>;
-  }
   if (overlay === 'help') {
-    const steps = [
-      ['01', 'Chọn chi nhánh', 'Dữ liệu vận hành thay đổi theo chi nhánh ở thanh trên.'],
-      ['02', 'Kiểm tra bàn và phòng', 'Xem tài nguyên của chi nhánh trong Bàn & phòng.'],
-      ['03', 'Quản lý danh mục', 'Thêm và cập nhật sản phẩm, dịch vụ của doanh nghiệp.'],
-      ['04', 'Theo dõi kinh doanh', 'Xem các chỉ số hiện có trong Tổng quan.'],
-    ];
-    return <Modal title="Chào mừng đến MIMP" description="Khám phá quy trình quản lý trong vài bước." onClose={onClose}>
-      <div className="help-steps">{steps.map(([n, title, detail]) => <div key={n}><span>{n}</span><div><h3>{title}</h3><p>{detail}</p></div></div>)}</div>
-      <div className="info-note"><CircleHelp size={19} /><p>Một số chức năng vận hành đang được kết nối với máy chủ. Quyền truy cập do backend kiểm tra.</p></div>
-      <button className="button button-primary w-full mt-5" onClick={() => onNavigate('/resources')}>Bắt đầu với bàn & phòng <ArrowUpRight size={17} /></button>
+    const guide = buildQuickGuide(roles, resourceType);
+    return <Modal title="Hướng dẫn nhanh" description="Quy trình thao tác theo ngành và vai trò hiện tại của bạn. Chọn một bước để đi tới ngay." onClose={onClose}>
+      <div className="help-steps">
+        {guide.steps.map((step) => {
+          const targetPath = step.path;
+          return targetPath
+            ? <button key={step.number} type="button" className="help-step-item help-step-button" onClick={() => onNavigate(targetPath)}>
+                <span className="help-step-num">{step.number}</span>
+                <div className="help-step-body"><h3>{step.title}</h3><p>{step.detail}</p></div>
+                <ArrowUpRight size={16} className="help-step-arrow" aria-hidden="true" />
+              </button>
+            : <div key={step.number} className="help-step-item">
+                <span className="help-step-num">{step.number}</span>
+                <div className="help-step-body"><h3>{step.title}</h3><p>{step.detail}</p></div>
+              </div>;
+        })}
+      </div>
+      <div className="info-note"><Command size={17} /><p>Mẹo: nhấn <kbd>Ctrl + K</kbd> để tìm nhanh bất kỳ màn hình nào. Danh sách tính năng tự điều chỉnh theo vai trò và chi nhánh đang chọn.</p></div>
+      <button type="button" className="button button-primary w-full mt-5" onClick={() => onNavigate(guide.ctaPath)}>{guide.ctaLabel} <ArrowUpRight size={17} /></button>
     </Modal>;
   }
   return null;
 }
 
+function NotificationBell({
+  open,
+  onToggle,
+  onClose,
+}: Readonly<{
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}>) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (anchorRef.current && event.target instanceof Node && !anchorRef.current.contains(event.target)) {
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [open, onClose]);
+
+  return (
+    <div className="notification-anchor" ref={anchorRef}>
+      <button type="button" className="icon-button notification-button" aria-label="Nhật ký hoạt động" aria-expanded={open} onClick={onToggle}>
+        <Bell size={20} />
+      </button>
+      {open && (
+        <section className="notification-popover" aria-label="Nhật ký hoạt động">
+          <div className="notification-popover-head">
+            <strong>Nhật ký hoạt động</strong>
+            <span className="notification-tag">Sắp phát triển</span>
+            <button type="button" className="icon-button" aria-label="Đóng thông báo" onClick={onClose}><X size={15} /></button>
+          </div>
+          <p>Lịch sử mở phiên, thanh toán và thay đổi vận hành theo chi nhánh đang nằm trong kế hoạch phát triển.</p>
+        </section>
+      )}
+    </div>
+  );
+}
+
 export function WorkspaceLayout() {
   const navigationGuard = useNavigationGuard();
   const { session, logout, selectBranch, branchNotice, reconcileProfile } = useAuth();
-  const profile = useQuery({ queryKey: ['profile', session?.tenantId, session?.username], queryFn: getProfile, enabled: !!session, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: 'always' });
+  const tenantId = session?.tenantId ?? '';
+  const profile = useQuery({ queryKey: ['profile', tenantId, session?.username], queryFn: getProfile, enabled: !!session, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: 'always' });
   const roles = profile.data?.roles ?? [];
   const roleLabel = resolveRoleLabel(roles, profile.isError, profile.isSuccess);
   const canViewTenant = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_SYSTEM_ADMIN'].includes(role));
   const canViewBranches = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role));
-  const tenant = useQuery({ queryKey: ['tenant', session?.tenantId], queryFn: () => getTenant(session!.tenantId), enabled: !!session && canViewTenant });
-  const branches = useQuery({ queryKey: ['branches', session?.tenantId], queryFn: getBranches, enabled: !!session && canViewBranches });
-  const myBranches = useQuery({ queryKey: ['my-branches', session?.tenantId, session?.username, session?.branchIds.join(',')], queryFn: getMyBranches, enabled: !!session, retry: false });
-  const resourceType = useQuery({ queryKey: ['allowed-resource-type', session?.tenantId], queryFn: getAllowedResourceType, enabled: !!session });
+  const tenant = useQuery({ queryKey: ['tenant', tenantId], queryFn: () => getTenant(tenantId), enabled: !!tenantId && canViewTenant });
+  const branches = useQuery({ queryKey: ['branches', tenantId], queryFn: getBranches, enabled: !!session && canViewBranches });
+  const myBranches = useQuery({ queryKey: ['my-branches', tenantId, session?.username, session?.branchIds.join(',')], queryFn: getMyBranches, enabled: !!session, retry: false });
+  const resourceType = useQuery({ queryKey: ['allowed-resource-type', tenantId], queryFn: getAllowedResourceType, enabled: !!session });
   const navigation = buildNavigation(roles, resourceType.data);
   const loadingTenant = profile.isPending || (canViewTenant && tenant.isPending);
   const loadingBranches = profile.isPending || myBranches.isPending;
@@ -199,17 +323,22 @@ export function WorkspaceLayout() {
   const [createBranchOpen, setCreateBranchOpen] = useState(false);
   const [manageBranchOpen, setManageBranchOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
-  const [overlay, setOverlay] = useState<'search' | 'notifications' | 'help' | null>(null);
+  const [overlay, setOverlay] = useState<'search' | 'help' | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const navigate = useNavigate(); const location = useLocation(); const main = useRef<HTMLElement>(null);
-  useEffect(() => { setMobileOpen(false); main.current?.scrollTo({ top: 0 }); window.scrollTo({ top: 0 }); }, [location.pathname, session?.activeBranchId]);
+  useEffect(() => { setMobileOpen(false); setNotificationsOpen(false); main.current?.scrollTo({ top: 0 }); window.scrollTo({ top: 0 }); }, [location.pathname, session?.activeBranchId]);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setNotificationsOpen(false);
         setOverlay((current) => current === 'search' ? null : 'search');
       }
-      if (event.key === 'Escape') setMobileOpen(false);
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        setNotificationsOpen(false);
+      }
     };
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
@@ -236,8 +365,7 @@ export function WorkspaceLayout() {
       </div>
       <nav aria-label="Điều hướng chính" className="main-nav">{navigation.map(({ path, label, icon: Icon, group }) => <div key={path}>{group && <div className="nav-group">{group}</div>}<NavLink to={path} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Icon size={19} strokeWidth={1.8} /><span>{label}</span></NavLink></div>)}</nav>
       <div className="sidebar-bottom">
-        <div className="help-card"><span className="help-card-icon"><BookOpen size={21} /></span><strong>Một nơi. Mọi hoạt động.</strong><p>Bắt đầu làm quen với không gian quản lý của bạn.</p><button onClick={() => setOverlay('help')}>Hướng dẫn nhanh <ArrowUpRight size={15} /></button></div>
-        <div className="sidebar-user"><span className="avatar">{initials}</span><div><strong>{session?.fullName}</strong><small>{roleLabel}</small><button onClick={() => setChangePasswordOpen(true)}>Đổi mật khẩu</button></div><button className="icon-button" title="Đăng xuất" aria-label="Đăng xuất" onClick={() => navigationGuard.request(logout)}><LogOut size={17} /></button></div>
+        <div className="sidebar-user"><span className="avatar">{initials}</span><div><strong>{session?.fullName}</strong><small>{roleLabel}</small><button type="button" className="sidebar-user-action" onClick={() => setChangePasswordOpen(true)}>Đổi mật khẩu</button></div><button type="button" className="icon-button" title="Đăng xuất" aria-label="Đăng xuất" onClick={() => navigationGuard.request(logout)}><LogOut size={17} /></button></div>
       </div>
     </aside>
     <div className="workspace-right">
@@ -257,11 +385,21 @@ export function WorkspaceLayout() {
             onManageBranches={() => setManageBranchOpen(true)}
           />
         </div>
-        <div className="topbar-actions"><button className="global-search" onClick={() => setOverlay('search')}><Search size={17} /><span>Tìm kiếm nhanh</span><kbd>Ctrl K</kbd></button><span className="topbar-divider" /><button className="icon-button" aria-label="Trợ giúp" onClick={() => setOverlay('help')}><CircleHelp size={20} /></button><button className="icon-button notification-button" aria-label="Nhật ký hoạt động" onClick={() => setOverlay('notifications')}><Bell size={20} /></button><span className="avatar avatar-small">{initials}</span></div>
+        <div className="topbar-actions">
+          <button type="button" className="global-search" onClick={() => { setNotificationsOpen(false); setOverlay('search'); }}><Search size={17} /><span>Tìm kiếm nhanh</span><kbd>Ctrl K</kbd></button>
+          <span className="topbar-divider" />
+          <button type="button" className="icon-button" aria-label="Trợ giúp" onClick={() => { setNotificationsOpen(false); setOverlay('help'); }}><CircleHelp size={20} /></button>
+          <NotificationBell
+            open={notificationsOpen}
+            onToggle={() => setNotificationsOpen((open) => !open)}
+            onClose={() => setNotificationsOpen(false)}
+          />
+          <span className="avatar avatar-small">{initials}</span>
+        </div>
       </header>
       <BranchAlerts hasBranchError={myBranches.isError || branches.isError} hasTenantError={tenant.isError} industryType={tenant.data?.industryType} />
       {roles.includes('ROLE_BUSINESS_OWNER') && branches.isSuccess && branches.data.length === 0 && (
-        <section className="overview-banner" style={{ margin: '12px 28px 0' }} aria-label="Khởi tạo chi nhánh đầu tiên">
+        <section className="overview-banner workspace-banner" aria-label="Khởi tạo chi nhánh đầu tiên">
           <p>
             <strong>Chào mừng chủ doanh nghiệp!</strong>
             <span>Doanh nghiệp chưa có chi nhánh nào. Tạo chi nhánh đầu tiên để bắt đầu quản lý bàn/phòng, thực đơn và nhân sự.</span>
@@ -276,7 +414,7 @@ export function WorkspaceLayout() {
     {createBranchOpen && <CreateBranchDialog onClose={() => setCreateBranchOpen(false)} />}
     {changePasswordOpen && <ChangePasswordDialog onClose={() => setChangePasswordOpen(false)} />}
     {manageBranchOpen && <ManageBranchesDialog branches={branches.data ?? []} onClose={() => setManageBranchOpen(false)} onAdd={() => { setManageBranchOpen(false); setCreateBranchOpen(true); }} onSelect={id => navigationGuard.request(() => { selectBranch(id); setManageBranchOpen(false); })} />}
-    <WorkspaceOverlays overlay={overlay} query={query} navigation={navigation} onQueryChange={setQuery} onClose={() => setOverlay(null)} onNavigate={go} />
+    <WorkspaceOverlays overlay={overlay} query={query} navigation={navigation} roles={roles} resourceType={resourceType.data} onQueryChange={setQuery} onClose={() => setOverlay(null)} onNavigate={go} />
     {mobileOpen && <button className="sidebar-close icon-button" aria-label="Đóng thanh điều hướng" onClick={() => setMobileOpen(false)}><X /></button>}
   </div>;
 }

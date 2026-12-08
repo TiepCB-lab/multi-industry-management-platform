@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Activity, Building2, LayoutDashboard, LogOut, Menu, ShieldCheck, Users } from 'lucide-react';
+import { Activity, Building2, LayoutDashboard, LogOut, Menu, ShieldCheck, Users, X } from 'lucide-react';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { ChangePasswordDialog } from '@/modules/auth/ChangePasswordDialog';
 
@@ -18,6 +18,14 @@ export function AdminLayout() {
   const [showPassword, setShowPassword] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const current = adminNavigation.find((item) => location.pathname.startsWith(item.path));
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="workspace">
@@ -48,7 +56,7 @@ export function AdminLayout() {
             <div>
               <strong>{session?.fullName}</strong>
               <small>Quản trị nền tảng</small>
-              <button type="button" onClick={() => setShowPassword(true)}>Đổi mật khẩu</button>
+              <button type="button" className="sidebar-user-action" onClick={() => setShowPassword(true)}>Đổi mật khẩu</button>
             </div>
             <button type="button" className="icon-button" aria-label="Đăng xuất" onClick={() => void logout()}>
               <LogOut size={17} />
@@ -78,6 +86,7 @@ export function AdminLayout() {
         </footer>
       </div>
       {showPassword && <ChangePasswordDialog onClose={() => setShowPassword(false)} />}
+      {menuOpen && <button type="button" className="sidebar-close icon-button" aria-label="Đóng thanh điều hướng" onClick={() => setMenuOpen(false)}><X /></button>}
     </div>
   );
 }

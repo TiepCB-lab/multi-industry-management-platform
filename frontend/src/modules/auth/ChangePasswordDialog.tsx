@@ -3,15 +3,20 @@ import { apiClient } from '@/shared/api/apiClient';
 import { Button, Modal } from '@/shared/components/ui';
 import { endSession } from './session';
 
+function readFormText(data: FormData, key: string): string {
+  const value = data.get(key);
+  return typeof value === 'string' ? value : '';
+}
+
 export function ChangePasswordDialog({ onClose }: Readonly<{ onClose: () => void }>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const currentPassword = String(data.get('currentPassword') ?? '');
-    const newPassword = String(data.get('newPassword') ?? '');
-    if (newPassword !== data.get('confirmPassword')) { setError('Mật khẩu xác nhận chưa khớp.'); return; }
+    const currentPassword = readFormText(data, 'currentPassword');
+    const newPassword = readFormText(data, 'newPassword');
+    if (newPassword !== readFormText(data, 'confirmPassword')) { setError('Mật khẩu xác nhận chưa khớp.'); return; }
     setBusy(true); setError('');
     try { await apiClient.put('/auth/password', { currentPassword, newPassword }); endSession(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Không thể đổi mật khẩu.'); setBusy(false); }

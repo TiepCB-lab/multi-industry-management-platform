@@ -50,3 +50,44 @@ test('workspace uses the current tenant and granted branch names, never demo ide
     assert.match(roleHtml, role === 'ROLE_BRANCH_MANAGER' ? /Quản lý chi nhánh/ : /Nhân viên/);
   }
 });
+
+test('quick guide adapts to industry and role, links steps directly, and removes outdated server note', async () => {
+  const { createServer } = await import('vite');
+  if (!server) server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const layout = await server.ssrLoadModule('/src/app/WorkspaceLayout.tsx');
+
+  const karaokeOwner = layout.buildQuickGuide(['ROLE_BUSINESS_OWNER'], 'ROOM_KARAOKE');
+  assert.equal(karaokeOwner.ctaPath, '/resources');
+  assert.match(karaokeOwner.ctaLabel, /phòng/i);
+  assert.ok(karaokeOwner.steps.some(s => s.path === '/settings'));
+  assert.ok(karaokeOwner.steps.some(s => s.path === '/sessions'));
+  assert.ok(karaokeOwner.steps.some(s => s.path === '/reports'));
+
+  const billiardsManager = layout.buildQuickGuide(['ROLE_BRANCH_MANAGER'], 'TABLE_BILLIARDS');
+  assert.match(billiardsManager.ctaLabel, /bàn/i);
+  assert.ok(billiardsManager.steps.some(s => s.path === '/catalog'));
+  assert.ok(!billiardsManager.steps.some(s => s.path === '/settings'));
+
+  const karaokeCashier = layout.buildQuickGuide(['ROLE_CASHIER'], 'ROOM_KARAOKE');
+  assert.equal(karaokeCashier.ctaPath, '/sessions');
+  assert.ok(!karaokeCashier.steps.some(s => s.path === '/settings' || s.path === '/reports'));
+
+  const fnbStaff = layout.buildQuickGuide(['ROLE_STAFF'], 'TABLE_FNB');
+  assert.equal(fnbStaff.ctaPath, '/orders');
+  assert.ok(!fnbStaff.steps.some(s => s.path === '/sessions'));
+
+  const helpHtml = renderToStaticMarkup(React.createElement(layout.WorkspaceOverlays, {
+    overlay: 'help',
+    query: '',
+    navigation: [],
+    roles: ['ROLE_BUSINESS_OWNER'],
+    resourceType: 'ROOM_KARAOKE',
+    onQueryChange: () => {},
+    onClose: () => {},
+    onNavigate: () => {},
+  }));
+  assert.match(helpHtml, /Mở quản lý phòng/);
+  assert.match(helpHtml, /Ctrl \+ K/);
+  assert.match(helpHtml, /help-step-button/);
+  assert.doesNotMatch(helpHtml, /đang được kết nối với máy chủ/);
+});
