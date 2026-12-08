@@ -85,19 +85,15 @@ function buildNavigation(roles: string[], resourceType: ResourceType | undefined
     });
 }
 
-function BranchContextBar({
+function BranchHeaderControls({
   loadingBranches,
   branchIds,
   activeBranchId,
   myBranches,
   branchesData,
   isOwner,
-  hasBranchError,
-  hasTenantError,
-  industryType,
   onSelectBranch,
   onManageBranches,
-  onCreateBranch,
 }: Readonly<{
   loadingBranches: boolean;
   branchIds: string[];
@@ -105,33 +101,37 @@ function BranchContextBar({
   myBranches: Array<Pick<Branch, 'id' | 'name'>> | undefined;
   branchesData: Branch[] | undefined;
   isOwner: boolean;
+  onSelectBranch: (id: string) => void;
+  onManageBranches: () => void;
+}>) {
+  const showPlaceholder = loadingBranches && branchIds.length > 0;
+  return <div className="topbar-branch-group">
+    <div className="branch-picker">
+      {showPlaceholder
+        ? <output className="identity-placeholder identity-placeholder-branch" aria-label="Đang tải chi nhánh" />
+        : <select aria-label="Chi nhánh được cấp quyền" value={activeBranchId ?? ''} onChange={(event) => onSelectBranch(event.target.value)} disabled={!branchIds.length}>
+            {!branchIds.length && <option value="">Chưa được cấp chi nhánh</option>}
+            {branchIds.map(id => <option key={id} value={id}>{myBranches?.find(branch => branch.id === id)?.name ?? 'Không tải được tên chi nhánh'}</option>)}
+          </select>}
+    </div>
+    {isOwner && <button className="button button-secondary button-sm" disabled={!branchesData} onClick={onManageBranches}>Quản lý chi nhánh</button>}
+  </div>;
+}
+
+function BranchAlerts({
+  hasBranchError,
+  hasTenantError,
+  industryType,
+}: Readonly<{
   hasBranchError: boolean;
   hasTenantError: boolean;
   industryType: string | undefined;
-  onSelectBranch: (id: string) => void;
-  onManageBranches: () => void;
-  onCreateBranch: () => void;
 }>) {
-  const showPlaceholder = loadingBranches && branchIds.length > 0;
-  return <div className="contextbar">
-    <div className="branch-current">
-      <span className="branch-current-label">CHI NHÁNH ĐANG LÀM VIỆC</span>
-      <div className="branch-picker">
-        {showPlaceholder
-          ? <output className="identity-placeholder identity-placeholder-branch" aria-label="Đang tải chi nhánh" />
-          : <select aria-label="Chi nhánh được cấp quyền" value={activeBranchId ?? ''} onChange={(event) => onSelectBranch(event.target.value)} disabled={!branchIds.length}>
-              {!branchIds.length && <option value="">Chưa được cấp chi nhánh</option>}
-              {branchIds.map(id => <option key={id} value={id}>{myBranches?.find(branch => branch.id === id)?.name ?? 'Không tải được tên chi nhánh'}</option>)}
-            </select>}
-      </div>
-    </div>
-    {isOwner && <div className="branch-actions">
-      <button className="button button-secondary button-sm" disabled={!branchesData} onClick={onManageBranches}>Quản lý chi nhánh</button>
-      <button className="button button-primary button-sm" onClick={onCreateBranch}>+ Thêm chi nhánh</button>
-    </div>}
-    {hasBranchError && <span role="alert">Không tải được tên chi nhánh.</span>}
-    {hasTenantError && <span role="alert">Không tải được tên doanh nghiệp.</span>}
-    {industryType === 'ENTERTAINMENT' && <span role="alert">Ngành doanh nghiệp chưa được phân loại. Vui lòng liên hệ quản trị để xác định bi-a hoặc karaoke.</span>}
+  if (!hasBranchError && !hasTenantError && industryType !== 'ENTERTAINMENT') return null;
+  return <div className="branch-notice" role="alert">
+    {hasBranchError && <span>Không tải được tên chi nhánh. </span>}
+    {hasTenantError && <span>Không tải được tên doanh nghiệp. </span>}
+    {industryType === 'ENTERTAINMENT' && <span>Ngành doanh nghiệp chưa được phân loại. Vui lòng liên hệ quản trị để xác định bi-a hoặc karaoke.</span>}
   </div>;
 }
 
@@ -241,21 +241,25 @@ export function WorkspaceLayout() {
       </div>
     </aside>
     <div className="workspace-right">
-      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Mở menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={21} /></button><span className="topbar-section">Không gian làm việc</span><span className="breadcrumb-slash">/</span><strong>{current?.label}</strong></div><div className="topbar-actions"><button className="global-search" onClick={() => setOverlay('search')}><Search size={17} /><span>Tìm kiếm nhanh</span><kbd>Ctrl K</kbd></button><span className="topbar-divider" /><button className="icon-button" aria-label="Trợ giúp" onClick={() => setOverlay('help')}><CircleHelp size={20} /></button><button className="icon-button notification-button" aria-label="Nhật ký hoạt động" onClick={() => setOverlay('notifications')}><Bell size={20} /></button><span className="avatar avatar-small">{initials}</span></div></header>
-      <BranchContextBar
-        loadingBranches={loadingBranches}
-        branchIds={session?.branchIds ?? []}
-        activeBranchId={session?.activeBranchId ?? null}
-        myBranches={myBranches.data}
-        branchesData={branches.data}
-        isOwner={roles.includes('ROLE_BUSINESS_OWNER')}
-        hasBranchError={myBranches.isError || branches.isError}
-        hasTenantError={tenant.isError}
-        industryType={tenant.data?.industryType}
-        onSelectBranch={id => navigationGuard.request(() => selectBranch(id))}
-        onManageBranches={() => setManageBranchOpen(true)}
-        onCreateBranch={() => setCreateBranchOpen(true)}
-      />
+      <header className="topbar">
+        <div className="topbar-left">
+          <button className="icon-button mobile-menu" aria-label="Mở menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={21} /></button>
+          <strong>{current?.label}</strong>
+          <span className="topbar-divider topbar-branch-divider" />
+          <BranchHeaderControls
+            loadingBranches={loadingBranches}
+            branchIds={session?.branchIds ?? []}
+            activeBranchId={session?.activeBranchId ?? null}
+            myBranches={myBranches.data}
+            branchesData={branches.data}
+            isOwner={roles.includes('ROLE_BUSINESS_OWNER')}
+            onSelectBranch={id => navigationGuard.request(() => selectBranch(id))}
+            onManageBranches={() => setManageBranchOpen(true)}
+          />
+        </div>
+        <div className="topbar-actions"><button className="global-search" onClick={() => setOverlay('search')}><Search size={17} /><span>Tìm kiếm nhanh</span><kbd>Ctrl K</kbd></button><span className="topbar-divider" /><button className="icon-button" aria-label="Trợ giúp" onClick={() => setOverlay('help')}><CircleHelp size={20} /></button><button className="icon-button notification-button" aria-label="Nhật ký hoạt động" onClick={() => setOverlay('notifications')}><Bell size={20} /></button><span className="avatar avatar-small">{initials}</span></div>
+      </header>
+      <BranchAlerts hasBranchError={myBranches.isError || branches.isError} hasTenantError={tenant.isError} industryType={tenant.data?.industryType} />
       {branchNotice && <div className="branch-notice" role="alert">Chi nhánh đang chọn không còn khả dụng. Đã chuyển sang chi nhánh còn quyền nếu có.</div>}
       <main ref={main} id="main-content" className="main-content" key={`${session?.tenantId}:${session?.activeBranchId}`}><Outlet /></main>
       <footer className="workspace-footer"><span>MIMP Workspace <span>© {new Date().getFullYear()}</span></span><span>Được thiết kế cho một ngày làm việc nhẹ nhàng hơn.</span></footer>

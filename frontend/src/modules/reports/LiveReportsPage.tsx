@@ -1,12 +1,95 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { getProfile } from '@/shared/api/managementApi';
 import { getAllowedResourceType } from '@/modules/resources/resourcesApi';
 import { Button, PageHeader, StatCard } from '@/shared/components/ui';
-import { Wallet, ReceiptText, CircleX, Calculator } from 'lucide-react';
+import { Wallet, ReceiptText, CircleX, Calculator, Calendar } from 'lucide-react';
 import { reportsApi } from './reportsApi';
 import { BarChartPanel, BranchChart, dateRange, DonutChart, formatDate, formatMoney, formatNumber, Freshness, RevenueBreakdownNotice, RevenueChart, sumRevenue } from './analyticsUi';
+
+const DISPLAY_DATE_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+
+export function parseDisplayDate(text: string): string | null {
+  const match = DISPLAY_DATE_RE.exec(text.trim());
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return null;
+  }
+  return `${match[3]}-${match[2]}-${match[1]}`;
+}
+
+function openNativeDatePicker(input: HTMLInputElement | null) {
+  if (!input) return;
+  try {
+    input.showPicker?.();
+  } catch {
+    input.focus();
+  }
+}
+
+function DateInput({
+  label,
+  value,
+  onChange,
+}: Readonly<{
+  label: string;
+  value: string;
+  onChange: (nextIsoDate: string) => void;
+}>) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const displayValue = draft ?? formatDate(value);
+
+  function handleTextChange(raw: string) {
+    setDraft(raw);
+    const parsed = parseDisplayDate(raw);
+    if (parsed) {
+      onChange(parsed);
+      setDraft(null);
+    }
+  }
+
+  return (
+    <div className="date-field">
+      <input
+        type="text"
+        inputMode="numeric"
+        className="input"
+        aria-label={label}
+        placeholder="dd/mm/yyyy"
+        maxLength={10}
+        value={displayValue}
+        onChange={e => handleTextChange(e.target.value)}
+        onBlur={() => setDraft(null)}
+      />
+      <input
+        ref={pickerRef}
+        type="date"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="date-field-native"
+        value={value}
+        onChange={e => {
+          setDraft(null);
+          if (e.target.value) onChange(e.target.value);
+        }}
+      />
+      <button
+        type="button"
+        className="date-picker-btn"
+        aria-label={`Chọn lịch ${label}`}
+        onClick={() => openNativeDatePicker(pickerRef.current)}
+      >
+        <Calendar size={16} />
+      </button>
+    </div>
+  );
+}
 
 type Tab = 'revenue' | 'products' | 'resources' | 'branches';
 const tabs: { id: Tab; label: string }[] = [{ id: 'revenue', label: 'Doanh thu' }, { id: 'products', label: 'Sản phẩm' }, { id: 'resources', label: 'Bàn / phòng' }, { id: 'branches', label: 'So sánh chi nhánh' }];
@@ -33,7 +116,7 @@ export function LiveReportsPage() {
     {profile.isSuccess && !allowed && <p className="panel p-6">Báo cáo dành cho chủ doanh nghiệp và quản lý chi nhánh.</p>}
     {allowed && !branch && <p className="panel p-6">Chọn chi nhánh để xem báo cáo.</p>}
     {allowed && branch && <>
-      <section className="panel p-6 stack"><Freshness enabled={allowed} tenantId={session?.tenantId} /><div className="flex flex-wrap gap-2" aria-label="Khoảng thời gian nhanh">{([{ id: 'today', label: 'Hôm nay' }, { id: '7', label: '7 ngày' }, { id: '30', label: '30 ngày' }, { id: 'month', label: 'Tháng này' }] as const).map(item => { const selected = dateRange(item.id); const active = selected.start === range.start && selected.end === range.end; return <Button key={item.id} variant={active ? 'primary' : 'secondary'} aria-pressed={active} size="sm" onClick={() => setRange(selected)}>{item.label}</Button>; })}</div><div className="flex flex-wrap gap-3"><label className="field"><span className="label">Từ ngày</span><input type="date" className="input" value={range.start} onChange={e => setRange({ ...range, start: e.target.value })} /></label><label className="field"><span className="label">Đến ngày</span><input type="date" className="input" value={range.end} onChange={e => setRange({ ...range, end: e.target.value })} /></label></div>{!valid && <p role="alert">Chọn khoảng ngày hợp lệ.</p>}</section>
+      <section className="panel p-6 stack"><Freshness enabled={allowed} tenantId={session?.tenantId} /><div className="flex flex-wrap gap-2" aria-label="Khoảng thời gian nhanh">{([{ id: 'today', label: 'Hôm nay' }, { id: '7', label: '7 ngày' }, { id: '30', label: '30 ngày' }, { id: 'month', label: 'Tháng này' }] as const).map(item => { const selected = dateRange(item.id); const active = selected.start === range.start && selected.end === range.end; return <Button key={item.id} variant={active ? 'primary' : 'secondary'} aria-pressed={active} size="sm" onClick={() => setRange(selected)}>{item.label}</Button>; })}</div><div className="flex flex-wrap gap-3"><label className="field"><span className="label">Từ ngày</span><DateInput label="Từ ngày" value={range.start} onChange={start => setRange({ ...range, start })} /></label><label className="field"><span className="label">Đến ngày</span><DateInput label="Đến ngày" value={range.end} onChange={end => setRange({ ...range, end })} /></label></div>{!valid && <p role="alert">Chọn khoảng ngày hợp lệ.</p>}</section>
       {valid && <>
         {revenue.isPending && <p>Đang tải tổng quan báo cáo…</p>}
         {revenue.isError && <p className="panel p-6" role="alert">Không tải được doanh thu. <Button variant="secondary" size="sm" onClick={() => void revenue.refetch()}>Thử lại</Button></p>}

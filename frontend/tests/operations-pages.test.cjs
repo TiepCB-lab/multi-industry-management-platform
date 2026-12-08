@@ -8,9 +8,10 @@ after(async () => { if (server) await server.close(); delete global.localStorage
 test('sessions and settlement show server state and respect visible role controls', async () => {
   const { createServer } = await import('vite');
   server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
-  const [{ SessionsPage }, { OrderSettlement }, { AuthProvider }, { QueryClient, QueryClientProvider }, { MemoryRouter }] = await Promise.all([
+  const [{ SessionsPage }, { OrderSettlement }, { OrderReceiptModal }, { AuthProvider }, { QueryClient, QueryClientProvider }, { MemoryRouter }] = await Promise.all([
     server.ssrLoadModule('/src/modules/sessions/SessionsPage.tsx'),
     server.ssrLoadModule('/src/modules/orders/OrderSettlement.tsx'),
+    server.ssrLoadModule('/src/modules/orders/OrderReceiptModal.tsx'),
     server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),
     import('@tanstack/react-query'), import('react-router-dom'),
   ]);
@@ -35,9 +36,41 @@ test('sessions and settlement show server state and respect visible role control
   assert.match(karaokeHtml, /Phòng thật/);
   assert.match(karaokeHtml, /Chuyển phòng/);
   const order = { id: 'o1', orderNumber: 'ORD-1', totalAmount: 10000.17, payableAmount: 10001, roundingAdjustment: 0.83, status: 'PENDING_PAYMENT', sessionId: null };
-  const settlement = () => render(React.createElement(OrderSettlement, { order, tenantId: 'tenant-a', branchId: 'branch-a', username: 'test' }));
+  const settlement = (target = order) => render(React.createElement(OrderSettlement, { order: target, tenantId: 'tenant-a', branchId: 'branch-a', username: 'test' }));
   assert.doesNotMatch(settlement(), />Thanh toán</);
+  assert.match(settlement(), /Phiếu tạm tính/);
   client.setQueryData(['profile', 'tenant-a', 'test'], { roles: ['ROLE_CASHIER'] });
   assert.match(settlement(), />Thanh toán</);
   assert.doesNotMatch(settlement(), />Hủy đơn</);
+  assert.match(settlement({ ...order, status: 'COMPLETED' }), /Xuất hóa đơn/);
+  assert.doesNotMatch(settlement({ ...order, status: 'OPEN' }), /Xuất hóa đơn|Phiếu tạm tính/);
+  client.setQueryData(['order-receipt', 'o1'], {
+    receiptNumber: 'HD-ORD-1',
+    receiptType: 'OFFICIAL',
+    issuedAt: '2026-12-07T10:00:00Z',
+    orderId: 'o1',
+    orderNumber: 'ORD-1',
+    orderStatus: 'COMPLETED',
+    businessName: 'CLB Bi-a',
+    branchName: 'Chi nhánh 1',
+    resourceName: 'Bàn 02',
+    items: [{ id: 'i1', itemName: 'Cà phê', unitPrice: 25000, quantity: 2, totalPrice: 50000 }],
+    sessions: [{ sessionId: 's1', resourceId: 'r1', resourceName: 'Bàn 01', startTime: '2026-12-07T09:00:00Z', endTime: '2026-12-07T10:00:00Z', durationMinutes: 60, timeCharge: 60000 }],
+    subtotal: 50000,
+    timeCharge: 60000,
+    taxAmount: 0,
+    discountAmount: 0,
+    totalAmount: 110000,
+    payableAmount: 110000,
+    roundingAdjustment: 0,
+    payment: { paymentId: 'p1', paymentMethod: 'CASH', paymentStatus: 'SUCCESS', amountPaid: 110000, transactionReference: 'TXN-1', recordedAt: '2026-12-07T10:00:00Z', recordedBy: 'cashier' },
+    createdAt: '2026-12-07T09:00:00Z',
+    updatedAt: '2026-12-07T10:00:00Z',
+  });
+  const receiptModalHtml = render(React.createElement(OrderReceiptModal, { orderId: 'o1', orderNumber: 'ORD-1', onClose: () => {} }));
+  assert.match(receiptModalHtml, /HD-ORD-1/);
+  assert.match(receiptModalHtml, /HÓA ĐƠN THANH TOÁN/);
+  assert.match(receiptModalHtml, /TXN-1/);
+  assert.match(receiptModalHtml, /In \/ Lưu PDF/);
+  assert.doesNotMatch(receiptModalHtml, /Tải hóa đơn/);
 });
