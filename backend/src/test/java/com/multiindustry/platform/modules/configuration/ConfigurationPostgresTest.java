@@ -101,6 +101,46 @@ class ConfigurationPostgresTest {
         assertEquals(1, db.queryForObject("select count(*) from tenant_configurations where tenant_id=? and status='ACTIVE'", Integer.class, tenant));
     }
 
+    @Test
+    void deleteAndTogglePricingPolicyEnforcesScopeAndForeignKeys() throws Exception {
+        UUID tenant = UUID.randomUUID(), otherTenant = UUID.randomUUID(), branch = UUID.randomUUID();
+        UUID unusedPolicy = UUID.randomUUID(), usedPolicy = UUID.randomUUID(), resource = UUID.randomUUID();
+        db.update("insert into tenants(id,code,name,industry_type,status) values (?,?,?,?,?), (?,?,?,?,?)",
+                tenant, "T-" + tenant, "Owner Tenant", "ENTERTAINMENT_KARAOKE", "ACTIVE",
+                otherTenant, "T-" + otherTenant, "Other Tenant", "ENTERTAINMENT_KARAOKE", "ACTIVE");
+        db.update("insert into branches(id,tenant_id,code,name,is_active) values (?,?,?,?,true)", branch, tenant, "HQ", "HQ");
+        db.update("insert into pricing_policies(id,tenant_id,name,strategy_type,unit_duration_minutes,minimum_duration_minutes,rate_per_unit,rounding_mode,is_active) values (?,?,?,'TIME_BASED',60,0,80000,'PRORATED',true), (?,?,?,'TIME_BASED',60,0,120000,'PRORATED',true)",
+                unusedPolicy, tenant, "Unused", usedPolicy, tenant, "Used");
+        db.update("insert into operational_resources(id,tenant_id,branch_id,code,name,resource_type,capacity,status,version,pricing_policy_id) values (?,?,?,?,?,'ROOM_KARAOKE',6,'AVAILABLE',0,?)",
+                resource, tenant, branch, "R1", "Room 1", usedPolicy);
+
+        String owner = token(tenant, branch, "ROLE_BUSINESS_OWNER");
+        String manager = token(tenant, branch, "ROLE_BRANCH_MANAGER");
+        String otherOwner = token(otherTenant, UUID.randomUUID(), "ROLE_BUSINESS_OWNER");
+
+        mvc.perform(delete("/api/v1/pricing-policies/" + unusedPolicy).header("Authorization", manager)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/pricing-policies/" + unusedPolicy).header("Authorization", otherOwner)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/pricing-policies/" + unusedPolicy).header("Authorization", owner)).andExpect(status().isNoContent());
+        assertEquals(0, db.queryForObject("select count(*) from pricing_policies where id=?", Integer.class, unusedPolicy));
+
+        mvc.perform(delete("/api/v1/pricing-policies/" + usedPolicy).header("Authorization", owner))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Không thể xóa bảng giá đã được dùng trong phiên hoặc gắn với bàn/phòng. Bạn có thể ngừng hoạt động bảng giá này."));
+        assertEquals(1, db.queryForObject("select count(*) from pricing_policies where id=?", Integer.class, usedPolicy));
+
+        mvc.perform(patch("/api/v1/pricing-policies/" + usedPolicy + "/status").header("Authorization", manager)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/v1/pricing-policies/" + usedPolicy + "/status").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        mvc.perform(get("/api/v1/configurations/pricing-policies").header("Authorization", owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(patch("/api/v1/pricing-policies/" + usedPolicy + "/status").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+    }
+
     private int activate(String auth, String id, CountDownLatch ready, CountDownLatch go) throws Exception {
         ready.countDown();
         if (!go.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("timeout");
