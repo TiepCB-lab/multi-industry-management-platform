@@ -1,5 +1,6 @@
 package com.multiindustry.platform.modules.configuration.web;
 
+import com.multiindustry.platform.common.exception.IllegalStateTransitionException;
 import com.multiindustry.platform.common.exception.ResourceNotFoundException;
 import com.multiindustry.platform.common.security.TenantContextHolder;
 import com.multiindustry.platform.modules.configuration.domain.PricingPolicy;
@@ -15,9 +16,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -50,10 +55,43 @@ public class PricingPolicyController {
     @PreAuthorize("hasRole('BUSINESS_OWNER')")
     @Transactional
     public Policy update(@PathVariable UUID id, @Valid @RequestBody Input input) {
-        PricingPolicy policy = policies.findByIdAndTenantId(id, TenantContextHolder.getRequiredTenantId())
+        return save(findTimePolicy(id), input);
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    @Transactional
+    public Policy updateStatus(@PathVariable UUID id, @Valid @RequestBody StatusInput input) {
+        PricingPolicy policy = findTimePolicy(id);
+        policy.setActive(input.active());
+        policy.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        return Policy.from(policies.saveAndFlush(policy));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('BUSINESS_OWNER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void delete(@PathVariable UUID id) {
+        PricingPolicy policy = findTimePolicy(id);
+        try {
+            policies.delete(policy);
+            policies.flush();
+        } catch (DataIntegrityViolationException ex) {
+            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                if (cause instanceof SQLException sql && "23503".equals(sql.getSQLState())) {
+                    throw new IllegalStateTransitionException(
+                            "Không thể xóa bảng giá đã được dùng trong phiên hoặc gắn với bàn/phòng. Bạn có thể ngừng hoạt động bảng giá này.");
+                }
+            }
+            throw ex;
+        }
+    }
+
+    private PricingPolicy findTimePolicy(UUID id) {
+        return policies.findByIdAndTenantId(id, TenantContextHolder.getRequiredTenantId())
                 .filter(p -> p.getStrategyType() == PricingStrategyType.TIME_BASED)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bảng giá"));
-        return save(policy, input);
     }
 
     private Policy save(PricingPolicy policy, Input input) {
@@ -62,7 +100,7 @@ public class PricingPolicyController {
         policy.setMinimumDurationMinutes(input.minimumDurationMinutes());
         policy.setRatePerUnit(input.ratePerUnit());
         policy.setRoundingMode(input.roundingMode());
-        policy.setUpdatedAt(OffsetDateTime.now());
+        policy.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         return Policy.from(policies.saveAndFlush(policy));
     }
 
@@ -71,6 +109,8 @@ public class PricingPolicyController {
             @NotNull @Min(0) @Max(10080) Integer minimumDurationMinutes,
             @NotNull @DecimalMin("0") @Digits(integer = 13, fraction = 2) BigDecimal ratePerUnit,
             @NotNull RoundingModeType roundingMode) { }
+
+    public record StatusInput(@NotNull Boolean active) { }
 
     public record Policy(UUID id, String name, int unitDurationMinutes, int minimumDurationMinutes,
             BigDecimal ratePerUnit, RoundingModeType roundingMode, boolean active) {

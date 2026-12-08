@@ -55,7 +55,7 @@ export function SettingsPage() {
   const showForm = canView && active.isSuccess && industry.isSuccess;
 
   return <div className="stack">
-    <PageHeader eyebrow="QUẢN TRỊ DOANH NGHIỆP" title="Cấu hình vận hành" description="Chọn mẫu phù hợp cho doanh nghiệp." />
+    <PageHeader title="Cấu hình vận hành" description="Chọn mẫu phù hợp cho doanh nghiệp." />
     {profile.isPending && <output className="panel block p-6">Đang kiểm tra quyền…</output>}
     {profile.isError && <div role="alert" className="panel p-6">Không thể kiểm tra quyền: {profile.error.message} <Button variant="secondary" onClick={() => { void profile.refetch(); }}>Thử lại</Button></div>}
     {profile.isSuccess && !canView && <p className="panel p-6">Cấu hình chỉ dành cho chủ doanh nghiệp và quản lý chi nhánh.</p>}
