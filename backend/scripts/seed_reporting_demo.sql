@@ -1,15 +1,31 @@
--- V20__seed_one_year_reporting_demo.sql
--- Dữ liệu mẫu 3 doanh nghiệp hoạt động 1 năm (365 ngày) phục vụ kiểm thử Báo cáo & Phân tích:
--- 1. Chuỗi Ẩm Thực Đất Việt (F&B - 3 chi nhánh)       | owner_fnb / Password123!
--- 2. Hệ Thống Bi-a Victory (Bi-a - 3 chi nhánh)        | owner_billiards / Password123!
--- 3. Karaoke Ánh Sao (Karaoke - 2 chi nhánh)           | owner_karaoke / Password123!
+-- Optional sample data for isolated test/demo/local-dev databases only. Never run on production.
+BEGIN;
+DO $$
+BEGIN
+    IF current_database() !~ '(_test|_demo)$'
+       AND NOT (current_database() = 'mimp_db' AND current_setting('mimp.allow_local_dev_seed', true) = 'true') THEN
+        RAISE EXCEPTION 'Sample data requires a database name ending in _test or _demo (or local mimp_db with mimp.allow_local_dev_seed=true)';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM tenants WHERE is_system) THEN
+        RAISE EXCEPTION 'System tenant not found; run Flyway migrations V1-V22 before seeding';
+    END IF;
+    IF EXISTS (SELECT 1 FROM tenants WHERE id IN (
+        '33333333-0001-0000-0000-000000000001'::uuid,
+        '33333333-0002-0000-0000-000000000002'::uuid,
+        '33333333-0003-0000-0000-000000000003'::uuid,
+        '33333333-0004-0000-0000-000000000004'::uuid
+    )) THEN
+        RAISE EXCEPTION 'Reporting demo data already exists in this database';
+    END IF;
+END $$;
 
--- 1. TENANTS
+-- 1. TENANTS (3 doanh nghiệp đầy đủ 3 ngành + 1 doanh nghiệp chưa có Owner để test cấp Owner)
 INSERT INTO tenants (id, code, name, industry_type, status)
 VALUES
     ('33333333-0001-0000-0000-000000000001', 'HIGHLAND_PHO_DEMO', 'Chuỗi Ẩm Thực Đất Việt', 'FNB_RESTAURANT', 'ACTIVE'),
     ('33333333-0002-0000-0000-000000000002', 'BILLIARDS_CLUB_DEMO', 'Hệ Thống Bi-a Victory', 'ENTERTAINMENT_BILLIARDS', 'ACTIVE'),
-    ('33333333-0003-0000-0000-000000000003', 'KARAOKE_STAR_DEMO', 'Karaoke Ánh Sao', 'ENTERTAINMENT_KARAOKE', 'ACTIVE')
+    ('33333333-0003-0000-0000-000000000003', 'KARAOKE_STAR_DEMO', 'Karaoke Ánh Sao', 'ENTERTAINMENT_KARAOKE', 'ACTIVE'),
+    ('33333333-0004-0000-0000-000000000004', 'DEMO_NO_OWNER', 'Quán Mẫu Chờ Cấp Owner', 'FNB_RESTAURANT', 'ACTIVE')
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. BRANCHES (Doanh nghiệp 1: 3 CN, Doanh nghiệp 2: 3 CN, Doanh nghiệp 3: 2 CN)
@@ -27,27 +43,47 @@ VALUES
     ('33333333-0003-000b-0002-000000000002', '33333333-0003-0000-0000-000000000003', 'CN-DN2', 'Ánh Sao Sơn Trà', '142 Võ Nguyên Giáp, Sơn Trà, Đà Nẵng', '0933000302', TRUE)
 ON CONFLICT (id) DO NOTHING;
 
--- 3. USERS (Mật khẩu mặc định: Password123!)
-INSERT INTO users (id, tenant_id, username, password_hash, full_name, email, status)
+-- 3. USERS (Mật khẩu mặc định cho toàn bộ tài khoản mẫu: Password123!)
+-- 3a. System Admin mẫu trên System Tenant (bỏ qua nếu username sysadmin đã tồn tại)
+INSERT INTO users (id, tenant_id, username, password_hash, full_name, email, status, must_change_password)
+SELECT '33333333-0000-000a-0001-000000000001', id, 'sysadmin',
+       '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy',
+       'Quản trị nền tảng (Demo)', 'sysadmin@demo.vn', 'ACTIVE', FALSE
+FROM tenants WHERE is_system
+ON CONFLICT (username) DO NOTHING;
+
+INSERT INTO user_roles (user_id, role)
+SELECT '33333333-0000-000a-0001-000000000001', 'ROLE_SYSTEM_ADMIN'
+WHERE EXISTS (SELECT 1 FROM users WHERE id = '33333333-0000-000a-0001-000000000001')
+ON CONFLICT (user_id, role) DO NOTHING;
+
+-- 3b. Owner, Manager và Cashier cho cả 3 ngành (fnbowner, biaowner, karaokeowner)
+INSERT INTO users (id, tenant_id, username, password_hash, full_name, email, status, must_change_password)
 VALUES
-    ('33333333-0001-000a-0001-000000000001', '33333333-0001-0000-0000-000000000001', 'owner_fnb', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Trần Minh Đức (Chủ F&B)', 'owner.fnb@demo.vn', 'ACTIVE'),
-    ('33333333-0001-000a-0002-000000000002', '33333333-0001-0000-0000-000000000001', 'manager_fnb_hn', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Lê Thu Hà (QL Hồ Gươm)', 'manager.fnb@demo.vn', 'ACTIVE'),
+    ('33333333-0001-000a-0001-000000000001', '33333333-0001-0000-0000-000000000001', 'fnbowner', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Trần Minh Đức (Chủ F&B)', 'fnbowner@demo.vn', 'ACTIVE', FALSE),
+    ('33333333-0001-000a-0002-000000000002', '33333333-0001-0000-0000-000000000001', 'fnbmanager', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Lê Thu Hà (QL Hồ Gươm)', 'fnbmanager@demo.vn', 'ACTIVE', FALSE),
+    ('33333333-0001-000a-0003-000000000003', '33333333-0001-0000-0000-000000000001', 'fnbcashier', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Nguyễn Mai Linh (Thu ngân F&B)', 'fnbcashier@demo.vn', 'ACTIVE', FALSE),
 
-    ('33333333-0002-000a-0001-000000000001', '33333333-0002-0000-0000-000000000002', 'owner_billiards', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Nguyễn Hoàng Nam (Chủ Bi-a)', 'owner.billiards@demo.vn', 'ACTIVE'),
-    ('33333333-0002-000a-0002-000000000002', '33333333-0002-0000-0000-000000000002', 'manager_billiards_q1', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Phạm Quốc Bảo (QL Q1)', 'manager.billiards@demo.vn', 'ACTIVE'),
+    ('33333333-0002-000a-0001-000000000001', '33333333-0002-0000-0000-000000000002', 'biaowner', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Nguyễn Hoàng Nam (Chủ Bi-a)', 'biaowner@demo.vn', 'ACTIVE', FALSE),
+    ('33333333-0002-000a-0002-000000000002', '33333333-0002-0000-0000-000000000002', 'biamanager', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Phạm Quốc Bảo (QL Q1)', 'biamanager@demo.vn', 'ACTIVE', FALSE),
+    ('33333333-0002-000a-0003-000000000003', '33333333-0002-0000-0000-000000000002', 'biacashier', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Trịnh Quốc Huy (Thu ngân Bi-a)', 'biacashier@demo.vn', 'ACTIVE', FALSE),
 
-    ('33333333-0003-000a-0001-000000000001', '33333333-0003-0000-0000-000000000003', 'owner_karaoke', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Võ Khánh Linh (Chủ Karaoke)', 'owner.karaoke@demo.vn', 'ACTIVE'),
-    ('33333333-0003-000a-0002-000000000002', '33333333-0003-0000-0000-000000000003', 'manager_karaoke_hc', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Đặng Tuấn Anh (QL Hải Châu)', 'manager.karaoke@demo.vn', 'ACTIVE')
+    ('33333333-0003-000a-0001-000000000001', '33333333-0003-0000-0000-000000000003', 'karaokeowner', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Võ Khánh Linh (Chủ Karaoke)', 'karaokeowner@demo.vn', 'ACTIVE', FALSE),
+    ('33333333-0003-000a-0002-000000000002', '33333333-0003-0000-0000-000000000003', 'karaokemanager', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Đặng Tuấn Anh (QL Hải Châu)', 'karaokemanager@demo.vn', 'ACTIVE', FALSE),
+    ('33333333-0003-000a-0003-000000000003', '33333333-0003-0000-0000-000000000003', 'karaokecashier', '$2a$12$6CepUf4RKqwtfos8fv77FeAOnzSM8SDgohX6pj4sVlsS4iKNmKCJy', 'Bùi Thảo Vy (Thu ngân Karaoke)', 'karaokecashier@demo.vn', 'ACTIVE', FALSE)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role)
 VALUES
     ('33333333-0001-000a-0001-000000000001', 'ROLE_BUSINESS_OWNER'),
     ('33333333-0001-000a-0002-000000000002', 'ROLE_BRANCH_MANAGER'),
+    ('33333333-0001-000a-0003-000000000003', 'ROLE_CASHIER'),
     ('33333333-0002-000a-0001-000000000001', 'ROLE_BUSINESS_OWNER'),
     ('33333333-0002-000a-0002-000000000002', 'ROLE_BRANCH_MANAGER'),
+    ('33333333-0002-000a-0003-000000000003', 'ROLE_CASHIER'),
     ('33333333-0003-000a-0001-000000000001', 'ROLE_BUSINESS_OWNER'),
-    ('33333333-0003-000a-0002-000000000002', 'ROLE_BRANCH_MANAGER')
+    ('33333333-0003-000a-0002-000000000002', 'ROLE_BRANCH_MANAGER'),
+    ('33333333-0003-000a-0003-000000000003', 'ROLE_CASHIER')
 ON CONFLICT (user_id, role) DO NOTHING;
 
 INSERT INTO user_branches (user_id, branch_id)
@@ -56,16 +92,44 @@ VALUES
     ('33333333-0001-000a-0001-000000000001', '33333333-0001-000b-0002-000000000002'),
     ('33333333-0001-000a-0001-000000000001', '33333333-0001-000b-0003-000000000003'),
     ('33333333-0001-000a-0002-000000000002', '33333333-0001-000b-0001-000000000001'),
+    ('33333333-0001-000a-0003-000000000003', '33333333-0001-000b-0001-000000000001'),
 
     ('33333333-0002-000a-0001-000000000001', '33333333-0002-000b-0001-000000000001'),
     ('33333333-0002-000a-0001-000000000001', '33333333-0002-000b-0002-000000000002'),
     ('33333333-0002-000a-0001-000000000001', '33333333-0002-000b-0003-000000000003'),
     ('33333333-0002-000a-0002-000000000002', '33333333-0002-000b-0001-000000000001'),
+    ('33333333-0002-000a-0003-000000000003', '33333333-0002-000b-0001-000000000001'),
 
     ('33333333-0003-000a-0001-000000000001', '33333333-0003-000b-0001-000000000001'),
     ('33333333-0003-000a-0001-000000000001', '33333333-0003-000b-0002-000000000002'),
-    ('33333333-0003-000a-0002-000000000002', '33333333-0003-000b-0001-000000000001')
+    ('33333333-0003-000a-0002-000000000002', '33333333-0003-000b-0001-000000000001'),
+    ('33333333-0003-000a-0003-000000000003', '33333333-0003-000b-0001-000000000001')
 ON CONFLICT (user_id, branch_id) DO NOTHING;
+
+-- 3c. EMPLOYEE PROFILES (liên kết tài khoản + 1 hồ sơ chưa cấp tài khoản mỗi ngành để test luồng Nhân viên)
+INSERT INTO employee_profiles (id, tenant_id, branch_id, full_name, phone, job_title, active, user_id)
+VALUES
+    ('33333333-0001-0009-0001-000000000001', '33333333-0001-0000-0000-000000000001', '33333333-0001-000b-0001-000000000001', 'Lê Thu Hà (QL Hồ Gươm)', '0911000201', 'Quản lý chi nhánh', TRUE, '33333333-0001-000a-0002-000000000002'),
+    ('33333333-0001-0009-0002-000000000002', '33333333-0001-0000-0000-000000000001', '33333333-0001-000b-0001-000000000001', 'Nguyễn Mai Linh (Thu ngân F&B)', '0911000202', 'Thu ngân', TRUE, '33333333-0001-000a-0003-000000000003'),
+    ('33333333-0001-0009-0003-000000000003', '33333333-0001-0000-0000-000000000001', '33333333-0001-000b-0001-000000000001', 'Đỗ Minh Quân (Chờ cấp tài khoản)', '0911000203', 'Thu ngân', TRUE, NULL),
+
+    ('33333333-0002-0009-0001-000000000001', '33333333-0002-0000-0000-000000000002', '33333333-0002-000b-0001-000000000001', 'Phạm Quốc Bảo (QL Q1)', '0922000301', 'Quản lý chi nhánh', TRUE, '33333333-0002-000a-0002-000000000002'),
+    ('33333333-0002-0009-0002-000000000002', '33333333-0002-0000-0000-000000000002', '33333333-0002-000b-0001-000000000001', 'Trịnh Quốc Huy (Thu ngân Bi-a)', '0922000302', 'Thu ngân', TRUE, '33333333-0002-000a-0003-000000000003'),
+    ('33333333-0002-0009-0003-000000000003', '33333333-0002-0000-0000-000000000002', '33333333-0002-000b-0001-000000000001', 'Lý Gia Bảo (Chờ cấp tài khoản)', '0922000303', 'Thu ngân', TRUE, NULL),
+
+    ('33333333-0003-0009-0001-000000000001', '33333333-0003-0000-0000-000000000003', '33333333-0003-000b-0001-000000000001', 'Đặng Tuấn Anh (QL Hải Châu)', '0933000401', 'Quản lý chi nhánh', TRUE, '33333333-0003-000a-0002-000000000002'),
+    ('33333333-0003-0009-0002-000000000002', '33333333-0003-0000-0000-000000000003', '33333333-0003-000b-0001-000000000001', 'Bùi Thảo Vy (Thu ngân Karaoke)', '0933000402', 'Thu ngân', TRUE, '33333333-0003-000a-0003-000000000003'),
+    ('33333333-0003-0009-0003-000000000003', '33333333-0003-0000-0000-000000000003', '33333333-0003-000b-0001-000000000001', 'Huỳnh Nhật Minh (Chờ cấp tài khoản)', '0933000403', 'Thu ngân', TRUE, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO employee_profile_branches (profile_id, branch_id)
+SELECT id, branch_id FROM employee_profiles
+WHERE tenant_id IN (
+    '33333333-0001-0000-0000-000000000001',
+    '33333333-0002-0000-0000-000000000002',
+    '33333333-0003-0000-0000-000000000003'
+)
+ON CONFLICT (profile_id, branch_id) DO NOTHING;
 
 -- 4. TENANT CONFIGURATIONS (ACTIVE)
 INSERT INTO tenant_configurations (id, tenant_id, version, schema_data, status, activated_at, activated_by)
@@ -155,6 +219,50 @@ VALUES
     ('33333333-0003-000f-0202-000000000002', '33333333-0003-0000-0000-000000000003', '33333333-0003-000b-0002-000000000002', 'KARA-02', 'Phòng Coral 02', 'ROOM_KARAOKE', 10, 'AVAILABLE', '33333333-0003-000d-0001-000000000001', 0),
     ('33333333-0003-000f-0203-000000000003', '33333333-0003-0000-0000-000000000003', '33333333-0003-000b-0002-000000000002', 'KARA-03', 'Phòng Sunset 03', 'ROOM_KARAOKE', 15, 'AVAILABLE', '33333333-0003-000d-0001-000000000001', 0)
 ON CONFLICT (id) DO NOTHING;
+
+-- 7b. KHU VỰC & SƠ ĐỒ MẶT BẰNG MẪU (F17) cho chi nhánh đầu tiên mỗi ngành
+INSERT INTO resource_zones (id, tenant_id, branch_id, name, sort_order)
+VALUES
+    ('33333333-0001-0007-0001-000000000001', '33333333-0001-0000-0000-000000000001', '33333333-0001-000b-0001-000000000001', 'Tầng 1 - Sảnh chính', 1),
+    ('33333333-0002-0007-0001-000000000001', '33333333-0002-0000-0000-000000000002', '33333333-0002-000b-0001-000000000001', 'Khu Pool & Carom', 1),
+    ('33333333-0003-0007-0001-000000000001', '33333333-0003-0000-0000-000000000003', '33333333-0003-000b-0001-000000000001', 'Khu Phòng VIP', 1)
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE operational_resources SET zone_id = '33333333-0001-0007-0001-000000000001'
+WHERE id IN ('33333333-0001-000f-0101-000000000001', '33333333-0001-000f-0102-000000000002', '33333333-0001-000f-0103-000000000003');
+UPDATE operational_resources SET zone_id = '33333333-0002-0007-0001-000000000001'
+WHERE id IN ('33333333-0002-000f-0101-000000000001', '33333333-0002-000f-0102-000000000002', '33333333-0002-000f-0103-000000000003');
+UPDATE operational_resources SET zone_id = '33333333-0003-0007-0001-000000000001'
+WHERE id IN ('33333333-0003-000f-0101-000000000001', '33333333-0003-000f-0102-000000000002', '33333333-0003-000f-0103-000000000003');
+
+INSERT INTO resource_floor_plans (tenant_id, branch_id, zone_id, width, height, schema_version, items, updated_by)
+VALUES
+    (
+        '33333333-0001-0000-0000-000000000001', '33333333-0001-000b-0001-000000000001', '33333333-0001-0007-0001-000000000001',
+        840, 480, 1,
+        '[{"id":"fp-fnb-1","kind":"RESOURCE","resourceId":"33333333-0001-000f-0101-000000000001","label":"Bàn 01","x":80,"y":80,"width":140,"height":90,"rotation":0,"shape":"RECT"},{"id":"fp-fnb-2","kind":"RESOURCE","resourceId":"33333333-0001-000f-0102-000000000002","label":"Bàn 02","x":280,"y":80,"width":140,"height":90,"rotation":0,"shape":"RECT"},{"id":"fp-fnb-3","kind":"RESOURCE","resourceId":"33333333-0001-000f-0103-000000000003","label":"Bàn 03","x":480,"y":80,"width":160,"height":100,"rotation":0,"shape":"ROUND"}]'::jsonb,
+        '33333333-0001-000a-0001-000000000001'
+    ),
+    (
+        '33333333-0002-0000-0000-000000000002', '33333333-0002-000b-0001-000000000001', '33333333-0002-0007-0001-000000000001',
+        840, 480, 1,
+        '[{"id":"fp-bia-1","kind":"RESOURCE","resourceId":"33333333-0002-000f-0101-000000000001","label":"Pool 01","x":70,"y":90,"width":170,"height":100,"rotation":0,"shape":"RECT"},{"id":"fp-bia-2","kind":"RESOURCE","resourceId":"33333333-0002-000f-0102-000000000002","label":"Pool 02","x":300,"y":90,"width":170,"height":100,"rotation":0,"shape":"RECT"},{"id":"fp-bia-3","kind":"RESOURCE","resourceId":"33333333-0002-000f-0103-000000000003","label":"Carom VIP","x":530,"y":90,"width":170,"height":100,"rotation":0,"shape":"RECT"}]'::jsonb,
+        '33333333-0002-000a-0001-000000000001'
+    ),
+    (
+        '33333333-0003-0000-0000-000000000003', '33333333-0003-000b-0001-000000000001', '33333333-0003-0007-0001-000000000001',
+        840, 480, 1,
+        '[{"id":"fp-kara-1","kind":"RESOURCE","resourceId":"33333333-0003-000f-0101-000000000001","label":"Ruby 01","x":70,"y":80,"width":180,"height":120,"rotation":0,"shape":"RECT"},{"id":"fp-kara-2","kind":"RESOURCE","resourceId":"33333333-0003-000f-0102-000000000002","label":"Diamond 02","x":300,"y":80,"width":180,"height":120,"rotation":0,"shape":"RECT"},{"id":"fp-kara-3","kind":"RESOURCE","resourceId":"33333333-0003-000f-0103-000000000003","label":"Royal 03","x":530,"y":80,"width":200,"height":130,"rotation":0,"shape":"RECT"}]'::jsonb,
+        '33333333-0003-000a-0001-000000000001'
+    )
+ON CONFLICT (tenant_id, branch_id, zone_id) DO NOTHING;
+
+-- 7c. NHẬT KÝ QUẢN TRỊ MẪU (ADMIN.4 — không chứa mật khẩu/secret)
+INSERT INTO admin_audit_logs (actor_user_id, actor_username, target_tenant_id, target_type, target_id, action, outcome, metadata, created_at)
+VALUES
+    ('33333333-0000-000a-0001-000000000001', 'sysadmin', '33333333-0001-0000-0000-000000000001', 'TENANT', '33333333-0001-0000-0000-000000000001', 'TENANT_PROVISION', 'SUCCESS', '{"tenantCode":"HIGHLAND_PHO_DEMO","industryType":"FNB_RESTAURANT","ownerUsername":"fnbowner"}'::jsonb, CURRENT_TIMESTAMP - INTERVAL '3 hours'),
+    ('33333333-0000-000a-0001-000000000001', 'sysadmin', '33333333-0002-0000-0000-000000000002', 'TENANT', '33333333-0002-0000-0000-000000000002', 'TENANT_PROVISION', 'SUCCESS', '{"tenantCode":"BILLIARDS_CLUB_DEMO","industryType":"ENTERTAINMENT_BILLIARDS","ownerUsername":"biaowner"}'::jsonb, CURRENT_TIMESTAMP - INTERVAL '2 hours'),
+    ('33333333-0000-000a-0001-000000000001', 'sysadmin', '33333333-0003-0000-0000-000000000003', 'TENANT', '33333333-0003-0000-0000-000000000003', 'TENANT_PROVISION', 'SUCCESS', '{"tenantCode":"KARAOKE_STAR_DEMO","industryType":"ENTERTAINMENT_KARAOKE","ownerUsername":"karaokeowner"}'::jsonb, CURRENT_TIMESTAMP - INTERVAL '1 hour');
 
 -- 8. ANALYTICS DIMENSIONS
 INSERT INTO analytics.dim_date (date_key, full_date, day_of_week, day_name, month, quarter, year, is_weekend)
@@ -462,3 +570,5 @@ BEGIN
         'SUCCESS', CURRENT_TIMESTAMP, v_loaded_rows, v_loaded_rows
     );
 END $$;
+
+COMMIT;
