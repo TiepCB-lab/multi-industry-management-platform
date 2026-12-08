@@ -43,6 +43,17 @@ public class AnalyticsController {
         return analyticsService.getDailyRevenueReport(tenantId, branchId, startDate, endDate);
     }
 
+    @GetMapping("/revenue/payment-methods")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
+    public List<AnalyticsService.PaymentMethodDailyRevenue> dailyPaymentMethodRevenue(
+            @RequestParam UUID branchId,
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate) {
+        UUID tenantId = resolveTenantForBranch(branchId);
+        validateDateRange(startDate, endDate);
+        return analyticsService.getDailyPaymentMethodRevenue(tenantId, branchId, startDate, endDate);
+    }
+
     @GetMapping("/resources/utilization")
     @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
     public List<AnalyticsService.ResourceUtilization> resourceUtilization(

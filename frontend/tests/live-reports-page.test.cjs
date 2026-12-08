@@ -56,3 +56,80 @@ test('batch request failure is not treated as an empty batch', async () => {
     finally { apiClient.get = original; }
   } finally { await server.close(); }
 });
+
+test('dashboard and reports expose Cash, Transfer, Card reconciliation breakdown and chart', async () => {
+  const { createServer } = await import('vite');
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const [auth, dashboard, reports, ui, query, router] = await Promise.all([
+      server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),
+      server.ssrLoadModule('/src/modules/dashboard/DashboardPage.tsx'),
+      server.ssrLoadModule('/src/modules/reports/LiveReportsPage.tsx'),
+      server.ssrLoadModule('/src/modules/reports/analyticsUi.tsx'),
+      import('@tanstack/react-query'),
+      import('react-router-dom'),
+    ]);
+    const session = { accessToken: 'test', expiresAt: Date.now() + 60000, username: 'owner', fullName: 'Owner', tenantId: 'tenant-a', branchIds: ['branch-a'], activeBranchId: 'branch-a' };
+    global.localStorage = { getItem: () => JSON.stringify(session) };
+    const client = new query.QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: ['ROLE_BUSINESS_OWNER'] });
+    client.setQueryData(['allowed-resource-type', 'tenant-a'], 'TABLE_FNB');
+    client.setQueryData(['analytics-batch', 'tenant-a'], null);
+    client.setQueryData(['resources', 'tenant-a', 'branch-a'], []);
+    client.setQueryData(['dashboard', 'tenant-a', 'branch-a'], {
+      revenue: 600000,
+      completed: 4,
+      occupied: 1,
+      resources: 5,
+      pending: 0,
+      fetchedAt: '2026-12-08T10:00:00Z',
+      cashRevenue: 200000,
+      cashCount: 2,
+      transferRevenue: 300000,
+      transferCount: 1,
+      cardRevenue: 100000,
+      cardCount: 1,
+    });
+    const range = ui.dateRange('30');
+    client.setQueryData(['report-revenue', 'tenant-a', 'branch-a', range.start, range.end], []);
+    client.setQueryData(['report-payment-methods', 'tenant-a', 'branch-a', range.start, range.end], [
+      { date: '2026-12-07', cashRevenue: 100000, cashCount: 1, transferRevenue: 50000, transferCount: 1, cardRevenue: 0, cardCount: 0, totalRevenue: 150000, totalCount: 2 },
+      { date: '2026-12-08', cashRevenue: 200000, cashCount: 2, transferRevenue: 300000, transferCount: 1, cardRevenue: 100000, cardCount: 1, totalRevenue: 600000, totalCount: 4 },
+    ]);
+
+    const dashboardHtml = renderToStaticMarkup(
+      React.createElement(
+        router.MemoryRouter,
+        null,
+        React.createElement(query.QueryClientProvider, { client }, React.createElement(auth.AuthProvider, null, React.createElement(dashboard.DashboardPage)))
+      )
+    );
+    assert.match(dashboardHtml, /Chốt sổ hôm nay/);
+    assert.match(dashboardHtml, /Tiền mặt/);
+    assert.match(dashboardHtml, /200\.000/);
+    assert.match(dashboardHtml, /Chuyển khoản/);
+    assert.match(dashboardHtml, /300\.000/);
+    assert.match(dashboardHtml, /Thẻ/);
+    assert.match(dashboardHtml, /100\.000/);
+    assert.match(dashboardHtml, /Biểu đồ cơ cấu/);
+
+    const reportsHtml = renderToStaticMarkup(
+      React.createElement(query.QueryClientProvider, { client }, React.createElement(auth.AuthProvider, null, React.createElement(reports.LiveReportsPage)))
+    );
+    assert.match(reportsHtml, /Chốt sổ thanh toán/);
+
+    const totals = ui.sumPaymentMethods([
+      { date: '2026-12-07', cashRevenue: 100000, cashCount: 1, transferRevenue: 50000, transferCount: 1, cardRevenue: 0, cardCount: 0, totalRevenue: 150000, totalCount: 2 },
+      { date: '2026-12-08', cashRevenue: 200000, cashCount: 2, transferRevenue: 300000, transferCount: 1, cardRevenue: 100000, cardCount: 1, totalRevenue: 600000, totalCount: 4 },
+    ]);
+    assert.equal(totals.cashRevenue, 300000);
+    assert.equal(totals.cashCount, 3);
+    assert.equal(totals.transferRevenue, 350000);
+    assert.equal(totals.cardRevenue, 100000);
+    assert.equal(totals.totalRevenue, 750000);
+    assert.equal(totals.totalCount, 6);
+  } finally {
+    delete global.localStorage;
+    await server.close();
+  }
+});

@@ -46,6 +46,18 @@ export interface BranchSummaryDto {
   completedOrdersCount: number;
 }
 
+export interface PaymentMethodDailyRevenueDto {
+  date: string;
+  cashRevenue: number;
+  cashCount: number;
+  transferRevenue: number;
+  transferCount: number;
+  cardRevenue: number;
+  cardCount: number;
+  totalRevenue: number;
+  totalCount: number;
+}
+
 export const reportsApi = {
   /**
    * Truy vấn doanh thu theo ngày từ Data Mart (schema analytics.fact_daily_revenue).
@@ -107,6 +119,20 @@ export const reportsApi = {
   ): Promise<BranchSummaryDto[]> => {
     const res = await apiClient.get<BranchSummaryDto[]>("/analytics/branches/summary", {
       params: { startDate, endDate },
+    });
+    return res.data;
+  },
+
+  /**
+   * Đối soát doanh thu theo hình thức thanh toán (Tiền mặt, Chuyển khoản, Thẻ) đọc trực tiếp theo ngày Việt Nam.
+   */
+  getDailyPaymentMethodRevenue: async (
+    branchId: string,
+    startDate: string,
+    endDate: string
+  ): Promise<PaymentMethodDailyRevenueDto[]> => {
+    const res = await apiClient.get<PaymentMethodDailyRevenueDto[]>("/analytics/revenue/payment-methods", {
+      params: { branchId, startDate, endDate },
     });
     return res.data;
   },

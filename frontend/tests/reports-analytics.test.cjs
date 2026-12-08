@@ -181,3 +181,42 @@ test('reportsApi.getBranchesSummary calls GET /analytics/branches/summary', asyn
   assert.equal(summary.length, 1);
   assert.equal(summary[0].branchName, 'Chi nhánh Quận 1');
 });
+
+test('reportsApi.getDailyPaymentMethodRevenue calls GET /analytics/revenue/payment-methods with correct params', async () => {
+  let requestedUrl = '';
+  let requestedParams = null;
+  const mockClient = {
+    get: async (url, config) => {
+      requestedUrl = url;
+      requestedParams = config?.params;
+      return {
+        data: [
+          {
+            date: '2026-11-15',
+            cashRevenue: 200000,
+            cashCount: 4,
+            transferRevenue: 350000,
+            transferCount: 3,
+            cardRevenue: 150000,
+            cardCount: 2,
+            totalRevenue: 700000,
+            totalCount: 9,
+          },
+        ],
+      };
+    },
+  };
+
+  const { reportsApi } = await loadReportsApi(mockClient);
+  const rows = await reportsApi.getDailyPaymentMethodRevenue('branch-01', '2026-11-10', '2026-11-15');
+
+  assert.equal(requestedUrl, '/analytics/revenue/payment-methods');
+  assert.equal(requestedParams.branchId, 'branch-01');
+  assert.equal(requestedParams.startDate, '2026-11-10');
+  assert.equal(requestedParams.endDate, '2026-11-15');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].cashRevenue, 200000);
+  assert.equal(rows[0].transferRevenue, 350000);
+  assert.equal(rows[0].cardRevenue, 150000);
+  assert.equal(rows[0].totalCount, 9);
+});
