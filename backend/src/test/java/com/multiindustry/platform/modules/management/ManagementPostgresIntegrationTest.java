@@ -80,39 +80,70 @@ class ManagementPostgresIntegrationTest {
    mvc.perform(get("/api/v1/tenants/"+tenant).header("Authorization",owner)).andExpect(status().isOk()).andExpect(jsonPath("$.industryType").value(industry));
   }
  }
- @Test void tenantBranchAndCatalogEnforceScopeAndValidationOnPostgres() throws Exception {
-  String admin=token(UUID.randomUUID(),"ROLE_SYSTEM_ADMIN",Set.of());
-  String suffix=UUID.randomUUID().toString().substring(0,8);
-  String body=mvc.perform(post("/api/v1/tenants").header("Authorization",admin).contentType(MediaType.APPLICATION_JSON).content(tenantBody("A"+suffix))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-  UUID a=UUID.fromString(id(body));
-  body=mvc.perform(post("/api/v1/tenants").header("Authorization",admin).contentType(MediaType.APPLICATION_JSON).content(tenantBody("B"+suffix))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-  UUID b=UUID.fromString(id(body));
-  mvc.perform(post("/api/v1/tenants").header("Authorization",admin).contentType(MediaType.APPLICATION_JSON).content(tenantBody("A"+suffix))).andExpect(status().isConflict());
-  String ownerA=token(a,"ROLE_BUSINESS_OWNER",Set.of()); String ownerB=token(b,"ROLE_BUSINESS_OWNER",Set.of());
-  body=mvc.perform(post("/api/v1/branches").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody("HQ"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-  String branch=id(body);
-  mvc.perform(get("/api/v1/auth/me").header("Authorization",ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.branchIds[0]").value(branch));
+ private static final String AUTH = "Authorization";
+ private static final String ROLE_OWNER = "ROLE_BUSINESS_OWNER";
+ private static final String TENANTS_API = "/api/v1/tenants";
+ private static final String BRANCHES_API = "/api/v1/branches";
+ private static final String CATALOG_API = "/api/v1/catalog/items";
+
+ @Test void tenantAndBranchEnforceScopeAndValidationOnPostgres() throws Exception {
+  UUID systemTenant = jdbc.queryForObject("SELECT id FROM tenants WHERE is_system", UUID.class);
+  User adminUser = User.builder().tenantId(systemTenant).username("integration").fullName("Integration").status("ACTIVE").roles(Set.of("ROLE_SYSTEM_ADMIN")).branchIds(Set.of()).build();
+  adminUser.setId(UUID.randomUUID());
+  com.multiindustry.platform.common.SecurityTestFixtures.persistedUser(jdbc, adminUser);
+  String admin = "Bearer " + tokens.generateToken(adminUser);
+  UUID a;
+  UUID b;
+  String body;
+  try {
+   String suffix = UUID.randomUUID().toString().substring(0, 8);
+   body = mvc.perform(post(TENANTS_API).header(AUTH, admin).contentType(MediaType.APPLICATION_JSON).content(tenantBody("A" + suffix))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+   a = UUID.fromString(id(body));
+   body = mvc.perform(post(TENANTS_API).header(AUTH, admin).contentType(MediaType.APPLICATION_JSON).content(tenantBody("B" + suffix))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+   b = UUID.fromString(id(body));
+   mvc.perform(post(TENANTS_API).header(AUTH, admin).contentType(MediaType.APPLICATION_JSON).content(tenantBody("A" + suffix))).andExpect(status().isConflict());
+  } finally {
+   jdbc.update("DELETE FROM users WHERE id = ?", adminUser.getId());
+  }
+  String ownerA = token(a, ROLE_OWNER, Set.of());
+  String ownerB = token(b, ROLE_OWNER, Set.of());
+  body = mvc.perform(post(BRANCHES_API).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody("HQ"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String branch = id(body);
+  mvc.perform(get("/api/v1/auth/me").header(AUTH, ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.branchIds[0]").value(branch));
   assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM user_branches WHERE branch_id = ?", Integer.class, UUID.fromString(branch)));
-  mvc.perform(put("/api/v1/branches/"+branch).header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"HQ\",\"name\":\"Updated Branch\",\"isActive\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated Branch"));
-  mvc.perform(get("/api/v1/branches").header("Authorization",ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-  mvc.perform(post("/api/v1/branches").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody("HQ"))).andExpect(status().isConflict());
-  mvc.perform(get("/api/v1/branches/"+branch).header("Authorization",ownerB)).andExpect(status().isNotFound());
-  mvc.perform(put("/api/v1/branches/"+branch).header("Authorization",ownerB).contentType(MediaType.APPLICATION_JSON).content(branchBody("FOREIGN"))).andExpect(status().isNotFound());
-  mvc.perform(post("/api/v1/branches").header("Authorization",token(a,"ROLE_STAFF",Set.of())).contentType(MediaType.APPLICATION_JSON).content(branchBody("S"))).andExpect(status().isForbidden());
-  mvc.perform(post("/api/v1/branches").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody(""))).andExpect(status().isBadRequest());
-  body=mvc.perform(post("/api/v1/catalog/items").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA","100.00","Tea"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-  String item=id(body);
-  mvc.perform(post("/api/v1/catalog/items").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA","1","Tea"))).andExpect(status().isConflict());
-  mvc.perform(post("/api/v1/catalog/items").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("BAD","-1","Tea"))).andExpect(status().isBadRequest());
-  mvc.perform(post("/api/v1/catalog/items").header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("BAD","0.001","Tea"))).andExpect(status().isBadRequest());
-  mvc.perform(post("/api/v1/catalog/items").header("Authorization",ownerB).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA","100","Other tenant"))).andExpect(status().isCreated());
-  mvc.perform(get("/api/v1/catalog/items/"+item).header("Authorization",ownerB)).andExpect(status().isNotFound());
-  mvc.perform(put("/api/v1/catalog/items/"+item).header("Authorization",ownerB).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA","99","Other"))).andExpect(status().isNotFound());
-  mvc.perform(delete("/api/v1/catalog/items/"+item).header("Authorization",ownerB)).andExpect(status().isNotFound());
-  mvc.perform(put("/api/v1/catalog/items/"+item).header("Authorization",ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA","125.50","Tea Updated"))).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Tea Updated"));
-  mvc.perform(get("/api/v1/catalog/items").header("Authorization",ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-  mvc.perform(get("/api/v1/catalog/items/"+item).header("Authorization",ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.basePrice").value(125.50));
-  mvc.perform(delete("/api/v1/catalog/items/"+item).header("Authorization",ownerA)).andExpect(status().isNoContent());
-  mvc.perform(get("/api/v1/catalog/items/"+item).header("Authorization",ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.isActive").value(false));
+  mvc.perform(put(BRANCHES_API + "/" + branch).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"HQ\",\"name\":\"Updated Branch\",\"isActive\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated Branch"));
+  mvc.perform(get(BRANCHES_API).header(AUTH, ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+  mvc.perform(post(BRANCHES_API).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody("HQ"))).andExpect(status().isConflict());
+  mvc.perform(get(BRANCHES_API + "/" + branch).header(AUTH, ownerB)).andExpect(status().isNotFound());
+  mvc.perform(put(BRANCHES_API + "/" + branch).header(AUTH, ownerB).contentType(MediaType.APPLICATION_JSON).content(branchBody("FOREIGN"))).andExpect(status().isNotFound());
+  mvc.perform(post(BRANCHES_API).header(AUTH, token(a, "ROLE_STAFF", Set.of())).contentType(MediaType.APPLICATION_JSON).content(branchBody("S"))).andExpect(status().isForbidden());
+  mvc.perform(post(BRANCHES_API).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(branchBody(""))).andExpect(status().isBadRequest());
+ }
+
+ private UUID insertBusinessTenant(String name) {
+  UUID tenantId = UUID.randomUUID();
+  jdbc.update("INSERT INTO tenants(id,code,name,industry_type,status) VALUES (?,?,?,'FNB_RESTAURANT','ACTIVE')", tenantId, tenantId.toString(), name);
+  return tenantId;
+ }
+
+ @Test void catalogEnforcesScopeAndValidationOnPostgres() throws Exception {
+  UUID a = insertBusinessTenant("Catalog A");
+  UUID b = insertBusinessTenant("Catalog B");
+  String ownerA = token(a, ROLE_OWNER, Set.of());
+  String ownerB = token(b, ROLE_OWNER, Set.of());
+  String body = mvc.perform(post(CATALOG_API).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA", "100.00", "Tea"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String item = id(body);
+  mvc.perform(post(CATALOG_API).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA", "1", "Tea"))).andExpect(status().isConflict());
+  mvc.perform(post(CATALOG_API).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("BAD", "-1", "Tea"))).andExpect(status().isBadRequest());
+  mvc.perform(post(CATALOG_API).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("BAD", "0.001", "Tea"))).andExpect(status().isBadRequest());
+  mvc.perform(post(CATALOG_API).header(AUTH, ownerB).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA", "100", "Other tenant"))).andExpect(status().isCreated());
+  mvc.perform(get(CATALOG_API + "/" + item).header(AUTH, ownerB)).andExpect(status().isNotFound());
+  mvc.perform(put(CATALOG_API + "/" + item).header(AUTH, ownerB).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA", "99", "Other"))).andExpect(status().isNotFound());
+  mvc.perform(delete(CATALOG_API + "/" + item).header(AUTH, ownerB)).andExpect(status().isNotFound());
+  mvc.perform(put(CATALOG_API + "/" + item).header(AUTH, ownerA).contentType(MediaType.APPLICATION_JSON).content(itemBody("TEA", "125.50", "Tea Updated"))).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Tea Updated"));
+  mvc.perform(get(CATALOG_API).header(AUTH, ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+  mvc.perform(get(CATALOG_API + "/" + item).header(AUTH, ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.basePrice").value(125.50));
+  mvc.perform(delete(CATALOG_API + "/" + item).header(AUTH, ownerA)).andExpect(status().isNoContent());
+  mvc.perform(get(CATALOG_API + "/" + item).header(AUTH, ownerA)).andExpect(status().isOk()).andExpect(jsonPath("$.isActive").value(false));
  }
 }
