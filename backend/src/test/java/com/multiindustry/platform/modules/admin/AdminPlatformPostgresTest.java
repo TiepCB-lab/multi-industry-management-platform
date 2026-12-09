@@ -363,11 +363,17 @@ class AdminPlatformPostgresTest {
                 .andExpect(jsonPath("$.totalTenants").isNumber())
                 .andExpect(jsonPath("$.tenantsByIndustry.ENTERTAINMENT_BILLIARDS").isNumber());
 
+        String expectedMigration = db.queryForObject(
+                "SELECT 'V' || version FROM flyway_schema_history WHERE success = TRUE AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1",
+                String.class);
+        assertNotNull(expectedMigration);
+        assertTrue(expectedMigration.matches("^V\\d+$"));
+
         String healthBody = mvc.perform(get("/api/v1/admin/health").header("Authorization", "Bearer " + adminJwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.databaseStatus").value("UP"))
-                .andExpect(jsonPath("$.latestMigrationVersion").value("V22"))
+                .andExpect(jsonPath("$.latestMigrationVersion").value(expectedMigration))
                 .andReturn().getResponse().getContentAsString();
         assertFalse(healthBody.contains("jdbc:"));
     }
