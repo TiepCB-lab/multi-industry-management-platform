@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
+
 test('PricingPoliciesPanel renders delete and toggle status actions for owner and hides them for non-owner', async () => {
-  const { createServer } = await import('vite');
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const server = await createTestViteServer();
   try {
     const [panel, api, query] = await Promise.all([
       server.ssrLoadModule('/src/modules/settings/PricingPoliciesPanel.tsx'),

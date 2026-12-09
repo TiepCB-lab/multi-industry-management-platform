@@ -2,12 +2,12 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
 let server;
 after(async () => { if (server) await server.close(); delete global.localStorage; });
 
 test('sessions and settlement show server state and respect visible role controls', async () => {
-  const { createServer } = await import('vite');
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createTestViteServer();
   const [{ SessionsPage }, { OrderSettlement }, { OrderReceiptModal }, { AuthProvider }, { QueryClient, QueryClientProvider }, { MemoryRouter }] = await Promise.all([
     server.ssrLoadModule('/src/modules/sessions/SessionsPage.tsx'),
     server.ssrLoadModule('/src/modules/orders/OrderSettlement.tsx'),
@@ -79,8 +79,7 @@ test('sessions and settlement show server state and respect visible role control
 });
 
 test('cash change helpers generate Vietnamese bill suggestions and detect change or shortage', async () => {
-  const { createServer } = await import('vite');
-  if (!server) server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  if (!server) server = await createTestViteServer();
   const settlement = await server.ssrLoadModule('/src/modules/orders/OrderSettlement.tsx');
 
   const suggestions135k = settlement.buildCashSuggestions(135000);

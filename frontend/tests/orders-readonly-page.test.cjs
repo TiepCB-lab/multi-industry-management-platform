@@ -3,12 +3,13 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
+
 let server;
 after(async () => { if (server) await server.close(); delete global.localStorage; });
 
 test('server errors never show locally stored orders or successful payments', async () => {
-  const { createServer } = await import('vite');
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createTestViteServer();
   const [{ OrdersPage }, { AuthProvider }, { QueryClient, QueryClientProvider }, { MemoryRouter }] = await Promise.all([
     server.ssrLoadModule('/src/modules/orders/OrdersPage.tsx'),
     server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),

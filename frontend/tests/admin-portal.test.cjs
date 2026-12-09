@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
+
 test('AdminLayout and all five Admin Portal pages render server data with proper isolation and controls', async () => {
-  const { createServer } = await import('vite');
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const server = await createTestViteServer();
   try {
     const [
       auth,

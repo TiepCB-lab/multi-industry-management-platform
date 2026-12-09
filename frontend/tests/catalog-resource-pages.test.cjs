@@ -3,13 +3,14 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
+
 let server;
 let modules;
 
 async function pages() {
   if (!modules) {
-    const { createServer } = await import('vite');
-    server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+    server = await createTestViteServer();
     const [auth, catalog, resources, query, router] = await Promise.all([
       server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),
       server.ssrLoadModule('/src/modules/catalog/CatalogPage.tsx'),

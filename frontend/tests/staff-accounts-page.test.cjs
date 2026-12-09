@@ -2,13 +2,13 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
 
 let server;
 after(async () => { if (server) await server.close(); delete global.localStorage; });
 
 test('employee profiles respect role and selected branch', async () => {
-  const { createServer } = await import('vite');
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createTestViteServer();
   const [auth, page, query] = await Promise.all([
     server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),
     server.ssrLoadModule('/src/modules/team/StaffAccountsPage.tsx'),
@@ -56,8 +56,7 @@ test('employee profiles respect role and selected branch', async () => {
 
 test('password reset identifies the target account for password managers', async () => {
   if (!server) {
-    const { createServer } = await import('vite');
-    server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+    server = await createTestViteServer();
   }
   const { ManageAccountDialog } = await server.ssrLoadModule('/src/modules/team/ManageAccountDialog.tsx');
   const account = { id: 'manager-id', username: 'manager-test', fullName: 'Manager', status: 'ACTIVE', roles: ['ROLE_BRANCH_MANAGER'], branchIds: [] };
