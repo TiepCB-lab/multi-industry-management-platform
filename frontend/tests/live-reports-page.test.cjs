@@ -2,10 +2,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
 
 test('live reports scope results to the selected branch and expose reconciliation differences', async () => {
-  const { createServer } = await import('vite');
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const server = await createTestViteServer();
   try {
     const [auth, page, ui, query] = await Promise.all([
       server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),
@@ -45,8 +45,7 @@ test('live reports scope results to the selected branch and expose reconciliatio
 });
 
 test('batch request failure is not treated as an empty batch', async () => {
-  const { createServer } = await import('vite');
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const server = await createTestViteServer();
   try {
     const { apiClient } = await server.ssrLoadModule('/src/shared/api/apiClient.ts');
     const { reportsApi } = await server.ssrLoadModule('/src/modules/reports/reportsApi.ts');
@@ -58,8 +57,7 @@ test('batch request failure is not treated as an empty batch', async () => {
 });
 
 test('dashboard and reports expose Cash, Transfer, Card reconciliation breakdown and chart', async () => {
-  const { createServer } = await import('vite');
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const server = await createTestViteServer();
   try {
     const [auth, dashboard, reports, ui, query, router] = await Promise.all([
       server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),

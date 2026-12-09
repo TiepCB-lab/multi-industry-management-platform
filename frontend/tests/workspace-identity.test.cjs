@@ -2,13 +2,13 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
 
 let server;
 after(async () => { if (server) await server.close(); delete global.localStorage; });
 
 test('workspace uses the current tenant and granted branch names, never demo identity', async () => {
-  const { createServer } = await import('vite');
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createTestViteServer();
   const [auth, guard, layout, query, router] = await Promise.all([
     server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),
     server.ssrLoadModule('/src/shared/store/navigationGuard.tsx'),
@@ -52,8 +52,7 @@ test('workspace uses the current tenant and granted branch names, never demo ide
 });
 
 test('quick guide adapts to industry and role, links steps directly, and removes outdated server note', async () => {
-  const { createServer } = await import('vite');
-  if (!server) server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  if (!server) server = await createTestViteServer();
   const layout = await server.ssrLoadModule('/src/app/WorkspaceLayout.tsx');
 
   const karaokeOwner = layout.buildQuickGuide(['ROLE_BUSINESS_OWNER'], 'ROOM_KARAOKE');

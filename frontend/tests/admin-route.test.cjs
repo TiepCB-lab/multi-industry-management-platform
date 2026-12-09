@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
+
 test('admin routes wait for verified server profile and isolate business roles', async () => {
-  const { createServer } = await import('vite');
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const server = await createTestViteServer();
   try {
     const [auth, route, query, router] = await Promise.all([
       server.ssrLoadModule('/src/modules/auth/AuthContext.tsx'),

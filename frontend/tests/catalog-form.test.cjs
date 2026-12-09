@@ -1,12 +1,13 @@
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 
+const { createTestViteServer } = require('../scripts/viteTestServer.cjs');
+
 let server;
 let form;
 async function helpers() {
   if (!form) {
-    const { createServer } = await import('vite');
-    server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+    server = await createTestViteServer();
     form = await server.ssrLoadModule('/src/modules/catalog/catalogForm.ts');
   }
   return form;
