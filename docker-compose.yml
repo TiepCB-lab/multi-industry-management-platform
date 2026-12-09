@@ -52,16 +52,22 @@ services:
       - mimp_network
 
   etl:
-    profiles: ["etl"]
     build:
       context: ./data-platform/pipeline
       dockerfile: Dockerfile
     container_name: mimp_etl
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-mimp_db}
+      PYTHONUNBUFFERED: "1"
+      ETL_INTERVAL_SECONDS: ${ETL_INTERVAL_SECONDS:-60}
+      ETL_REPLAY_WINDOW_MINUTES: ${ETL_REPLAY_WINDOW_MINUTES:-5}
+      ETL_SCHEMA_WAIT_SECONDS: ${ETL_SCHEMA_WAIT_SECONDS:-120}
     depends_on:
       postgres:
         condition: service_healthy
+      backend:
+        condition: service_started
     networks:
       - mimp_network
 
