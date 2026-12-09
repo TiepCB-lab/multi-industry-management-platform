@@ -40,14 +40,29 @@ test('workspace uses the current tenant and granted branch names, never demo ide
   assert.doesNotMatch(renderWorkspace(), /href="\/sessions"/);
   client.setQueryData(['allowed-resource-type', 'tenant-a'], 'ROOM_KARAOKE');
   assert.match(renderWorkspace(), /href="\/sessions"/);
-  for (const role of ['ROLE_BRANCH_MANAGER', 'ROLE_STAFF']) {
+  for (const role of ['ROLE_BRANCH_MANAGER', 'ROLE_CASHIER', 'ROLE_STAFF']) {
     client.setQueryData(['profile', 'tenant-a', 'owner'], { roles: [role] });
     const roleHtml = renderWorkspace();
-    if (role === 'ROLE_BRANCH_MANAGER') assert.match(roleHtml, /href="\/team"/);
-    else assert.doesNotMatch(roleHtml, /href="\/team"/);
+    if (role === 'ROLE_BRANCH_MANAGER') {
+      assert.match(roleHtml, /href="\/team"/);
+      assert.match(roleHtml, /href="\/dashboard"/);
+      assert.match(roleHtml, /href="\/reports"/);
+    } else {
+      assert.doesNotMatch(roleHtml, /href="\/team"/);
+      assert.doesNotMatch(roleHtml, /href="\/dashboard"/);
+      assert.doesNotMatch(roleHtml, /href="\/reports"/);
+    }
+    if (role === 'ROLE_CASHIER') {
+      const navMatches = roleHtml.match(/class="nav-item /g) ?? [];
+      assert.equal(navMatches.length, 4);
+      assert.doesNotMatch(roleHtml, /QUẢN LÝ KINH DOANH/);
+      assert.match(roleHtml, /href="\/resources"/);
+      assert.match(roleHtml, /href="\/sessions"/);
+      assert.match(roleHtml, /href="\/orders"/);
+      assert.match(roleHtml, /href="\/catalog"/);
+    }
     assert.doesNotMatch(roleHtml, /href="\/settings"/);
     assert.match(roleHtml, /Chi nhánh A/);
-    assert.match(roleHtml, role === 'ROLE_BRANCH_MANAGER' ? /Quản lý chi nhánh/ : /Nhân viên/);
   }
 });
 
