@@ -1,9 +1,10 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet, useBlocker } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/modules/auth/AuthContext';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { NavigationGuardProvider, useNavigationGuard } from '@/shared/store/navigationGuard';
 import { Button, Modal } from '@/shared/components/ui';
+import { getProfile } from '@/shared/api/managementApi';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { LoginPage } from '@/modules/auth/LoginPage';
 import { RoleRoute } from './RoleRoute';
@@ -35,6 +36,14 @@ function ProtectedRoute() {
   return session ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
+function WorkspaceHomeRedirect() {
+  const { session } = useAuth();
+  const profile = useQuery({ queryKey: ['profile', session?.tenantId ?? '', session?.username], queryFn: getProfile, enabled: !!session });
+  if (profile.isPending) return <output className="page-loading">Đang điều hướng…</output>;
+  const canViewDashboard = profile.data?.roles?.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role)) ?? false;
+  return <Navigate to={canViewDashboard ? '/dashboard' : '/orders'} replace />;
+}
+
 function HistoryGuard() {
   const { dirty, setDirty } = useNavigationGuard();
   const blocker = useBlocker(({ historyAction }) => dirty && historyAction === 'POP');
@@ -56,7 +65,7 @@ const router = createBrowserRouter(createRoutesFromElements(<Route element={<His
     </Route>
     <Route element={<RoleRoute admin={false} />}>
       <Route element={<WorkspaceLayout />}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/" element={<WorkspaceHomeRedirect />} />
         <Route path="/dashboard" element={<LazyPage><DashboardPage /></LazyPage>} />
         <Route path="/resources" element={<LazyPage><ResourcesPage /></LazyPage>} />
         <Route path="/sessions" element={<LazyPage><SessionsPage /></LazyPage>} />
@@ -65,7 +74,7 @@ const router = createBrowserRouter(createRoutesFromElements(<Route element={<His
         <Route path="/catalog" element={<LazyPage><CatalogPage /></LazyPage>} />
         <Route path="/team" element={<LazyPage><StaffAccountsPage /></LazyPage>} />
         <Route path="/settings" element={<LazyPage><SettingsPage /></LazyPage>} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<WorkspaceHomeRedirect />} />
       </Route>
     </Route>
   </Route>

@@ -67,21 +67,26 @@ function getBlockedTarget(event: React.MouseEvent<HTMLDivElement>, dirty: boolea
 }
 
 function buildNavigation(roles: string[], resourceType: ResourceType | undefined) {
-  const canSeeTeam = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role));
+  const canViewAnalytics = roles.some(role => ['ROLE_BUSINESS_OWNER', 'ROLE_BRANCH_MANAGER'].includes(role));
   const isOwner = roles.includes('ROLE_BUSINESS_OWNER');
   const hasSessions = resourceType === 'TABLE_BILLIARDS' || resourceType === 'ROOM_KARAOKE';
   return baseNavigation
     .filter(item => {
-      if (item.path === '/team') return canSeeTeam;
+      if (item.path === '/dashboard' || item.path === '/reports') return canViewAnalytics;
+      if (item.path === '/team') return canViewAnalytics;
       if (item.path === '/settings') return isOwner;
       if (item.path === '/sessions') return hasSessions;
       return true;
     })
-    .map(item => {
-      if (item.path !== '/resources') return item;
-      if (resourceType === 'ROOM_KARAOKE') return { ...item, label: 'Quản lý phòng' };
-      if (resourceType) return { ...item, label: 'Quản lý bàn' };
-      return item;
+    .map((item, index) => {
+      let label = item.label;
+      if (item.path === '/resources') {
+        if (resourceType === 'ROOM_KARAOKE') label = 'Quản lý phòng';
+        else if (resourceType) label = 'Quản lý bàn';
+      }
+      let group = canViewAnalytics ? item.group : undefined;
+      if (index === 0) group = 'KHÔNG GIAN LÀM VIỆC';
+      return { ...item, label, group };
     });
 }
 
@@ -357,7 +362,7 @@ export function WorkspaceLayout() {
     <a href="#main-content" className="skip-link">Đi đến nội dung</a>
     {mobileOpen && <button className="sidebar-scrim" aria-label="Đóng menu" onClick={() => setMobileOpen(false)} />}
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
-      <NavLink to="/dashboard" className="brand"><span className="brand-mark"><span /><span /><span /><span /></span><span>mimp<span className="brand-period">.</span><small>BUSINESS WORKSPACE</small></span></NavLink>
+      <NavLink to={canViewBranches ? '/dashboard' : '/orders'} className="brand"><span className="brand-mark"><span /><span /><span /><span /></span><span>mimp<span className="brand-period">.</span><small>BUSINESS WORKSPACE</small></span></NavLink>
       <div className="business-card">
         {loadingTenant
           ? <><span className="business-avatar identity-placeholder" aria-hidden="true" /><div><output className="identity-placeholder identity-placeholder-name" aria-label="Đang tải doanh nghiệp" /><span className="identity-placeholder identity-placeholder-subtitle" aria-hidden="true" /></div></>

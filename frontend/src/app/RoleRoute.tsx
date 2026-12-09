@@ -11,5 +11,5 @@ export function RoleRoute({ admin }: Readonly<{ admin: boolean }>) {
   if (profile.isError) return <div role="alert">Không thể kiểm tra quyền truy cập. <button onClick={() => void profile.refetch()}>Thử lại</button></div>;
   if (profile.data.mustChangePassword) return <ForcePasswordChangePage />;
   const isAdmin = profile.data.roles.some(role => role === 'ROLE_SYSTEM_ADMIN' || role === 'SYSTEM_ADMIN');
-  return isAdmin === admin ? <Outlet /> : <Navigate to={isAdmin ? '/admin/dashboard' : '/dashboard'} replace />;
+  return isAdmin === admin ? <Outlet /> : <Navigate to={isAdmin ? '/admin/dashboard' : '/'} replace />;
 }
