@@ -40,7 +40,7 @@ frontend/                React + TypeScript SPA cho quy trình Windows-first
 data-platform/pipeline/  Python batch ETL
 contracts/               API contract dùng chung (sẽ bổ sung OpenAPI)
 docs/                    kiến trúc, công nghệ và quyết định thiết kế
-docker-compose.yml       PostgreSQL, backend, frontend; ETL theo profile riêng
+docker-compose.yml       PostgreSQL, backend, frontend và ETL chạy định kỳ tự động
 ```
 
 ## Các module backend
@@ -217,10 +217,10 @@ Ngày 30/11/2026, mã tại commit `6eac59d` được build bằng Docker Compos
 
 Kết quả regression gần nhất và lỗi ETL còn tồn tại được ghi trong [chiến lược kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md). Thẻ nghiệm thu ba ngành trên Trello được chuyển sang hoàn thành nhưng checklist vẫn 0/3, cần đối chiếu lại trước khi coi là bằng chứng bàn giao.
 
-ETL không tự khởi chạy cùng các dịch vụ mặc định. Có thể gọi riêng bằng profile `etl` để kiểm thử sau khi xử lý lỗi schema đã nêu:
+Service `etl` tự khởi chạy cùng `docker compose up --build`, chờ backend hoàn tất Flyway migration schema `analytics`, sau đó tự động cập nhật Data Mart định kỳ (mặc định mỗi `60` giây với cửa sổ chạy lại `5` phút và khóa `pg_try_advisory_lock` chống chạy chồng). Có thể tùy chỉnh bằng biến môi trường `ETL_INTERVAL_SECONDS`, `ETL_REPLAY_WINDOW_MINUTES`, `ETL_SCHEMA_WAIT_SECONDS` trong `.env`, hoặc chạy thủ công một lần rồi thoát:
 
 ```powershell
-docker compose --profile etl run --rm etl
+docker compose run --rm -e ETL_INTERVAL_SECONDS=0 etl
 ```
 
 ## Tài liệu

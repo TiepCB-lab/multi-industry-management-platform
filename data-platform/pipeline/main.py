@@ -7,13 +7,17 @@
 - Nạp lũy thừa (Idempotent Load) theo đúng grain trong một Transaction nguyên tử.
 - Checkpoint và trạng thái chỉ cập nhật khi thành công; hỗ trợ retry an toàn.
 """
+import argparse
 import os
+import signal
 import sys
+import threading
+import time
 import uuid
 import logging
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
-from typing import Optional
+from typing import Callable, Mapping, Optional
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 try:
@@ -58,6 +62,73 @@ from load import (
 # Thiết lập logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("ETLRunner")
+
+ETL_ADVISORY_LOCK_KEY = 610202601
+
+
+def _parse_non_negative_int(raw: Optional[str], default: int = 0) -> int:
+    if raw is None or not str(raw).strip():
+        return default
+    value = int(str(raw).strip())
+    if value < 0:
+        raise ValueError(f"Giá trị cấu hình ETL phải >= 0, nhận được: {value}")
+    return value
+
+
+def is_analytics_schema_ready(engine) -> bool:
+    """Kiểm tra bảng analytics.etl_batch_log đã được Flyway khởi tạo hay chưa."""
+    query = text("SELECT to_regclass('analytics.etl_batch_log')")
+    try:
+        with engine.connect() as conn:
+            return conn.execute(query).scalar() is not None
+    except Exception as ex:
+        logger.debug("Chưa thể kiểm tra schema analytics: %s", ex)
+        return False
+
+
+def wait_for_analytics_schema(
+    engine,
+    timeout_seconds: float = 120,
+    poll_seconds: float = 2.0,
+    stop_event: Optional[threading.Event] = None,
+) -> bool:
+    """Chờ schema analytics sẵn sàng (khi backend đang chạy Flyway trên DB mới)."""
+    deadline = time.monotonic() + max(0.0, float(timeout_seconds))
+    while True:
+        if stop_event is not None and stop_event.is_set():
+            return False
+        if is_analytics_schema_ready(engine):
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            logger.warning("Hết thời gian chờ schema analytics sẵn sàng (%ss).", timeout_seconds)
+            return False
+        sleep_for = min(max(0.01, float(poll_seconds)), remaining)
+        logger.info("Đang chờ backend hoàn tất migration schema analytics (thử lại sau %.1fs)...", sleep_for)
+        if stop_event is not None:
+            if stop_event.wait(sleep_for):
+                return False
+        else:
+            time.sleep(sleep_for)
+
+
+@contextmanager
+def etl_execution_lock(engine, lock_key: int = ETL_ADVISORY_LOCK_KEY):
+    """Khóa advisory lock mức session của PostgreSQL để chống hai mẻ ETL chạy chồng nhau."""
+    acquire_query = text("SELECT pg_try_advisory_lock(:lock_key)")
+    release_query = text("SELECT pg_advisory_unlock(:lock_key)")
+    with engine.connect() as lock_conn:
+        acquired = bool(lock_conn.execute(acquire_query, {"lock_key": lock_key}).scalar())
+        lock_conn.commit()
+        try:
+            yield acquired
+        finally:
+            if acquired:
+                try:
+                    lock_conn.execute(release_query, {"lock_key": lock_key})
+                    lock_conn.commit()
+                except Exception as unlock_ex:
+                    logger.warning("Không thể gọi pg_advisory_unlock (khóa tự nhả khi đóng kết nối): %s", unlock_ex)
 
 def get_database_engine():
     """
@@ -174,22 +245,11 @@ def finish_batch_log(
     with engine.begin() as conn:
         conn.execute(query, params)
 
-def run_etl_pipeline(
-    current_cutoff: Optional[datetime] = None,
-    replay_window_minutes: int = 0
+def _execute_locked_batch(
+    engine,
+    current_cutoff: datetime,
+    replay_window_minutes: int,
 ) -> int:
-    """
-    Điều phối toàn bộ luồng ETL: Extract -> Transform -> Quality Gate -> Atomic Idempotent Load.
-    Trả về mã thoát: 0 khi thành công, 1 khi có lỗi.
-    """
-    load_dotenv()
-    engine = get_database_engine()
-
-    if current_cutoff is None:
-        current_cutoff = datetime.now(timezone.utc)
-
-    logger.info("=== BẮT ĐẦU THỰC THI ĐƯỜNG ỐNG PYTHON BATCH ETL ===")
-    
     # 1. Khởi tạo bản ghi nhật ký mẻ
     try:
         last_extracted_time = get_last_successful_timestamp(engine)
@@ -267,11 +327,146 @@ def run_etl_pipeline(
             logger.exception("Không thể ghi log trạng thái FAILED: %s", log_ex)
         return 1
 
-if __name__ == "__main__":
-    import argparse
-    parser = argparse.ArgumentParser(description="Multi-Industry Management Platform Python Batch ETL Runner.")
-    parser.add_argument("--replay-window", type=int, default=0, help="Độ rộng cửa sổ chạy lại (phút)")
-    cli_args = parser.parse_args()
 
-    sys_exit_code = run_etl_pipeline(replay_window_minutes=cli_args.replay_window)
+def run_etl_pipeline(
+    current_cutoff: Optional[datetime] = None,
+    replay_window_minutes: int = 0,
+    schema_wait_seconds: float = 0,
+    stop_event: Optional[threading.Event] = None,
+) -> int:
+    """
+    Điều phối toàn bộ luồng ETL: Extract -> Transform -> Quality Gate -> Atomic Idempotent Load.
+    Trả về mã thoát: 0 khi thành công (hoặc bỏ qua do có mẻ khác đang giữ khóa), 1 khi có lỗi.
+    """
+    load_dotenv()
+    engine = get_database_engine()
+
+    if current_cutoff is None:
+        current_cutoff = datetime.now(timezone.utc)
+
+    logger.info("=== BẮT ĐẦU THỰC THI ĐƯỜNG ỐNG PYTHON BATCH ETL ===")
+    try:
+        if schema_wait_seconds > 0 and not wait_for_analytics_schema(
+            engine,
+            timeout_seconds=schema_wait_seconds,
+            stop_event=stop_event,
+        ):
+            return 1
+
+        try:
+            with etl_execution_lock(engine) as lock_acquired:
+                if not lock_acquired:
+                    logger.warning("Một mẻ ETL khác đang chạy; bỏ qua lượt này.")
+                    return 0
+                return _execute_locked_batch(engine, current_cutoff, replay_window_minutes)
+        except Exception as ex:
+            logger.exception("Lỗi khi xin khóa thực thi ETL: %s", ex)
+            return 1
+    finally:
+        engine.dispose()
+
+
+def parse_runtime_config(
+    argv: Optional[list[str]] = None,
+    environ: Optional[Mapping[str, str]] = None,
+) -> argparse.Namespace:
+    """Đọc cấu hình thực thi ETL từ biến môi trường và cho phép ghi đè bằng tham số CLI."""
+    env = os.environ if environ is None else environ
+    default_interval = _parse_non_negative_int(env.get("ETL_INTERVAL_SECONDS"), default=0)
+    default_replay = _parse_non_negative_int(env.get("ETL_REPLAY_WINDOW_MINUTES"), default=0)
+    default_schema_wait = _parse_non_negative_int(env.get("ETL_SCHEMA_WAIT_SECONDS"), default=0)
+
+    parser = argparse.ArgumentParser(description="Multi-Industry Management Platform Python Batch ETL Runner.")
+    parser.add_argument(
+        "--replay-window",
+        type=int,
+        default=default_replay,
+        help="Độ rộng cửa sổ chạy lại (phút)",
+    )
+    parser.add_argument(
+        "--interval-seconds",
+        type=int,
+        default=default_interval,
+        help="Chu kỳ tự động chạy lại ETL (giây); 0 = chỉ chạy 1 lần rồi thoát",
+    )
+    parser.add_argument(
+        "--schema-wait-seconds",
+        type=int,
+        default=default_schema_wait,
+        help="Thời gian tối đa chờ schema analytics sẵn sàng sau Flyway (giây)",
+    )
+    args = parser.parse_args(argv)
+    if args.replay_window < 0 or args.interval_seconds < 0 or args.schema_wait_seconds < 0:
+        parser.error("Các tham số --replay-window, --interval-seconds, --schema-wait-seconds phải >= 0.")
+    return args
+
+
+def run_etl_scheduler(
+    interval_seconds: float,
+    replay_window_minutes: int = 0,
+    schema_wait_seconds: float = 0,
+    stop_event: Optional[threading.Event] = None,
+    runner: Optional[Callable[..., int]] = None,
+) -> int:
+    """
+    Chạy ETL 1 lần (khi interval_seconds <= 0) hoặc lặp định kỳ cho tới khi stop_event được bật.
+    """
+    execute = run_etl_pipeline if runner is None else runner
+    if interval_seconds <= 0:
+        return execute(
+            replay_window_minutes=replay_window_minutes,
+            schema_wait_seconds=schema_wait_seconds,
+            stop_event=stop_event,
+        )
+
+    stopper = threading.Event() if stop_event is None else stop_event
+    logger.info(
+        "Khởi chạy ETL scheduler: chu kỳ=%ss, replay_window=%sm, schema_wait=%ss",
+        interval_seconds,
+        replay_window_minutes,
+        schema_wait_seconds,
+    )
+    while not stopper.is_set():
+        try:
+            exit_code = execute(
+                replay_window_minutes=replay_window_minutes,
+                schema_wait_seconds=schema_wait_seconds,
+                stop_event=stopper,
+            )
+            if exit_code != 0:
+                logger.warning("Lượt ETL kết thúc với mã lỗi %s; sẽ tự thử lại ở chu kỳ tiếp theo.", exit_code)
+        except Exception as ex:
+            logger.exception("Lỗi không mong đợi trong vòng lặp ETL scheduler: %s", ex)
+
+        if stopper.wait(interval_seconds):
+            break
+
+    logger.info("ETL scheduler đã nhận tín hiệu dừng và kết thúc an toàn.")
+    return 0
+
+
+def _install_shutdown_handlers(stop_event: threading.Event) -> None:
+    def _handle_signal(signum, _frame):
+        logger.info("Nhận tín hiệu dừng (%s); đang tắt ETL an toàn...", signum)
+        stop_event.set()
+
+    for sig_name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, sig_name, None)
+        if sig is not None:
+            signal.signal(sig, _handle_signal)
+
+
+if __name__ == "__main__":
+    load_dotenv()
+    cli_args = parse_runtime_config()
+    shutdown_event = threading.Event()
+    if cli_args.interval_seconds > 0:
+        _install_shutdown_handlers(shutdown_event)
+
+    sys_exit_code = run_etl_scheduler(
+        interval_seconds=cli_args.interval_seconds,
+        replay_window_minutes=cli_args.replay_window,
+        schema_wait_seconds=cli_args.schema_wait_seconds,
+        stop_event=shutdown_event,
+    )
     sys.exit(sys_exit_code)
