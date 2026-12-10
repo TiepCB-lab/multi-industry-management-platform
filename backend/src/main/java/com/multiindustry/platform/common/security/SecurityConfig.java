@@ -55,7 +55,7 @@ public class SecurityConfig {
                     .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                     .authorizeHttpRequests(auth -> auth
                             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                            .requestMatchers("/actuator/health", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                            .requestMatchers("/actuator/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                             .requestMatchers("/api/v1/auth/**", "/api/v1/tenants/**").authenticated()
                             .requestMatchers("/api/v1/admin/**").hasRole("SYSTEM_ADMIN")
                             .anyRequest().access((authentication, context) ->

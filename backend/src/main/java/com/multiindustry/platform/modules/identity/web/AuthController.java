@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 
 /**
  * Controller cung cấp REST API xác thực người dùng và hồ sơ phiên đăng nhập.
@@ -38,6 +39,7 @@ public class AuthController {
      * Endpoint đăng nhập công khai (Public)
      */
     @PostMapping("/login")
+    @SecurityRequirements
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         LoginResponse response = authService.login(request);
         return ResponseEntity.ok(response);
