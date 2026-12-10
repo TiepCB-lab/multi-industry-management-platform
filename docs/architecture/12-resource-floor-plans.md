@@ -4,7 +4,7 @@
 
 Giúp nhân viên nhận diện vị trí bàn/phòng theo mặt bằng thực tế: lối vào, quầy, tường/vách, cầu thang và khu vực. Một chi nhánh có nhiều tầng/khu vực; mỗi khu vực có một bố trí đang sử dụng.
 
-**Hiện trạng 06/12/2026:** F17 đã được người dùng nghiệm thu. Editor và viewer của màn hình quản lý bàn/phòng dùng dữ liệu backend; khu vực và bố trí được lưu tại PostgreSQL qua migration V19. Những thay đổi F17 hiện có trong working tree; trạng thái trên các nhánh Git khác cần kiểm tra riêng. Các kiểm tra kỹ thuật chưa hoàn tất không được suy ra từ việc nghiệm thu.
+**Hiện trạng 10/12/2026:** F17 đã được người dùng nghiệm thu. Editor và viewer của màn hình quản lý bàn/phòng dùng dữ liệu backend; khu vực và bố trí được lưu tại PostgreSQL qua migration V19. F17 đã có trong source hiện tại; các kiểm tra kỹ thuật chưa hoàn tất không được suy ra từ việc nghiệm thu.
 
 ## Ranh giới nghiệp vụ
 

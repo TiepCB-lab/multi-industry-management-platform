@@ -1,6 +1,6 @@
 # 09. Kỹ Thuật Dữ Liệu & Báo Cáo Phân Tích (Data Engineering & Reporting)
 
-> Cập nhật 06/12/2026: dữ liệu báo cáo được nạp theo batch ETL; chạy tự động theo lịch, chống batch chồng nhau và đối soát sai lệch làm tròn còn cần kiểm chứng. Kết quả batch lịch sử không chứng minh dữ liệu báo cáo luôn mới hoặc đã đối soát đầy đủ.
+> Cập nhật 10/12/2026: ETL chạy theo lịch trong Compose, có advisory lock và cửa sổ replay. Batch PostgreSQL test độc lập đã kiểm tra đối soát mẫu, replay, phiên qua ngày và khóa chống chạy chồng; giao dịch có timestamp cũ hơn cửa sổ replay có thể cần chạy bù. Sai lệch giữa thành phần và thanh toán có thể do làm tròn, thuế hoặc giảm giá. Xem [bằng chứng và giới hạn](10-testing-and-acceptance-strategy.md).
 
 ---
 
@@ -10,7 +10,7 @@ Trong dự án hai thành viên, Thành viên thứ hai (Data Engineering & Oper
 1. Xây dựng đường ống dẫn dữ liệu **Python Batch ETL Pipeline** tự động, có khả năng phục hồi lỗi và đảm bảo tính lũy thừa (Idempotency).
 2. Thiết kế và vận hành kho dữ liệu phân tích **Data Mart** theo mô hình hình sao (**Star Schema**) tại schema `analytics`.
 3. Cung cấp các chỉ số kinh doanh chính xác (KPIs: Doanh thu, tỷ lệ khai thác tài nguyên, top mặt hàng bán chạy) cho ban giám đốc và chủ doanh nghiệp mà không làm ảnh hưởng đến hiệu năng của hệ thống giao dịch trực tuyến (OLTP).
-4. Xây dựng màn hình trực quan hóa báo cáo phân tích (`ReportsPage`) và màn hình vận hành phục vụ thu ngân/nhân viên (`SessionsPage`, `OrdersPage`).
+4. Xây dựng màn hình báo cáo phân tích (`LiveReportsPage`) và màn hình vận hành (`SessionsPage`, `OrdersPage`).
 
 ```mermaid
 graph LR
@@ -124,18 +124,18 @@ Pipeline được cài đặt bằng **Python 3.11** sử dụng `SQLAlchemy` v�
   ```
 
 ### 3.2. Biến đổi Dữ liệu & Quy tắc Nghiệp vụ (Transformation)
-* Chỉ tính các đơn hàng có `status = 'COMPLETED'` và có bản ghi `payment_records.payment_status = 'SUCCESS'`.
+* Tổng doanh thu dùng `payment_records` có trạng thái `SUCCESS`, nhóm theo ngày thanh toán giờ Việt Nam; các chỉ số thành phần lấy theo đơn liên quan. Đơn hủy được đếm riêng.
 * Tách bạch rõ ràng giữa:
-  * Doanh thu sản phẩm: $\text{product\_revenue} = \sum \text{order\_items.total\_price}$.
+  * Doanh thu sản phẩm: $\text{product\_revenue} = \sum \text{orders.subtotal}$ theo đơn duy nhất.
   * Doanh thu cước giờ: $\text{time\_service\_revenue} = \sum \text{orders.time\_charge}$.
-  * Tổng doanh thu: $\text{total\_revenue} = \text{product\_revenue} + \text{time\_service\_revenue}$.
+  * Tổng doanh thu: $\text{total\_revenue} = \sum \text{payment\_records.amount\_paid}$. Tổng này có thể khác tổng hai thành phần do thuế, giảm giá hoặc làm tròn; giao diện hiển thị cảnh báo để đối soát.
 * Tính tỷ lệ lấp đầy tài nguyên:
   $$\text{occupancy\_rate} = \frac{\sum \text{duration\_minutes}}{60 \times \text{operating\_hours}} \times 100\%$$
 
 ### 3.3. Kiểm Tra Chất Lượng Dữ Liệu (Data Quality Gate)
 Trước khi nạp vào Fact table, Python script chạy bộ kiểm tra chất lượng tự động:
 1. **Kiểm tra âm:** Báo động và từ chối nếu phát hiện `total_revenue < 0` hoặc `quantity_sold < 0`.
-2. **Kiểm tra khớp nối tiền tệ:** Đảm bảo `total_revenue == product_revenue + time_service_revenue` (cho phép sai số làm tròn tối đa 1.0 VNĐ).
+2. **Kiểm tra ngày và định danh:** Validate `date_key`, khóa tenant/chi nhánh/tài nguyên và tham chiếu dimension. Không áp đặt tổng thanh toán bằng tổng hai thành phần.
 3. **Kiểm tra khóa ngoại:** Đảm bảo toàn bộ `branch_id`, `resource_id` đều tồn tại trong Dimension tương ứng.
 
 ### 3.4. Nạp Dữ Liệu Lũy Thừa (Idempotent Load)
