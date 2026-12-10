@@ -49,7 +49,7 @@ Phù hợp để kiểm thử tách biệt hoàn toàn với database làm việ
 # 1. Tạo database demo mới trên container postgres (chỉ chạy 1 lần)
 docker exec mimp_postgres psql -U postgres -c "CREATE DATABASE mimp_demo;"
 
-# 2. Áp dụng migration V1-V22 vào mimp_demo (hoặc khởi động backend trỏ POSTGRES_DB=mimp_demo)
+# 2. Áp dụng toàn bộ migration hiện hành V1–V23 vào mimp_demo (hoặc khởi động backend trỏ POSTGRES_DB=mimp_demo)
 # 3. Nạp dữ liệu mẫu vào mimp_demo
 Get-Content -Raw backend\scripts\seed_reporting_demo.sql | docker exec -i mimp_postgres psql -v ON_ERROR_STOP=1 -U postgres -d mimp_demo
 ```

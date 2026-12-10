@@ -112,7 +112,7 @@ Với đơn gắn phiên, `GET /api/v1/sessions/{id}` trả `elapsedSeconds` the
 
 ## 3. Dữ Liệu Khởi Tạo Mẫu Nghiệp Vụ (Seed Data Fixtures)
 
-Dữ liệu kiểm thử mẫu được nạp tự động qua Flyway Migration: [V6__seed_demo_data.sql](file:///backend/src/main/resources/db/migration/V6__seed_demo_data.sql)
+Dữ liệu seed V6 được nạp qua Flyway: [V6__seed_demo_data.sql](../backend/src/main/resources/db/migration/V6__seed_demo_data.sql). Bộ dữ liệu demo mở rộng được chạy thủ công theo [hướng dẫn seed](../backend/scripts/SEED_GUIDE.md).
 
 ### 3.1. Tenants & Chi Nhánh
 1. **Quán Ẩm thực F&B: Phở & Cafe Phố Cổ**
