@@ -1,5 +1,7 @@
 # 10. Chiến Lược Kiểm Thử & Nghiệm Thu (Testing & Acceptance Strategy)
 
+> **Cập nhật đối soát 10/12/2026:** Trên PostgreSQL 16 test độc lập, batch ETL thật và kiểm thử đối chiếu dashboard/Data Mart đạt. Mẫu hai doanh nghiệp, ba chi nhánh qua 00:00 giờ Việt Nam ghi đúng ngày và tổng; thêm giao dịch muộn trong phạm vi replay rồi chạy lại không nhân đôi số liệu. Phiên bi-a 60 phút qua 00:00 được chia thành 0,5 giờ ở mỗi ngày; mẫu sản phẩm được đối soát theo chi nhánh. Khi một kết nối khác giữ advisory lock, batch ghi cảnh báo và bỏ qua lượt chạy. Mẫu tiền món 10.000,50 đ và thanh toán 10.001 đ cho thấy chênh 0,50 đ do làm tròn vẫn cần giải thích khi đối soát. Mô phỏng dữ liệu commit muộn với timestamp cũ hơn cửa sổ 5 phút không được batch mặc định thu nhận; chạy bù với cửa sổ 20 phút trên database test đã thu nhận. Đây là giới hạn cửa sổ replay, không chứng minh mọi trường hợp ghi đồng thời hay khôi phục. Các ghi chú cũ bên dưới được giữ làm lịch sử, không tự mô tả trạng thái hiện tại.
+
 > Cập nhật 06/12/2026: đây là chiến lược và một số kết quả tại thời điểm lịch sử; số lượng test, tài khoản demo và mức hoàn thành bên dưới không tự đại diện cho bản hiện tại. F17 đã được người dùng nghiệm thu; Sonar theo file và một test frontend còn cần kiểm tra lại. Không suy ra Quality Gate hoặc p95 đã đạt.
 
 ---
