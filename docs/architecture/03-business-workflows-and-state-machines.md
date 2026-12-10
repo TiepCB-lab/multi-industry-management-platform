@@ -1,6 +1,6 @@
 # 03. Quy Trình Nghiệp Vụ & Máy Trạng Thái (Workflows & State Machines)
 
-> Cập nhật 06/12/2026: bảng chuyển trạng thái bên dưới là tài liệu thiết kế; đối chiếu các service, enum và test trước khi kết luận từng guard đã được hỗ trợ. F&B dùng đơn theo bàn; bi-a/karaoke chọn giá khi mở phiên. `PENDING_PAYMENT` là trạng thái đơn, không phải trạng thái Resource. Chuyển bàn/phòng chưa triển khai.
+> Cập nhật 10/12/2026: bảng chuyển trạng thái bên dưới là tài liệu thiết kế; đối chiếu service, enum và test trước khi kết luận từng guard. F&B dùng đơn theo bàn; bi-a/karaoke chọn giá khi mở phiên. `PENDING_PAYMENT` là trạng thái đơn, không phải trạng thái Resource. Code đã có chuyển bàn F&B và chuyển phiên bi-a/karaoke, với nhiều phiên kế tiếp cùng một đơn khi chuyển tài nguyên; xem `OrderService.transferTable` và `SessionService.transferSession`.
 
 ---
 

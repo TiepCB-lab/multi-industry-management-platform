@@ -1,6 +1,6 @@
 # 05. Thiết Kế Cơ Sở Dữ Liệu (Database Design)
 
-> Cập nhật 06/12/2026: phần DDL bên dưới là thiết kế ban đầu, không phải dump schema hiện tại. Nguồn xác thực là các migration trong `backend/src/main/resources/db/migration/` (hiện đến V19). V19 bổ sung `resource_zones`, `operational_resources.zone_id`, `branches.zone_revision` và `resource_floor_plans`; xem [F17](12-resource-floor-plans.md). Không sửa migration đã áp dụng.
+> Cập nhật 10/12/2026: phần DDL bên dưới là thiết kế ban đầu, không phải dump schema hiện tại. Nguồn xác thực là các migration trong `backend/src/main/resources/db/migration/` đến V23. V19 bổ sung khu vực và sơ đồ; V20–V21 dành cho System Tenant và role admin cũ; V22 bổ sung bắt buộc đổi mật khẩu và nhật ký admin; V23 bổ sung chỉ mục lịch sử đơn/phiên. Không sửa migration đã áp dụng.
 
 ---
 
@@ -11,13 +11,13 @@ Hệ thống sử dụng cơ sở dữ liệu quan hệ **PostgreSQL 16+** làm 
    * Schema `public`: Chứa toàn bộ các bảng nghiệp vụ giao dịch vận hành hàng ngày (OLTP).
    * Schema `analytics`: Chứa các bảng chiều (Dimension) và bảng sự kiện (Fact) phục vụ báo cáo phân tích tổng hợp (OLAP) do Python ETL pipeline phụ trách.
 2. **Cách ly Đa người thuê (Multi-Tenant Isolation):**
-   * Sử dụng cột định danh phân biệt (`tenant_id UUID NOT NULL`) trên tất cả các bảng dữ liệu vận hành.
-   * Tạo chỉ mục kết hợp (`tenant_id`, `branch_id`, ...) trên các bảng nhằm tối ưu hóa hiệu năng truy vấn có điều kiện lọc theo Tenant.
+   * Các bảng nghiệp vụ chính mang phạm vi tenant; một số bảng con được xác định phạm vi thông qua bản ghi cha, không phải tất cả bảng đều có cột `tenant_id`. Kiểm tra truy vấn và quan hệ thực tế khi đánh giá cách ly.
+   * Các chỉ mục theo tenant và chi nhánh được định nghĩa tùy bảng và truy vấn trong các migration hiện hành.
 3. **Quy ước Kiểu Dữ Liệu Chuẩn Mực:**
-   * **Định danh khóa chính:** Sử dụng `UUID` cho toàn bộ khóa chính (`PRIMARY KEY DEFAULT gen_random_uuid()`), chống lộ quy mô kinh doanh và an toàn khi phân tán.
-   * **Tiền tệ (Money):** Sử dụng `NUMERIC(15, 2) NOT NULL DEFAULT 0.00`. Tuyệt đối không dùng `FLOAT` hay `DOUBLE`.
-   * **Thời gian (Timestamp):** Sử dụng `TIMESTAMP WITH TIME ZONE` (`TIMESTAMPTZ`) và chuẩn hóa lưu trữ theo giờ quốc tế UTC.
-   * **Trường kiểm toán (Audit Trail):** Mọi bảng dữ liệu đều có `created_at`, `created_by`, `updated_at`, `updated_by`.
+   * **Định danh khóa chính:** Các bảng nghiệp vụ chính sử dụng UUID; kiểu khóa và giá trị mặc định cụ thể cần đối chiếu migration tương ứng.
+   * **Tiền tệ (Money):** Các trường tiền nghiệp vụ dùng kiểu số chính xác `NUMERIC`; độ chính xác, giá trị mặc định và xử lý làm tròn tùy trường.
+   * **Thời gian (Timestamp):** Các thời điểm nghiệp vụ cần đối chiếu kiểu cột và múi giờ trong migration và xử lý ứng dụng; báo cáo sử dụng ngày nghiệp vụ theo giờ Việt Nam.
+   * **Trường kiểm toán (Audit Trail):** Các trường kiểm toán được định nghĩa tùy bảng; không phải bảng nào cũng có đủ `created_at`, `created_by`, `updated_at`, `updated_by`.
 
 ---
 

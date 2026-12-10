@@ -152,7 +152,7 @@ Phân công dưới đây là phạm vi phối hợp, không phải kết quả 
 | **Backend Modules phụ trách** | `tenant`, `identity`, `catalog`, `resource`, `configuration` | `session`, `order`, `payment`, `analytics` (Read-only API) |
 | **Cơ sở dữ liệu phụ trách** | Schema `public` (Bảng `tenants`, `branches`, `users`, `catalogs`, `resources`, `configurations`) | Schema `analytics` (Star Schema: `dim_*`, `fact_*`), Schema `public` (Bảng `sessions`, `orders`, `order_items`, `payment_records`) |
 | **Data Platform** | Phối hợp định nghĩa cấu trúc dữ liệu nguồn (Source Schema Contract) | Toàn quyền thiết kế & cài đặt Python Batch ETL Pipeline (`data-platform/pipeline/`) |
-| **Đấu nối API Frontend (FE-BE Integration)** | Màn hình quản trị, danh mục, tài nguyên và `FloorPlanView`; trang nhân viên hiện hành là `StaffAccountsPage` | Phối hợp POS, phiên và báo cáo; hiện route báo cáo dùng `LiveReportsPage`. Chuyển bàn/phòng chưa triển khai. |
+| **Đấu nối API Frontend (FE-BE Integration)** | Màn hình quản trị, danh mục, tài nguyên và `FloorPlanView`; trang nhân viên hiện hành là `StaffAccountsPage` | Phối hợp POS, phiên và báo cáo; route báo cáo dùng `LiveReportsPage`. Code đã có chuyển bàn F&B và chuyển phiên bi-a/karaoke. |
 | **Nhiệm vụ Kiểm thử** | Unit test thuật toán giá, Security Isolation test (Đa tenant), FSM Transition test, Đối soát số liệu | Concurrency test mở trùng bàn (20 luồng), Payment Idempotency test, Data Quality checks cho ETL |
 | **Triển khai & Vận hành** | Dockerfile Backend, Dockerfile Frontend, Nginx reverse proxy | Dockerfile ETL Pipeline, Compose ETL profile, Flyway/DDL cho schema `analytics` |
 
