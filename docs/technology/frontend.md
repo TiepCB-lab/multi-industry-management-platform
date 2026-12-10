@@ -2,9 +2,9 @@
 
 Frontend là React 19, TypeScript và Vite, dùng React Router, TanStack Query và Axios. Phiên xác thực và chi nhánh được cấp lấy từ backend; bảo mật và phân quyền thực thi ở server.
 
-Trong working tree ngày 06/12/2026, các route chính sử dụng `DashboardPage`, `ResourcesPage`, `SessionsPage`, `OrdersPage`, `LiveReportsPage`, `CatalogPage`, `StaffAccountsPage` và `SettingsPage`. Ngành F&B không dùng màn hình phiên tính giờ.
+Tại mốc 10/12/2026, các route kinh doanh dùng `DashboardPage`, `ResourcesPage`, `SessionsPage`, `OrdersPage`, `LiveReportsPage`, `CatalogPage`, `StaffAccountsPage` và `SettingsPage`; Admin Portal dùng layout và route riêng. Ngành F&B không dùng màn hình phiên tính giờ.
 
-`ResourcesPage` và `FloorPlanView` đọc khu vực, sơ đồ và trạng thái vận hành từ API; bản nháp chỉ được lưu chính thức khi gửi thành công tới server. Query được phân biệt theo tenant và chi nhánh. `shared/store/workspace.tsx` và seed vẫn tồn tại cho thành phần demo cũ, không đại diện cho nguồn dữ liệu của các luồng server hiện hành. Chi tiết: [sơ đồ mặt bằng](../architecture/12-resource-floor-plans.md).
+`ResourcesPage` và `FloorPlanView` đọc khu vực, sơ đồ và trạng thái vận hành từ API; bản nháp chỉ được lưu chính thức khi gửi thành công tới server. Query được phân biệt theo tenant và chi nhánh. Prototype `shared/store/workspace.tsx` và seed cũ đã được gỡ. Chi tiết: [sơ đồ mặt bằng](../architecture/12-resource-floor-plans.md).
 
 Báo cáo đọc analytics được cập nhật theo batch ETL, không phải luồng realtime. Thanh toán được ghi nhận mô phỏng. Giao diện ẩn thao tác theo quyền nhưng server vẫn là ranh giới xác thực.
 
