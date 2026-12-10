@@ -4,7 +4,7 @@
 
 Nền tảng quản lý đa ngành theo mô hình **Spring Boot Modular Monolith**, phục vụ doanh nghiệp nhiều chi nhánh. Repository được tổ chức thành backend, frontend và data pipeline để các thành viên có thể phát triển theo từng phần.
 
-> **Trạng thái:** Các luồng đăng nhập, tài nguyên, đơn hàng, phiên, nhân sự và báo cáo đã kết nối backend. F17 sơ đồ mặt bằng đã được người dùng nghiệm thu trên working tree hiện tại. Báo cáo dùng dữ liệu batch ETL; lịch chạy và đối soát vẫn cần hoàn thiện. Xem [kết quả kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md).
+> **Trạng thái:** Các luồng đăng nhập, tài nguyên, đơn hàng, phiên, nhân sự và báo cáo đã kết nối backend. Báo cáo dùng dữ liệu ETL chạy định kỳ; dữ liệu đến muộn hơn cửa sổ replay cần được chạy bù. Xem [kết quả và giới hạn kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md).
 
 ## Công nghệ
 
@@ -188,6 +188,10 @@ Bootstrap dùng khóa transaction PostgreSQL để chống chạy đồng thời
 
 Chỉ bật profile production không thay thế các bước bảo mật và kiểm thử triển khai. Chưa triển khai MFA, quản lý khóa, sao lưu tự động hoặc khôi phục thảm họa trong ADMIN.1.
 
+### Đối soát lịch sử Flyway V6
+
+Một số database phát triển cũ đã ghi checksum V6 trước khi file seed được sửa. Khi bật Flyway validation, các database đó có thể báo lỗi checksum; database mới vẫn áp dụng migration bình thường. Không sửa lại V6 đã phát hành hoặc tự thay checksum chỉ để vượt validation. Sao lưu, đối chiếu lịch sử và chạy thử trên bản sao độc lập trước khi người vận hành quyết định dùng `flyway repair`. `repair` cập nhật lịch sử, không chạy lại seed và không thay thế việc xác minh dữ liệu. Ngày 10/12/2026, thử `repair` bằng Flyway trên bản sao database phát triển thành công; validation và phép so sánh số lượng tenant, đơn, phiên, tài khoản và dấu vân tay thông tin tài khoản trước/sau đều khớp. Với sự chấp thuận của người dùng, database local đã được sao lưu, bản sao lưu được phục hồi thử và Flyway repair được thực hiện sau khi xác định V6 là sai lệch duy nhất; validation sau đó thành công. Việc xử lý các database khác cần đối chiếu riêng.
+
 ### Sao lưu và khôi phục PostgreSQL
 
 Thực hiện trên PowerShell tại thư mục dự án khi container `postgres` đang chạy. Ví dụ sau dùng tên database `mimp_db` và user `postgres` mặc định trong `.env.example`. Thay bằng giá trị thực tế nếu bạn đã đổi.
@@ -218,6 +222,8 @@ Ngày 30/11/2026, mã tại commit `6eac59d` được build bằng Docker Compos
 Kết quả regression gần nhất và lỗi ETL còn tồn tại được ghi trong [chiến lược kiểm thử](docs/architecture/10-testing-and-acceptance-strategy.md). Thẻ nghiệm thu ba ngành trên Trello được chuyển sang hoàn thành nhưng checklist vẫn 0/3, cần đối chiếu lại trước khi coi là bằng chứng bàn giao.
 
 Service `etl` tự khởi chạy cùng `docker compose up --build`, chờ backend hoàn tất Flyway migration schema `analytics`, sau đó tự động cập nhật Data Mart định kỳ (mặc định mỗi `60` giây với cửa sổ chạy lại `5` phút và khóa `pg_try_advisory_lock` chống chạy chồng). Có thể tùy chỉnh bằng biến môi trường `ETL_INTERVAL_SECONDS`, `ETL_REPLAY_WINDOW_MINUTES`, `ETL_SCHEMA_WAIT_SECONDS` trong `.env`, hoặc chạy thủ công một lần rồi thoát:
+
+Giao dịch được commit sau checkpoint với timestamp cũ hơn cửa sổ replay có thể chưa được đưa vào báo cáo. Đối soát và chọn cửa sổ replay phù hợp; khi cần chạy bù, thử trước trên database riêng. Tổng thanh toán có thể khác tổng tiền món và tiền giờ vì làm tròn, thuế hoặc giảm giá; xem cảnh báo trong báo cáo và đối soát theo quy tắc nghiệp vụ.
 
 ```powershell
 docker compose run --rm -e ETL_INTERVAL_SECONDS=0 etl
