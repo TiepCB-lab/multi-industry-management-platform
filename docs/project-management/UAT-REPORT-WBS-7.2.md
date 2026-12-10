@@ -1,5 +1,7 @@
 # Báo Cáo Nghiệm Thu UAT & Hồi Quy Dữ Liệu (WBS 7.2)
 
+> **Lưu ý khi lập hồ sơ nghiệm thu:** Đây là báo cáo lịch sử do nhóm lập cho mốc 19/11/2026; các kết luận và số liệu bên dưới không tự chứng minh kết quả của bản hiện tại hoặc mọi điều kiện vận hành. Đối chiếu kết quả, môi trường và phạm vi của từng test với [chiến lược kiểm thử](../architecture/10-testing-and-acceptance-strategy.md), đặc biệt giới hạn replay ETL và chênh lệch thành phần tiền sau làm tròn. Trạng thái trên Trello không thay thế biên bản nghiệm thu do người có thẩm quyền xác nhận.
+
 - **Mã nhiệm vụ WBS:** 7.2 (Sprint 7)
 - **Thẻ Trello:** [Nghiệm thu F&B, bi-a và karaoke](https://trello.com/c/iaKdcy6K)
 - **Phụ trách chính:** Âu Nguyễn — TV2 (Data Engineering & Operations Lead)
